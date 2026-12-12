@@ -521,14 +521,14 @@ const CAR_DOWN_PAYMENT_Q: SeedQuestion = {
  * Option codes are STATED, not slugged from the labels: they are the keys a bank's grid is
  * written against, and a reworded label must never move a column.
  */
-/** "Is the car new or used?" (v37.1.0) — every car loan; it decides the fuel / model-year question. */
+/** "Is the car new or used?" (v37.1.0) — every car loan; a used car is also asked its model year. */
 const CAR_CONDITION_Q: SeedQuestion = {
   code: 'car_condition',
   isRequired: true,
   questionEn: 'Is the car new or used?',
   questionAr: 'هل السيارة جديدة أم مستعملة؟',
-  helperTextEn: 'A new car is asked what it runs on; a used one its model year.',
-  helperTextAr: 'السيارة الجديدة يُسأل عن وقودها، والمستعملة عن سنة الموديل.',
+  helperTextEn: 'A used car is also asked its model year.',
+  helperTextAr: 'السيارة المستعملة يُسأل أيضًا عن سنة الموديل.',
   options: [
     { code: 'new', labelEn: 'New', labelAr: 'جديدة' },
     { code: 'used', labelEn: 'Used', labelAr: 'مستعملة' },
@@ -537,8 +537,7 @@ const CAR_CONDITION_Q: SeedQuestion = {
 
 const CAR_FUEL_TYPE_Q: SeedQuestion = {
   code: 'car_fuel_type',
-  // A new car only (v37.1.0).
-  enabledWhen: { questionCode: 'car_condition', operator: 'equals', optionCode: 'new' },
+  // Every car, new or used (v37.2.0 — v37.1.0 asked it of a new car only).
   // Required since v31.0.0: a fixed question for car loans (operator decision), asked of every
   // car applicant. Only the first run writes it — the admin owns a fixed question after.
   isRequired: true,
@@ -547,7 +546,7 @@ const CAR_FUEL_TYPE_Q: SeedQuestion = {
   helperTextEn: 'Some banks price an electric car differently.',
   helperTextAr: 'بعض البنوك تسعّر السيارات الكهربائية بشكل مختلف.',
   options: [
-    { code: 'petrol_diesel', labelEn: 'Gas', labelAr: 'بنزين' },
+    { code: 'petrol_diesel', labelEn: 'Petrol / diesel', labelAr: 'بنزين / ديزل' },
     { code: 'electric', labelEn: 'Electric', labelAr: 'كهربائية' },
   ],
 };

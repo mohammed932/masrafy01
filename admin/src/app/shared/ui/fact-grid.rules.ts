@@ -102,7 +102,9 @@ function keyShapeValid(key: FactGridKey): boolean {
 function valueValid(raw: string, kind: FactGridValueKind): boolean {
   if (typeof raw !== 'string' || raw.trim() === '') return false;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return false;
+  if (!Number.isFinite(n) || n < 0) return false;
+  // Mirrors the server: a 0% rate is a price (v37.2.0); any other figure at 0 is "not stated".
+  if (n === 0) return kind === 'ratePercent';
   if (kind === 'ratePercent') return n <= 999.9999;
   // Mirrors the server's own bound exactly. A share above 100 is not a share, and the
   // engine's ceiling reader answers `null` above it — so the refusal has to be here, where

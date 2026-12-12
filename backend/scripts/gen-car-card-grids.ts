@@ -172,9 +172,9 @@ async function main(): Promise<void> {
     bands: [{ from: '10', to: '20' }, { from: '20', to: '50' }, { from: '50', to: null }],
     rows: [{ rate: '20' }, { rate: '18' }, { rate: '15', interestFreeYears: '2' }],
     exceptions: [
-      { kind: 'brand', value: 'bmw', bands: 'all', figures: { rate: '9' } },
-      { kind: 'category', value: 'european', bands: 'all', figures: { maxYears: '7' } },
-      { kind: 'category', value: 'chinese', bands: 'all', figures: { oldestCar: '3' } },
+      { kind: 'brand', value: 'bmw', fuel: null, bands: 'all', figures: { rate: '9' } },
+      { kind: 'category', value: 'european', fuel: null, bands: 'all', figures: { maxYears: '7' } },
+      { kind: 'category', value: 'chinese', fuel: null, bands: 'all', figures: { oldestCar: '3' } },
     ],
   };
   const files: Record<string, CarPricingGrids> = { CAR_PRICING_DEMO: carPricingToGrids(demo) };

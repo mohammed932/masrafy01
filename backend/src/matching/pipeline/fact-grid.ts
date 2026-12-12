@@ -18,7 +18,8 @@
  * real money for versions. Everything load-bearing about it is kept verbatim here — the
  * half-open `[fromInclusive, toExclusive)` bands, the `parentClass` walk, first-match-wins
  * in declared order, more-specific-before-less-specific, a figure that is unreadable or
- * non-positive SKIPPED rather than read as zero, and an `onNoMatch` the bank must state.
+ * non-positive SKIPPED rather than read as zero (a rate table's 0% excepted, v37.2.0 —
+ * `zeroIsAFigure`), and an `onNoMatch` the bank must state.
  *
  * The two shared predicates (`keyMatchesAnswer`, `viaClass`) live HERE and are imported back
  * by `max-loan-by-fact.ts`, so there is one of each. A second copy is how a cap table and a
@@ -262,8 +263,15 @@ export function resolveFactGrid(args: {
   facts: Readonly<Record<string, SurrogateFactValue>>;
   /** The class each list value is filed under. Only read when an axis says `parentClass`. */
   parentKeyByValue?: Readonly<Record<string, string>>;
+  /**
+   * A cell stating exactly 0 is a FIGURE, not "not configured" (v37.2.0). Only the RATE grid
+   * passes it: a bank's card prints "80% down → 0%", and that is a price. A zero term, share,
+   * amount or age is still nothing a bank states, so every other grid keeps skipping it.
+   */
+  zeroIsAFigure?: boolean;
 }): FactGridResolution {
   const { config, facts, parentKeyByValue } = args;
+  const zeroIsAFigure = args.zeroIsAFigure === true;
   const axisCount = config.axes.length;
 
   // Resolve every axis once. An axis with no answer stays `undefined` and only a wildcard
@@ -297,11 +305,12 @@ export function resolveFactGrid(args: {
     if (!hit) continue;
 
     const value = toGridDecimal(cell.value);
-    // Unreadable or non-positive is NOT CONFIGURED rather than a figure of zero — a zero
-    // rate is not a price and a zero-month ceiling is not a term. Same posture as the cap
-    // table, and it means a half-filled grid falls to `onNoMatch` where the bank has said
-    // what to do.
-    if (value === null || value.lessThanOrEqualTo(0)) continue;
+    // Unreadable or non-positive is NOT CONFIGURED rather than a figure of zero — a zero-month
+    // ceiling is not a term. Same posture as the cap table, and it means a half-filled grid
+    // falls to `onNoMatch` where the bank has said what to do. The one exception is a 0% RATE
+    // (`zeroIsAFigure`), which the rate table's caller asks for: a bank does sell at 0%.
+    if (value === null || value.lessThan(0)) continue;
+    if (value.isZero() && !zeroIsAFigure) continue;
 
     const keys: Record<string, string> = {};
     for (let i = 0; i < axisCount; i += 1) {

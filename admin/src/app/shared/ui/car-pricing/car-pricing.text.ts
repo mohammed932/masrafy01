@@ -4,7 +4,7 @@ import {
   type CarException,
   type CarExceptionKind,
   type CarFigure,
-  isFuelKind,
+  type CarFuel,
 } from './car-pricing.rules';
 
 /**
@@ -30,9 +30,13 @@ export const CAR_FIGURE_UNIT: Record<CarFigure, string> = {
 };
 
 export const CAR_KIND_LABEL: Record<CarExceptionKind, string> = {
+  all: $localize`:@@carPricing.kind.all:Every car`,
   category: $localize`:@@carPricing.kind.category:Category`,
   brand: $localize`:@@carPricing.kind.brand:Brand`,
-  gas: $localize`:@@carPricing.kind.gas:Gas`,
+};
+
+export const CAR_FUEL_LABEL: Record<CarFuel, string> = {
+  gas: $localize`:@@carPricing.fuel.gas:Petrol / diesel`,
   electric: $localize`:@@carPricing.kind.electric:Electric`,
 };
 
@@ -51,15 +55,20 @@ export function carFigureText(f: CarFigure, value: string): string {
   return `${CAR_FIGURE_LABEL[f]} ${trim(value)}${f === 'rate' ? '%' : ' ' + CAR_FIGURE_UNIT[f]}`;
 }
 
-/** "Brand BMW · all bands → Rate 9% · Longest term 5 years". */
+/**
+ * "Brand BMW · all bands → Rate 9% · Longest term 5 years", "Category German · Electric · 50% and
+ * above → Rate 0%", "Electric · all bands → Longest term 7 years".
+ */
 export function carExceptionSentence(
   ex: CarException,
   bands: readonly CarBand[],
   nameOf: (ex: CarException) => string,
 ): string {
-  const who = isFuelKind(ex.kind)
-    ? CAR_KIND_LABEL[ex.kind]
-    : `${CAR_KIND_LABEL[ex.kind]} ${nameOf(ex)}`;
+  const parts: string[] = [];
+  if (ex.kind !== 'all') parts.push(`${CAR_KIND_LABEL[ex.kind]} ${nameOf(ex)}`);
+  if (ex.fuel !== null) parts.push(CAR_FUEL_LABEL[ex.fuel]);
+  if (parts.length === 0) parts.push(CAR_KIND_LABEL.all);
+  const who = parts.join(' · ');
   const on =
     ex.bands === 'all'
       ? $localize`:@@carPricing.allBandsShort:all bands`

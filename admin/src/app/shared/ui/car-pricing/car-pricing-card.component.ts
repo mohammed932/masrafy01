@@ -11,12 +11,14 @@ import {
   type CarException,
   type CarExceptionKind,
   type CarFigure,
+  type CarFuel,
   type CarPricing,
-  isFuelKind,
+  needsValue,
 } from './car-pricing.rules';
 import {
   CAR_FIGURE_LABEL,
   CAR_FIGURE_UNIT,
+  CAR_FUEL_LABEL,
   CAR_KIND_LABEL,
   carBandText,
   carExceptionSentence,
@@ -35,8 +37,9 @@ const ADD_LABEL: Record<CarFigure, string> = {
  *
  * Controlled — the host owns the `CarPricing`; every edit emits a new one. The rate column is
  * always there; the other four figures are columns the operator adds with one click and removes
- * with the × on their heading. An exception is one sentence ("Brand BMW · all bands → Rate 9%")
- * that opens into a small editor in place. Problems show under the line they are about.
+ * with the × on their heading. An exception is one sentence ("Brand BMW · all bands → Rate 9%",
+ * "Category German · Electric · 50% and above → Rate 0%") that opens into a small editor in place:
+ * which cars (a category, a brand or every car) and which fuel. Problems show under the line.
  */
 @Component({
   selector: 'app-car-pricing-card',
@@ -155,9 +158,9 @@ const ADD_LABEL: Record<CarFigure, string> = {
 
       <div class="cp__ex">
         <h4 class="cp__title" i18n="@@carPricing.ex.title">Exceptions</h4>
-        <p class="cp__hint" i18n="@@carPricing.ex.hint2">
-          A brand beats gas or electric, a fuel beats a category, and each beats the band's own row.
-          The rows price every car no exception covers.
+        <p class="cp__hint" i18n="@@carPricing.ex.hint3">
+          The most exact line wins: a brand with a fuel, then the brand, a category with a fuel, a
+          fuel alone, then the category. The band rows price every car no line covers.
         </p>
 
         @if (pricing().exceptions.length > 0) {
@@ -167,12 +170,14 @@ const ADD_LABEL: Record<CarFigure, string> = {
                 @if (editing() === i) {
                   <div class="cpx">
                     <div class="cpx__line">
-                      <div class="cpx__kinds" role="group" [attr.aria-label]="kindLabel">
+                      <span class="cpx__legend" [id]="'cpx-cars-' + i" i18n="@@carPricing.ex.cars"
+                        >Cars</span
+                      >
+                      <div class="cpx__kinds" role="group" [attr.aria-labelledby]="'cpx-cars-' + i">
                         @for (k of kinds; track k.kind) {
                           <button
-                            nz-button
                             type="button"
-                            [nzType]="ex.kind === k.kind ? 'primary' : 'default'"
+                            class="cpx__seg"
                             [attr.aria-pressed]="ex.kind === k.kind"
                             (click)="setKind(i, k.kind)"
                           >
@@ -180,7 +185,7 @@ const ADD_LABEL: Record<CarFigure, string> = {
                           </button>
                         }
                       </div>
-                      @if (!isFuel(ex.kind)) {
+                      @if (needsValue(ex.kind)) {
                         <app-search-select
                           class="cpx__value"
                           [options]="ex.kind === 'brand' ? brands() : categories()"
@@ -191,13 +196,23 @@ const ADD_LABEL: Record<CarFigure, string> = {
                         />
                       }
                     </div>
-
-                    @if (isFuel(ex.kind)) {
-                      <p class="cp__hint" i18n="@@carPricing.ex.fuelHint">
-                        Applies only where the customer is asked the fuel (New Car). Used cars are
-                        not asked it, so they keep the band's own row.
-                      </p>
-                    }
+                    <div class="cpx__line">
+                      <span class="cpx__legend" [id]="'cpx-fuel-' + i" i18n="@@carPricing.ex.fuel"
+                        >Fuel</span
+                      >
+                      <div class="cpx__kinds" role="group" [attr.aria-labelledby]="'cpx-fuel-' + i">
+                        @for (f of fuels; track $index) {
+                          <button
+                            type="button"
+                            class="cpx__seg"
+                            [attr.aria-pressed]="ex.fuel === f.fuel"
+                            (click)="setFuel(i, f.fuel)"
+                          >
+                            {{ f.label }}
+                          </button>
+                        }
+                      </div>
+                    </div>
                     <div class="cpx__bands" role="group" [attr.aria-labelledby]="'cpx-on-' + i">
                       <span class="cpx__legend" [id]="'cpx-on-' + i" i18n="@@carPricing.ex.on"
                         >On</span
@@ -466,7 +481,33 @@ const ADD_LABEL: Record<CarFigure, string> = {
       }
       .cpx__kinds {
         display: inline-flex;
+        flex-wrap: wrap;
         gap: var(--space-1);
+      }
+      /* Token-styled toggles: a default nz-button stays white in dark mode. */
+      .cpx__seg {
+        min-block-size: 2.75rem;
+        padding-inline: var(--space-3);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
+        background: var(--color-surface-default);
+        color: var(--color-text-primary);
+        font: inherit;
+        font-size: var(--text-sm);
+        cursor: pointer;
+      }
+      .cpx__seg:hover {
+        border-color: var(--color-border-strong);
+        background: var(--color-surface-row-hover);
+      }
+      .cpx__seg[aria-pressed='true'] {
+        border-color: var(--color-brand-primary);
+        background: var(--color-brand-primary);
+        color: var(--color-text-on-brand);
+      }
+      .cpx__seg:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 1px;
       }
       .cpx__value {
         flex: 1 1 16rem;
@@ -588,11 +629,15 @@ export class CarPricingCardComponent {
   protected readonly kinds: ReadonlyArray<{ kind: CarExceptionKind; label: string }> = [
     { kind: 'category', label: CAR_KIND_LABEL.category },
     { kind: 'brand', label: CAR_KIND_LABEL.brand },
-    { kind: 'gas', label: CAR_KIND_LABEL.gas },
-    { kind: 'electric', label: CAR_KIND_LABEL.electric },
+    { kind: 'all', label: CAR_KIND_LABEL.all },
+  ];
+  protected readonly fuels: ReadonlyArray<{ fuel: CarFuel | null; label: string }> = [
+    { fuel: null, label: $localize`:@@carPricing.fuel.any:Any fuel` },
+    { fuel: 'gas', label: CAR_FUEL_LABEL.gas },
+    { fuel: 'electric', label: CAR_FUEL_LABEL.electric },
   ];
 
-  protected readonly isFuel = isFuelKind;
+  protected readonly needsValue = needsValue;
   protected readonly downPaymentLabel = $localize`:@@carPricing.col.downPayment:Down payment`;
   protected readonly fromLabel = $localize`:@@carPricing.aria.from:Down payment from`;
   protected readonly toLabel = $localize`:@@carPricing.aria.to:Down payment up to`;
@@ -600,7 +645,6 @@ export class CarPricingCardComponent {
   protected readonly removeBandLabel = $localize`:@@carPricing.aria.removeBand:Remove this band`;
   protected readonly removeColumnLabel = $localize`:@@carPricing.aria.removeColumn:Remove the column`;
   protected readonly removeExceptionLabel = $localize`:@@carPricing.aria.removeException:Remove this exception`;
-  protected readonly kindLabel = $localize`:@@carPricing.aria.kind:What the exception is for`;
   protected readonly pickBrand = $localize`:@@carPricing.pickBrand:Pick a brand`;
   protected readonly pickCategory = $localize`:@@carPricing.pickCategory:Pick a category`;
 
@@ -725,7 +769,14 @@ export class CarPricingCardComponent {
 
   protected addException(): void {
     const p = this.pricing();
-    const next: CarException = { kind: 'brand', value: null, bands: 'all', figures: {} };
+    // A category first: the operator sets a category's rules, then overrides a brand or a fuel.
+    const next: CarException = {
+      kind: 'category',
+      value: null,
+      fuel: null,
+      bands: 'all',
+      figures: {},
+    };
     this.emit({ ...p, exceptions: [...p.exceptions, next] });
     this.editing.set(p.exceptions.length);
   }
@@ -740,6 +791,10 @@ export class CarPricingCardComponent {
     const current = this.pricing().exceptions[i];
     if (!current || current.kind === kind) return;
     this.patchException(i, { kind, value: null });
+  }
+
+  protected setFuel(i: number, fuel: CarFuel | null): void {
+    this.patchException(i, { fuel });
   }
 
   protected setValue(i: number, value: string): void {

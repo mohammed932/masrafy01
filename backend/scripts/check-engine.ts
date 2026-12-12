@@ -827,18 +827,23 @@ const AUTO_FIXTURES: Fixture[] = [
     minAmount: 50000, maxAmount: 5000000, dbrCap: 50, adminFeePct: 1, docs: DOCS },
   // Part G — the car pricing card (v37.0.0): rows by down payment; exceptions for a brand, electric
   // and a category, each written once per band on the card's axes (deposit, brand, fuel, category).
+  // v37.2.0: a 0% band (80% and above) and lines on a category or brand WITH a fuel.
   { code: 'TESTING-CAR-PRICING', friendly: 'TESTING Car Pricing', category: 'car', rate: 25, basis: 'reducing', minMonths: 12, maxMonths: 96,
     minAmount: 50000, maxAmount: 5000000, dbrCap: 60, adminFeePct: 0, docs: DOCS,
     extra: (() => {
       const AX = [DP, { factKey: 'what_brand_is_the_car' }, { factKey: 'car_fuel_type' }, { factKey: 'what_brand_is_the_car', via: 'parentClass' }];
-      const B = [band('10', '20'), band('20', '50'), band('50', null)];
+      const B = [band('10', '20'), band('20', '50'), band('50', '80'), band('80', null)];
       const cell = (b: Json, brand: string | null, fuel: string | null, cat: string | null, value: string): Json =>
         ({ keys: [b, brand && { key: brand }, fuel && { key: fuel }, cat && { key: cat }], value });
       return {
         pricing: {
           rateByFact: { axes: AX, onNoMatch: 'reject', cells: [
             cell(B[0]!, null, null, null, '20'), cell(B[1]!, null, null, null, '18'), cell(B[2]!, null, null, null, '15'),
+            cell(B[3]!, null, null, null, '0'),
             ...B.map((b) => cell(b, 'bmw', null, null, '9')),
+            cell(B[1]!, null, 'electric', null, '12'),
+            cell(B[1]!, null, 'electric', 'european', '7'),
+            cell(B[1]!, 'bmw', 'electric', null, '5'),
           ] },
           interestFreeYearsByFact: { axes: AX, onNoMatch: 'useFallback', cells: [cell(B[2]!, null, null, null, '2')] },
         },
@@ -1443,7 +1448,8 @@ async function partI(): Promise<void> {
     const at = (c: string) => codes.indexOf(c);
     expect(`I · ${key} asks "new or used" before the category`, at('car_condition') !== -1 && at('car_condition') < at('car_category'), codes.join(','));
     const gate = (c: string) => JSON.stringify(qs.find((q) => q['code'] === c)?.['enabledWhen'] ?? null);
-    expect(`I · ${key} · fuel only for a new car`, gate('car_fuel_type').includes('"car_condition"') && gate('car_fuel_type').includes('"new"'), gate('car_fuel_type'));
+    // v37.2.0: every car is asked the fuel, new or used.
+    expect(`I · ${key} · fuel asked of every car`, codes.includes('car_fuel_type') && gate('car_fuel_type') === 'null', gate('car_fuel_type'));
     expect(`I · ${key} · model year only for a used car`, gate('car_model_year').includes('"car_condition"') && gate('car_model_year').includes('"used"'), gate('car_model_year'));
   }
 
@@ -1513,7 +1519,7 @@ async function partI(): Promise<void> {
 }
 
 async function partG(): Promise<void> {
-  console.log('\n══ Part G — the car pricing card: bands, brand > electric > category, interest-free, oldest car ══');
+  console.log('\n══ Part G — the car pricing card: bands, 0%, brand + fuel > brand > category + fuel > fuel > category, interest-free, oldest car ══');
   // Its own TESTING bank: one program per name and loan type per bank.
   const banks = (await ok('GET', '/banks')) as Json[];
   const bank = banks.find((b) => b['nameEnglish'] === bankNameOf(4)) ?? await ok('POST', '/banks', {
@@ -1530,9 +1536,14 @@ async function partG(): Promise<void> {
     { label: '15% Toyota → the 10–20 row', over: car(15, 'toyota', 'japanese'), rate: 20 },
     { label: '20% Toyota → on the edge, the upper row', over: car(20, 'toyota', 'japanese'), rate: 18 },
     { label: '25% BMW asks 96 → brand rate, European term', over: car(25, 'bmw', 'european', { repayment_period_months: 96 }), rate: 9, term: 84 },
-    { label: '25% BYD electric asks 96 → electric beats Chinese', over: car(25, 'byd', 'chinese', { car_fuel_type: 'electric', repayment_period_months: 96 }), rate: 18, term: 60 },
-    { label: '25% BYD gas asks 96 → the Chinese term', over: car(25, 'byd', 'chinese', { repayment_period_months: 96 }), term: 72 },
-    { label: '25% BYD, fuel not asked (used) → the Chinese term', over: car(25, 'byd', 'chinese', { car_fuel_type: undefined, repayment_period_months: 96 }), term: 72 },
+    { label: '25% BYD electric asks 96 → electric beats Chinese', over: car(25, 'byd', 'chinese', { car_fuel_type: 'electric', repayment_period_months: 96 }), rate: 12, term: 60 },
+    { label: '25% BYD gas asks 96 → the Chinese term', over: car(25, 'byd', 'chinese', { repayment_period_months: 96 }), rate: 18, term: 72 },
+    { label: '25% BYD, fuel unanswered → the Chinese term', over: car(25, 'byd', 'chinese', { car_fuel_type: undefined, repayment_period_months: 96 }), term: 72 },
+    { label: '25% VW electric → European + electric beats electric', over: car(25, 'volkswagen', 'european', { car_fuel_type: 'electric' }), rate: 7 },
+    { label: '25% BMW electric asks 96 → BMW + electric beats BMW, electric term', over: car(25, 'bmw', 'european', { car_fuel_type: 'electric', repayment_period_months: 96 }), rate: 5, term: 60 },
+    { label: '85% Toyota → the 0% band', over: car(85, 'toyota', 'japanese'), rate: 0, term: 60, free: true },
+    { label: '85% BMW → the brand beats the 0% row', over: car(85, 'bmw', 'european'), rate: 9 },
+    { label: '25% Toyota used, electric → electric rate', over: car(25, 'toyota', 'japanese', { car_condition: 'used', car_fuel_type: 'electric' }), rate: 12 },
     { label: '60% Toyota over 24 months → interest-free', over: car(60, 'toyota', 'japanese', { repayment_period_months: 24 }), rate: 0, term: 24, free: true },
     { label: '60% Toyota over 30 months (free years 2) → the row rate', over: car(60, 'toyota', 'japanese', { repayment_period_months: 30 }), rate: 15, term: 30 },
     { label: 'Chinese car 4 years old → too old', over: car(25, 'byd', 'chinese', { car_model_year: year - 4 }), refused: 'VEHICLE_NOT_ELIGIBLE' },

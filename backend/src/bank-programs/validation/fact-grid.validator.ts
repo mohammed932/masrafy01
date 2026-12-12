@@ -82,7 +82,10 @@ function keyShapeValid(key: FactGridKey): boolean {
 function valueValid(raw: unknown, kind: FactGridValueKind): boolean {
   if (typeof raw !== 'string' || raw.trim() === '') return false;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return false;
+  if (!Number.isFinite(n) || n < 0) return false;
+  // A 0% RATE is a price (v37.2.0) and the engine reads the rate table's 0 as one
+  // (`zeroIsAFigure`); every other kind at 0 is read as "not stated", so it is refused here.
+  if (n === 0) return kind === 'ratePercent';
   if (kind === 'ratePercent') return n <= 999.9999;
   // A SHARE of something, so at most all of it. Its own kind rather than `ratePercent`,
   // whose ceiling is 999.9999: a financed share typed as a rate would save cleanly, render

@@ -609,9 +609,12 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     freeHit.matched &&
     freeHit.value.greaterThan(0) &&
     new Decimal(tenorPlan.months).lessThanOrEqualTo(freeHit.value.times(12));
-  const ratePercent = interestFree
-    ? new Decimal(0)
-    : applyAnswerEffectsToRate(cascadeRatePercent, answerEffects);
+  // A 0% rate (v37.2.0, a band of the car pricing card at "80% down → 0%") is the same 0% the
+  // interest-free years give: no answer points on top of it either.
+  const ratePercent =
+    interestFree || cascadeRatePercent.isZero()
+      ? new Decimal(0)
+      : applyAnswerEffectsToRate(cascadeRatePercent, answerEffects);
 
   // ── 2. Income ───────────────────────────────────────────────────────────
   //

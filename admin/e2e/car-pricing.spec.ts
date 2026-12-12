@@ -3,9 +3,10 @@ import { API, apiToken, overflowX, signIn, watchErrors } from './support';
 
 /**
  * The car pricing card (v37.0.0), end to end: an operator prices a TESTING used-car program by
- * down payment with a brand and a category exception, deletes a band the exceptions point at,
- * saves, and the simulator quotes what the card says; a TESTING new-car program's electric
- * exception caps the term; the Used Car questionnaire asks category → brand → model year.
+ * down payment with a brand, a category and a category + electric line at 0% (v37.2.0), deletes a
+ * band the exceptions point at, saves, and the simulator quotes what the card says; a TESTING
+ * new-car program's electric exception caps the term; every car is asked the fuel, a used one
+ * the model year.
  *
  * TESTING data only — its own bank and two programs, deleted in `finally`.
  */
@@ -146,26 +147,45 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     await expect(from.nth(1)).toHaveValue('20');
     await rate.nth(1).fill('16');
     await card.getByRole('button', { name: 'Add an exception' }).click();
+    await card.getByRole('button', { name: 'Brand', exact: true }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW');
     await card.locator('.cpx__fig').nth(0).locator('input').fill('9');
     await card.getByRole('button', { name: 'Done' }).click();
+    // A new line starts on a category.
     await card.getByRole('button', { name: 'Add an exception' }).click();
-    await card.getByRole('button', { name: 'Category', exact: true }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'Chinese');
     await card.locator('.cpx__fig').nth(4).locator('input').fill('3');
     await card.getByRole('button', { name: 'Done' }).click();
+    // v37.2.0 — a category WITH a fuel, at 0%.
+    await card.getByRole('button', { name: 'Add an exception' }).click();
+    await pick(page, card.locator('app-search-select nz-select'), 'Chinese');
+    await card.getByRole('button', { name: 'Electric', exact: true }).click();
+    await card.locator('.cpx__fig').nth(0).locator('input').fill('0');
+    await card.getByRole('button', { name: 'Done' }).click();
     await expect(card.getByText('Brand BMW · all bands → Rate 9%')).toBeVisible();
     await expect(card.getByText('Category Chinese · all bands → Oldest car 3 years old')).toBeVisible();
+    await expect(card.getByText('Category Chinese · Electric · all bands → Rate 0%')).toBeVisible();
+    // Every car with any fuel is the row itself: the line asks for a fuel.
+    await card.getByRole('button', { name: 'Add an exception' }).click();
+    await card.getByRole('button', { name: 'Every car', exact: true }).click();
+    await card.locator('.cpx__fig').nth(0).locator('input').fill('12');
+    await expect(card.getByText(/Pick a fuel/)).toBeVisible();
+    await card.getByRole('button', { name: 'Done' }).click();
+    await card.getByRole('button', { name: 'Remove this exception' }).last().click();
+    await expect(card.getByText(/Pick a fuel/)).toHaveCount(0);
     // A half-typed band says what is wrong under its own line.
     await rate.nth(1).fill('');
     await expect(card.getByText('Type a rate for this band.')).toBeVisible();
     await rate.nth(1).fill('16');
-    // A 0 is refused (the engine reads 0 as "not stated").
+    // A 0% rate is a price (v37.2.0); a negative one is not.
     await rate.nth(1).fill('0');
+    await expect(card.getByText(/A figure here is not a number/)).toHaveCount(0);
+    await rate.nth(1).fill('-1');
     await expect(card.getByText(/A figure here is not a number/).first()).toBeVisible();
     await rate.nth(1).fill('16');
     // A second line setting the same figure for the same car and band is refused.
     await card.getByRole('button', { name: 'Add an exception' }).click();
+    await card.getByRole('button', { name: 'Brand', exact: true }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW');
     await card.locator('.cpx__fig').nth(0).locator('input').fill('11');
     await card.getByRole('button', { name: 'Done' }).click();
@@ -184,7 +204,7 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     const cells = ((stored['pricing'] as Json)['rateByFact'] as { cells: Array<{ keys: Array<Json | null>; value: string }> }).cells;
     // No cell still on the deleted 10–20 band.
     expect(cells.every((c) => (c.keys[0] as Json)['fromInclusive'] === '20')).toBeTruthy();
-    expect(cells.map((c) => c.value).sort()).toEqual(['16', '9']);
+    expect(cells.map((c) => c.value).sort()).toEqual(['0', '16', '9']);
 
     // ── The simulator quotes what the card says ──
     const toyota = await quote(request, auth, 'car_loan', USED, { car_condition: 'used', car_category: 'japanese', what_brand_is_the_car: 'toyota' });
@@ -196,6 +216,18 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     expect(oldByd.hidden?.['reason']).toBe('VEHICLE_NOT_ELIGIBLE');
     const youngByd = await quote(request, auth, 'car_loan', USED, { car_condition: 'used', car_category: 'chinese', what_brand_is_the_car: 'byd', car_model_year: String(year - 2) });
     expect(Number(youngByd.shown?.['effectiveRatePercent'])).toBe(16);
+    // A used car is asked the fuel too (v37.2.0): a young electric BYD takes Chinese + Electric, 0%.
+    const evByd = await quote(request, auth, 'car_loan', USED, {
+      car_condition: 'used',
+      car_category: 'chinese',
+      what_brand_is_the_car: 'byd',
+      car_fuel_type: 'electric',
+      car_model_year: String(year - 2),
+    });
+    expect(
+      Number(evByd.shown?.['effectiveRatePercent']),
+      JSON.stringify(evByd.hidden ?? null),
+    ).toBe(0);
 
     // ── New car: electric is capped at five years ──
     const ev = await quote(request, auth, 'car_loan', NEW, { car_condition: 'new', car_category: 'chinese', what_brand_is_the_car: 'byd', car_fuel_type: 'electric', repayment_period_months: '84' });
@@ -203,12 +235,12 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     expect(term(ev.shown), JSON.stringify(ev.shown ?? ev.hidden ?? null).slice(0, 400)).toBe(60);
     const gas = await quote(request, auth, 'car_loan', NEW, { car_condition: 'new', car_category: 'chinese', what_brand_is_the_car: 'byd', car_fuel_type: 'petrol_diesel', repayment_period_months: '84' });
     expect(term(gas.shown)).toBe(84);
-    // Gas and electric are equal exceptions; the row (17%) prices what neither covers.
+    // Petrol / diesel and electric are equal exceptions; the row (17%) prices what neither covers.
     expect(Number(gas.shown?.['effectiveRatePercent'])).toBe(16);
     expect(Number(ev.shown?.['effectiveRatePercent'])).toBe(17);
     await page.goto(`/banks/programs/${NEW}/edit`);
     await page.locator('app-wizard-steps').getByText('Money').click();
-    await expect(page.locator('app-car-pricing-card').getByText('Gas · all bands → Rate 16%')).toBeVisible();
+    await expect(page.locator('app-car-pricing-card').getByText('Petrol / diesel · all bands → Rate 16%')).toBeVisible();
 
     // ── What each flow asks ──
     const served = async (key: string) => {
@@ -216,7 +248,7 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
       const car = (r.data as Json[]).find((d) => d['category'] === 'car')!;
       return (car['servedQuestionCodes'] as string[]).filter((c) => c.startsWith('car_') || c === 'what_brand_is_the_car');
     };
-    // One name for payslip car loans; "new or used?" first, and it opens fuel (new) or model year (used).
+    // One name for payslip car loans; "new or used?" first; every car is asked the fuel (v37.2.0), a used one the model year.
     const asked = await served('car_loan');
     expect(asked.slice(0, 3)).toEqual(['car_condition', 'car_category', 'what_brand_is_the_car']);
     const gateOf = async (code: string) => {
@@ -225,7 +257,7 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
       const q = ((car['pages'] as Json[]).flatMap((pg) => pg['questions'] as Json[])).find((x) => x['code'] === code);
       return q?.['enabledWhen'] as Json | undefined;
     };
-    expect(await gateOf('car_fuel_type')).toMatchObject({ questionCode: 'car_condition', optionCode: 'new' });
+    expect(await gateOf('car_fuel_type')).toBeFalsy();
     expect(await gateOf('car_model_year')).toMatchObject({ questionCode: 'car_condition', optionCode: 'used' });
     // The two programs share the name; each is hidden from the other kind of car.
     const usedAsked = await quote(request, auth, 'car_loan', NEW, { car_condition: 'used', car_category: 'japanese', what_brand_is_the_car: 'toyota' });

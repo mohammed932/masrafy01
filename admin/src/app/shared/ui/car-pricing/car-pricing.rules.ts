@@ -9,12 +9,14 @@ import type {
  * The car pricing card (v37.0.0) — what an operator types, and the five grids the engine reads.
  *
  * The card is rows by down payment (a band: a lower edge and an optional upper one) with a rate
- * and up to four more figures, plus exceptions: a category, a brand, gas or electric, on all bands
- * or some, setting any figure. Underneath, every figure is ONE grid on the same four axes
- * (`CAR_PRICING_AXES` — mirrors the backend's): the deposit, the brand, the fuel, the brand's
- * category. An earlier axis outranks every later one, so per figure a brand exception beats
- * gas or electric, a fuel beats a category, and all of them beat the row. Nothing here names a bank,
- * a brand or a category — they arrive as list values.
+ * and up to four more figures, plus exceptions: which cars (every car, a category or a brand) and
+ * which fuel (any, petrol / diesel or electric) — so "German + Electric" or "Mercedes + Electric"
+ * is one line (v37.2.0) — on all bands or some, setting any figure. Underneath, every figure is ONE
+ * grid on the same four axes (`CAR_PRICING_AXES` — mirrors the backend's): the deposit, the brand,
+ * the fuel, the brand's category. The grid tries the cell naming the most axes first, an earlier
+ * axis outranking every later one, so per figure the most exact line wins: brand + fuel, brand,
+ * category + fuel, fuel, category, then the band's row. Nothing here names a bank, a brand or a
+ * category — they arrive as list values.
  */
 
 export type CarFigure = 'rate' | 'maxYears' | 'insurance' | 'interestFreeYears' | 'oldestCar';
@@ -32,12 +34,18 @@ export interface CarBand {
   to: string | null;
 }
 
-export type CarExceptionKind = 'category' | 'brand' | 'gas' | 'electric';
+/** Which cars a line is about: every car, one category, or one brand. */
+export type CarExceptionKind = 'all' | 'category' | 'brand';
+
+/** What the car runs on: `null` on a line means any fuel. */
+export type CarFuel = 'gas' | 'electric';
 
 export interface CarException {
   kind: CarExceptionKind;
-  /** The category or brand list value; `null` for gas and electric. */
+  /** The category or brand list value; `null` for every car. */
   value: string | null;
+  /** The fuel the line is limited to; `null` = any fuel. Every car needs one (else it is the row). */
+  fuel: CarFuel | null;
   bands: 'all' | number[];
   figures: Partial<Record<CarFigure, string>>;
 }
@@ -81,15 +89,17 @@ export const CAR_PRICING_AXES: readonly FactGridAxis[] = [
   { factKey: 'what_brand_is_the_car', via: 'parentClass' },
 ];
 
-/** The fuel answers the two fuel exceptions key on. Gas and electric rank the same (one fuel
- *  axis); a car is one or the other, so they never clash. The band rows stay the default — they
- *  price every car no fuel exception covers, including used cars, which are not asked the fuel. */
+/** The fuel answers a line keys on. Petrol / diesel and electric rank the same (one fuel axis);
+ *  a car is one or the other, so they never clash. Every car is asked the fuel (v37.2.0); the
+ *  band rows still price every car no line covers. */
 export const ELECTRIC_FUEL = 'electric';
 export const GAS_FUEL = 'petrol_diesel';
 
-/** A fuel exception names no list value. */
-export function isFuelKind(kind: CarExceptionKind): kind is 'gas' | 'electric' {
-  return kind === 'gas' || kind === 'electric';
+const FUEL_KEY: Record<CarFuel, string> = { gas: GAS_FUEL, electric: ELECTRIC_FUEL };
+
+/** A line about a category or a brand names a list value; one about every car does not. */
+export function needsValue(kind: CarExceptionKind): kind is 'category' | 'brand' {
+  return kind !== 'all';
 }
 
 const NUMBER = /^\d+(\.\d+)?$/;
@@ -121,10 +131,10 @@ function stored(figure: CarFigure, value: string): string {
 function exceptionKeys(
   ex: CarException,
 ): [FactGridCell['keys'][1], FactGridCell['keys'][2], FactGridCell['keys'][3]] {
-  if (ex.kind === 'brand') return [{ key: ex.value ?? '' }, null, null];
-  if (ex.kind === 'electric') return [null, { key: ELECTRIC_FUEL }, null];
-  if (ex.kind === 'gas') return [null, { key: GAS_FUEL }, null];
-  return [null, null, { key: ex.value ?? '' }];
+  const fuel = ex.fuel === null ? null : { key: FUEL_KEY[ex.fuel] };
+  if (ex.kind === 'brand') return [{ key: ex.value ?? '' }, fuel, null];
+  if (ex.kind === 'category') return [null, fuel, { key: ex.value ?? '' }];
+  return [null, fuel, null];
 }
 
 function bandIndexes(ex: CarException, bandCount: number): number[] {
@@ -184,23 +194,29 @@ function shown(figure: CarFigure, value: string): string {
   return Number.isFinite(years) ? String(Number(years.toFixed(4))) : value;
 }
 
-type Cls = { kind: 'row' } | { kind: CarExceptionKind; value: string | null };
+type Cls = { kind: 'row' } | { kind: CarExceptionKind; value: string | null; fuel: CarFuel | null };
 
+/** What a cell is on the card, or `null` when the card cannot type it (a brand AND a category,
+ *  a fuel answer it does not know, a key that is not a key). */
 function classify(keys: FactGridCell['keys']): Cls | null {
-  const [, brand, fuel, category] = keys;
+  const [, brand, fuelKey, category] = keys;
   const isKey = (k: unknown): k is { key: string } =>
     k !== null && typeof k === 'object' && typeof (k as { key?: unknown }).key === 'string';
-  const set = [brand, fuel, category].filter((k) => k !== null && k !== undefined);
-  if (set.length === 0) return { kind: 'row' };
-  if (set.length > 1) return null;
-  if (isKey(brand)) return { kind: 'brand', value: brand.key };
-  if (isKey(fuel)) {
-    if (fuel.key === ELECTRIC_FUEL) return { kind: 'electric', value: null };
-    if (fuel.key === GAS_FUEL) return { kind: 'gas', value: null };
-    return null;
+  const stated = (k: unknown): boolean => k !== null && k !== undefined;
+  if (!stated(brand) && !stated(fuelKey) && !stated(category)) return { kind: 'row' };
+  if (stated(brand) && stated(category)) return null;
+  let fuel: CarFuel | null = null;
+  if (stated(fuelKey)) {
+    if (!isKey(fuelKey)) return null;
+    if (fuelKey.key === ELECTRIC_FUEL) fuel = 'electric';
+    else if (fuelKey.key === GAS_FUEL) fuel = 'gas';
+    else return null;
   }
-  if (isKey(category)) return { kind: 'category', value: category.key };
-  return null;
+  if (stated(brand)) return isKey(brand) ? { kind: 'brand', value: brand.key, fuel } : null;
+  if (stated(category)) {
+    return isKey(category) ? { kind: 'category', value: category.key, fuel } : null;
+  }
+  return { kind: 'all', value: null, fuel };
 }
 
 /**
@@ -238,6 +254,7 @@ export function carPricingFromGrids(grids: CarPricingGrids | null | undefined): 
   const groups: Array<{
     kind: CarExceptionKind;
     value: string | null;
+    fuel: CarFuel | null;
     byBand: Map<number, Partial<Record<CarFigure, string>>>;
   }> = [];
   for (const figure of figures) {
@@ -251,9 +268,11 @@ export function carPricingFromGrids(grids: CarPricingGrids | null | undefined): 
         rows[i]![figure] = value;
         continue;
       }
-      let g = groups.find((x) => x.kind === cls.kind && x.value === cls.value);
+      let g = groups.find(
+        (x) => x.kind === cls.kind && x.value === cls.value && x.fuel === cls.fuel,
+      );
       if (!g) {
-        g = { kind: cls.kind, value: cls.value, byBand: new Map() };
+        g = { kind: cls.kind, value: cls.value, fuel: cls.fuel, byBand: new Map() };
         groups.push(g);
       }
       g.byBand.set(i, { ...(g.byBand.get(i) ?? {}), [figure]: value });
@@ -277,6 +296,7 @@ export function carPricingFromGrids(grids: CarPricingGrids | null | undefined): 
       exceptions.push({
         kind: g.kind,
         value: g.value,
+        fuel: g.fuel,
         bands: s.bands.length === bands.length ? 'all' : s.bands,
         figures: s.figures,
       });
@@ -296,9 +316,11 @@ export interface CarPricingIssue {
 function badNumber(figure: CarFigure, value: string | undefined): boolean {
   if (value === undefined || value === '') return false;
   if (!NUMBER.test(value)) return true;
-  // The engine reads a 0 in a table as "not stated" and falls through to the next cell, so a
-  // 0 typed here would be ignored — refused instead.
-  if (Number(value) <= 0) return true;
+  // A 0% RATE is a price (v37.2.0: "80% down → 0%"), read as 0% by the engine's rate table. Any
+  // other figure at 0 is read as "not stated" and falls through to the next cell, so a 0 typed
+  // there would be ignored — refused instead.
+  if (Number(value) === 0) return figure !== 'rate';
+  if (Number(value) < 0) return true;
   if (figure === 'maxYears') return !Number.isInteger(Number(value) * 12);
   return false;
 }
@@ -351,11 +373,17 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
   p.exceptions.forEach((ex, i) => {
     const add = (message: string): void =>
       void issues.push({ where: 'exception', index: i, message });
-    if (!isFuelKind(ex.kind) && (ex.value === null || ex.value === '')) {
+    if (needsValue(ex.kind) && (ex.value === null || ex.value === '')) {
       add(
         ex.kind === 'brand'
           ? $localize`:@@carPricing.err.brand:Pick the brand.`
           : $localize`:@@carPricing.err.category:Pick the category.`,
+      );
+      return;
+    }
+    if (ex.kind === 'all' && ex.fuel === null) {
+      add(
+        $localize`:@@carPricing.err.allAnyFuel:Pick a fuel — every car with any fuel is the band's own row.`,
       );
       return;
     }
@@ -383,6 +411,7 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
         (o) =>
           o.kind === ex.kind &&
           (o.value ?? '') === (ex.value ?? '') &&
+          o.fuel === ex.fuel &&
           bandsOf(o).some((b) => bandsOf(ex).includes(b)) &&
           CAR_FIGURES.some((f) => (o.figures[f] ?? '') !== '' && (ex.figures[f] ?? '') !== ''),
       );

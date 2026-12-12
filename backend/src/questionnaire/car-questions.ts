@@ -22,9 +22,9 @@ export const CAR_QUESTION_CODES: readonly string[] = [
 ];
 
 /**
- * The car questions every car name ticks (v37.1.0): the same seven everywhere. "Is the car new or
- * used?" decides the rest through the questions' own show-when rules — gas or electric for a new
- * car, the model year for a used one — so no name needs a list of its own.
+ * The car questions every car name ticks (v37.1.0): the same seven everywhere. Every car is asked
+ * its fuel (v37.2.0); "Is the car new or used?" opens the model year for a used one through that
+ * question's own show-when rule — so no name needs a list of its own.
  */
 export function carQuestionCodesFor(_nameKey: string): readonly string[] {
   return CAR_QUESTION_CODES;
