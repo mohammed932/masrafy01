@@ -39,6 +39,7 @@ import {
 } from '@shared/ui';
 import { FigureFieldComponent } from '@shared/income-rule/figure-field.component';
 import { CarPricingCardComponent } from '@shared/ui/car-pricing/car-pricing-card.component';
+import { carListOptions } from '@shared/ui/car-pricing/car-pricing.text';
 import {
   CAR_PRICING_SLOTS,
   carPricingFromGrids,
@@ -623,8 +624,9 @@ interface DefIssue {
                   } @else {
                     <app-car-pricing-card
                       [pricing]="defCarPricing()"
-                      [categories]="carCategoryOptions()"
-                      [brands]="carBrandOptions()"
+                      [categories]="carLists().categories"
+                      [brands]="carLists().brands"
+                      [models]="carLists().models"
                       (pricingChange)="setDefCar($event)"
                     />
                   }
@@ -1659,11 +1661,16 @@ export class ProductStudioPage {
   protected readonly defCarUnreadable = computed(
     () => this.defCarEdited() === null && this.defCarStart().unreadable,
   );
-  protected readonly carCategoryOptions = computed(() =>
-    this.enums.membersFor('car_category')().map((m) => ({ value: m.key, label: this.isAr ? m.labelAr : m.labelEn })),
-  );
-  protected readonly carBrandOptions = computed(() =>
-    this.enums.membersFor('car_brand')().map((m) => ({ value: m.key, label: this.isAr ? m.labelAr : m.labelEn })),
+  /** The card's car lists — categories, brands under them, models under those (v37.2.0). */
+  protected readonly carLists = computed(() =>
+    carListOptions(
+      {
+        categories: this.enums.membersFor('car_category')(),
+        brands: this.enums.membersFor('car_brand')(),
+        models: this.enums.membersFor('car_model')(),
+      },
+      this.isAr,
+    ),
   );
 
   protected setDefCar(next: CarPricing): void {
@@ -2028,6 +2035,7 @@ export class ProductStudioPage {
     void this.enums.load('surrogate_fact');
     void this.enums.refresh('car_category');
     void this.enums.refresh('car_brand');
+    void this.enums.refresh('car_model');
     this.nameForm.valueChanges.subscribe(() => this.nameRev.update((n) => n + 1));
     void this.load();
     void this.loadAsks();

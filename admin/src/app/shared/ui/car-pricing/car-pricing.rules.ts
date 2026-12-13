@@ -17,6 +17,11 @@ import type {
  * axis outranking every later one, so per figure the most exact line wins: brand + fuel, brand,
  * category + fuel, fuel, category, then the band's row. Nothing here names a bank, a brand or a
  * category — they arrive as list values.
+ *
+ * v37.2.0 — a line may name a car MODEL (Toyota Corolla). Its tables then carry a fifth axis, the
+ * model, second after the deposit (`CAR_PRICING_AXES_WITH_MODEL`), so a model outranks its brand:
+ * model + fuel, model, brand + fuel, brand, category + fuel, fuel, category, the row. A card with
+ * no model line is written on the four axes exactly as before; both shapes read back.
  */
 
 export type CarFigure = 'rate' | 'maxYears' | 'insurance' | 'interestFreeYears' | 'oldestCar';
@@ -34,15 +39,15 @@ export interface CarBand {
   to: string | null;
 }
 
-/** Which cars a line is about: every car, one category, or one brand. */
-export type CarExceptionKind = 'all' | 'category' | 'brand';
+/** Which cars a line is about: every car, one category, one brand, or one model. */
+export type CarExceptionKind = 'all' | 'category' | 'brand' | 'model';
 
 /** What the car runs on: `null` on a line means any fuel. */
 export type CarFuel = 'gas' | 'electric';
 
 export interface CarException {
   kind: CarExceptionKind;
-  /** The category or brand list value; `null` for every car. */
+  /** The category, brand or model list value; `null` for every car. */
   value: string | null;
   /** The fuel the line is limited to; `null` = any fuel. Every car needs one (else it is the row). */
   fuel: CarFuel | null;
@@ -89,6 +94,15 @@ export const CAR_PRICING_AXES: readonly FactGridAxis[] = [
   { factKey: 'what_brand_is_the_car', via: 'parentClass' },
 ];
 
+/** Mirrors the backend's `CAR_PRICING_AXES_WITH_MODEL`: the same, with the model second. */
+export const CAR_PRICING_AXES_WITH_MODEL: readonly FactGridAxis[] = [
+  { factKey: 'car_down_payment_percent' },
+  { factKey: 'what_model_is_the_car' },
+  { factKey: 'what_brand_is_the_car' },
+  { factKey: 'car_fuel_type' },
+  { factKey: 'what_brand_is_the_car', via: 'parentClass' },
+];
+
 /** The fuel answers a line keys on. Petrol / diesel and electric rank the same (one fuel axis);
  *  a car is one or the other, so they never clash. Every car is asked the fuel (v37.2.0); the
  *  band rows still price every car no line covers. */
@@ -97,10 +111,19 @@ export const GAS_FUEL = 'petrol_diesel';
 
 const FUEL_KEY: Record<CarFuel, string> = { gas: GAS_FUEL, electric: ELECTRIC_FUEL };
 
-/** A line about a category or a brand names a list value; one about every car does not. */
-export function needsValue(kind: CarExceptionKind): kind is 'category' | 'brand' {
+/** A line about a category, a brand or a model names a list value; one about every car does not. */
+export function needsValue(kind: CarExceptionKind): kind is 'category' | 'brand' | 'model' {
   return kind !== 'all';
 }
+
+/** One cell's keys on the five axes — deposit, model, brand, fuel, category. */
+type Keys5 = [
+  FactGridCell['keys'][number],
+  FactGridCell['keys'][number],
+  FactGridCell['keys'][number],
+  FactGridCell['keys'][number],
+  FactGridCell['keys'][number],
+];
 
 const NUMBER = /^\d+(\.\d+)?$/;
 
@@ -128,13 +151,13 @@ function stored(figure: CarFigure, value: string): string {
   return String(Math.round(months));
 }
 
-function exceptionKeys(
-  ex: CarException,
-): [FactGridCell['keys'][1], FactGridCell['keys'][2], FactGridCell['keys'][3]] {
+/** A line's keys on the model, brand, fuel and category axes. */
+function exceptionKeys(ex: CarException): [Keys5[1], Keys5[2], Keys5[3], Keys5[4]] {
   const fuel = ex.fuel === null ? null : { key: FUEL_KEY[ex.fuel] };
-  if (ex.kind === 'brand') return [{ key: ex.value ?? '' }, fuel, null];
-  if (ex.kind === 'category') return [null, fuel, { key: ex.value ?? '' }];
-  return [null, fuel, null];
+  if (ex.kind === 'model') return [{ key: ex.value ?? '' }, null, fuel, null];
+  if (ex.kind === 'brand') return [null, { key: ex.value ?? '' }, fuel, null];
+  if (ex.kind === 'category') return [null, null, fuel, { key: ex.value ?? '' }];
+  return [null, null, fuel, null];
 }
 
 function bandIndexes(ex: CarException, bandCount: number): number[] {
@@ -149,27 +172,37 @@ function bandIndexes(ex: CarException, bandCount: number): number[] {
  */
 export function carPricingToGrids(p: CarPricing): CarPricingGrids {
   const out: CarPricingGrids = {};
+  // The model axis only when a line names a model: every other card keeps its four axes.
+  const withModel = p.exceptions.some((ex) => ex.kind === 'model');
+  const axes = withModel ? CAR_PRICING_AXES_WITH_MODEL : CAR_PRICING_AXES;
+  const keysOf = (k: Keys5): FactGridCell['keys'] => (withModel ? k : [k[0], k[2], k[3], k[4]]);
   for (const figure of CAR_FIGURES) {
     const cells: FactGridCell[] = [];
     p.bands.forEach((band, i) => {
       const value = p.rows[i]?.[figure];
       if (value !== undefined && value !== '') {
-        cells.push({ keys: [bandKey(band), null, null, null], value: stored(figure, value) });
+        cells.push({
+          keys: keysOf([bandKey(band), null, null, null, null]),
+          value: stored(figure, value),
+        });
       }
     });
     for (const ex of p.exceptions) {
       const value = ex.figures[figure];
       if (value === undefined || value === '') continue;
-      const [brand, fuel, category] = exceptionKeys(ex);
+      const [model, brand, fuel, category] = exceptionKeys(ex);
       for (const i of bandIndexes(ex, p.bands.length)) {
         const band = p.bands[i];
         if (band === undefined) continue;
-        cells.push({ keys: [bandKey(band), brand, fuel, category], value: stored(figure, value) });
+        cells.push({
+          keys: keysOf([bandKey(band), model, brand, fuel, category]),
+          value: stored(figure, value),
+        });
       }
     }
     if (cells.length === 0) continue;
     out[SLOT_OF[figure]] = {
-      axes: CAR_PRICING_AXES.map((a) => ({ ...a })),
+      axes: axes.map((a) => ({ ...a })),
       cells,
       onNoMatch: figure === 'rate' ? 'reject' : 'useFallback',
     };
@@ -179,13 +212,24 @@ export function carPricingToGrids(p: CarPricing): CarPricingGrids {
 
 // ── Grids → card ──────────────────────────────────────────────────────────────────────────────
 
-function sameAxes(axes: readonly FactGridAxis[]): boolean {
-  if (axes.length !== CAR_PRICING_AXES.length) return false;
+function sameAxes(axes: readonly FactGridAxis[], want: readonly FactGridAxis[]): boolean {
+  if (axes.length !== want.length) return false;
   return axes.every((a, i) => {
-    const want = CAR_PRICING_AXES[i];
+    const w = want[i];
     const via = a.via === 'parentClass' ? 'parentClass' : undefined;
-    return want !== undefined && a.factKey === want.factKey && via === want.via;
+    return w !== undefined && a.factKey === w.factKey && via === w.via;
   });
+}
+
+/** A cell's keys on the five axes, from a grid on either shape; `null` when it is neither. */
+function keys5(axes: readonly FactGridAxis[], keys: FactGridCell['keys']): Keys5 | null {
+  if (sameAxes(axes, CAR_PRICING_AXES_WITH_MODEL)) {
+    return [keys[0] ?? null, keys[1] ?? null, keys[2] ?? null, keys[3] ?? null, keys[4] ?? null];
+  }
+  if (sameAxes(axes, CAR_PRICING_AXES)) {
+    return [keys[0] ?? null, null, keys[1] ?? null, keys[2] ?? null, keys[3] ?? null];
+  }
+  return null;
 }
 
 function shown(figure: CarFigure, value: string): string {
@@ -196,15 +240,17 @@ function shown(figure: CarFigure, value: string): string {
 
 type Cls = { kind: 'row' } | { kind: CarExceptionKind; value: string | null; fuel: CarFuel | null };
 
-/** What a cell is on the card, or `null` when the card cannot type it (a brand AND a category,
- *  a fuel answer it does not know, a key that is not a key). */
-function classify(keys: FactGridCell['keys']): Cls | null {
-  const [, brand, fuelKey, category] = keys;
+/** What a cell is on the card, or `null` when the card cannot type it (two of model, brand and
+ *  category in one cell, a fuel answer it does not know, a key that is not a key). */
+function classify(keys: Keys5): Cls | null {
+  const [, model, brand, fuelKey, category] = keys;
   const isKey = (k: unknown): k is { key: string } =>
     k !== null && typeof k === 'object' && typeof (k as { key?: unknown }).key === 'string';
   const stated = (k: unknown): boolean => k !== null && k !== undefined;
-  if (!stated(brand) && !stated(fuelKey) && !stated(category)) return { kind: 'row' };
-  if (stated(brand) && stated(category)) return null;
+  if (!stated(model) && !stated(brand) && !stated(fuelKey) && !stated(category)) {
+    return { kind: 'row' };
+  }
+  if ([model, brand, category].filter(stated).length > 1) return null;
   let fuel: CarFuel | null = null;
   if (stated(fuelKey)) {
     if (!isKey(fuelKey)) return null;
@@ -212,6 +258,7 @@ function classify(keys: FactGridCell['keys']): Cls | null {
     else if (fuelKey.key === GAS_FUEL) fuel = 'gas';
     else return null;
   }
+  if (stated(model)) return isKey(model) ? { kind: 'model', value: model.key, fuel } : null;
   if (stated(brand)) return isKey(brand) ? { kind: 'brand', value: brand.key, fuel } : null;
   if (stated(category)) {
     return isKey(category) ? { kind: 'category', value: category.key, fuel } : null;
@@ -232,7 +279,7 @@ export function carPricingFromGrids(grids: CarPricingGrids | null | undefined): 
   const bandIds = new Map<string, CarBand>();
   for (const figure of figures) {
     const grid = grids[SLOT_OF[figure]]!;
-    if (!sameAxes(grid.axes)) return null;
+    if (keys5(grid.axes, []) === null) return null;
     for (const cell of grid.cells) {
       const b = cell.keys[0];
       if (b === null || b === undefined || typeof b !== 'object' || 'key' in b) return null;
@@ -258,10 +305,12 @@ export function carPricingFromGrids(grids: CarPricingGrids | null | undefined): 
     byBand: Map<number, Partial<Record<CarFigure, string>>>;
   }> = [];
   for (const figure of figures) {
-    for (const cell of grids[SLOT_OF[figure]]!.cells) {
+    const grid = grids[SLOT_OF[figure]]!;
+    for (const cell of grid.cells) {
       const b = cell.keys[0] as FactGridBand;
       const i = indexOf.get(`${b.fromInclusive}|${b.toExclusive ?? ''}`)!;
-      const cls = classify(cell.keys);
+      const k = keys5(grid.axes, cell.keys);
+      const cls = k === null ? null : classify(k);
       if (cls === null) return null;
       const value = shown(figure, cell.value);
       if (cls.kind === 'row') {
@@ -375,9 +424,11 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
       void issues.push({ where: 'exception', index: i, message });
     if (needsValue(ex.kind) && (ex.value === null || ex.value === '')) {
       add(
-        ex.kind === 'brand'
-          ? $localize`:@@carPricing.err.brand:Pick the brand.`
-          : $localize`:@@carPricing.err.category:Pick the category.`,
+        ex.kind === 'model'
+          ? $localize`:@@carPricing.err.model:Pick the model.`
+          : ex.kind === 'brand'
+            ? $localize`:@@carPricing.err.brand:Pick the brand.`
+            : $localize`:@@carPricing.err.category:Pick the category.`,
       );
       return;
     }

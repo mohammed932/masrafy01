@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, apiToken, overflowX, signIn, watchErrors } from './support';
+import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
 
 /**
  * The car pricing card (v37.0.0), end to end: an operator prices a TESTING used-car program by
@@ -72,7 +72,7 @@ function answers(over: Record<string, string>): Json[] {
     car_model_year: String(year - 1),
     ...over,
   };
-  const choice = new Set(['car_condition', 'car_category', 'what_brand_is_the_car', 'car_fuel_type', 'can_transfer_salary']);
+  const choice = new Set(['car_condition', 'car_category', 'what_brand_is_the_car', 'what_model_is_the_car', 'car_fuel_type', 'can_transfer_salary']);
   const out: Json[] = Object.entries(base).map(([questionCode, v]) =>
     choice.has(questionCode) ? { questionCode, optionCode: v } : { questionCode, numericValue: v },
   );
@@ -146,32 +146,35 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     await card.getByRole('button', { name: 'Add a band' }).click();
     await expect(from.nth(1)).toHaveValue('20');
     await rate.nth(1).fill('16');
-    await card.getByRole('button', { name: 'Add an exception' }).click();
-    await card.getByRole('button', { name: 'Brand', exact: true }).click();
+    // v37.2.0 — the rules are a tree: a brand rule is added under its category, a model rule
+    // under its brand, and each sits under the car it names.
+    await card.getByRole('button', { name: 'Add a brand rule under European' }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW');
     await card.locator('.cpx__fig').nth(0).locator('input').fill('9');
     await card.getByRole('button', { name: 'Done' }).click();
-    // A new line starts on a category.
-    await card.getByRole('button', { name: 'Add an exception' }).click();
-    await pick(page, card.locator('app-search-select nz-select'), 'Chinese');
+    await card.getByRole('button', { name: 'Add a model rule under BMW' }).click();
+    await pick(page, card.locator('app-search-select nz-select'), 'BMW X5');
+    await card.locator('.cpx__fig').nth(0).locator('input').fill('7');
+    await card.getByRole('button', { name: 'Done' }).click();
+    await card.getByRole('button', { name: 'Add a rule for Chinese' }).click();
     await card.locator('.cpx__fig').nth(4).locator('input').fill('3');
     await card.getByRole('button', { name: 'Done' }).click();
-    // v37.2.0 — a category WITH a fuel, at 0%.
-    await card.getByRole('button', { name: 'Add an exception' }).click();
-    await pick(page, card.locator('app-search-select nz-select'), 'Chinese');
+    // A category WITH a fuel, at 0%.
+    await card.getByRole('button', { name: 'Add a rule for Chinese' }).click();
     await card.getByRole('button', { name: 'Electric', exact: true }).click();
     await card.locator('.cpx__fig').nth(0).locator('input').fill('0');
     await card.getByRole('button', { name: 'Done' }).click();
-    await expect(card.getByText('Brand BMW · all bands → Rate 9%')).toBeVisible();
-    await expect(card.getByText('Category Chinese · all bands → Oldest car 3 years old')).toBeVisible();
-    await expect(card.getByText('Category Chinese · Electric · all bands → Rate 0%')).toBeVisible();
+    await expect(carNode(card, 'BMW')).toContainText('all bands → Rate 9%');
+    await expect(carNode(card, 'BMW X5')).toContainText('all bands → Rate 7%');
+    await expect(carNode(card, 'Chinese')).toContainText('all bands → Oldest car 3 years old');
+    await expect(carNode(card, 'Chinese')).toContainText('Electric · all bands → Rate 0%');
     // Every car with any fuel is the row itself: the line asks for a fuel.
-    await card.getByRole('button', { name: 'Add an exception' }).click();
-    await card.getByRole('button', { name: 'Every car', exact: true }).click();
+    await card.getByRole('button', { name: 'Add a rule for Every car' }).click();
+    await card.getByRole('button', { name: 'Any fuel', exact: true }).click();
     await card.locator('.cpx__fig').nth(0).locator('input').fill('12');
     await expect(card.getByText(/Pick a fuel/)).toBeVisible();
     await card.getByRole('button', { name: 'Done' }).click();
-    await card.getByRole('button', { name: 'Remove this exception' }).last().click();
+    await card.locator('li.cp__item', { hasText: 'Pick a fuel' }).getByRole('button', { name: 'Remove this exception' }).click();
     await expect(card.getByText(/Pick a fuel/)).toHaveCount(0);
     // A half-typed band says what is wrong under its own line.
     await rate.nth(1).fill('');
@@ -184,13 +187,11 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     await expect(card.getByText(/A figure here is not a number/).first()).toBeVisible();
     await rate.nth(1).fill('16');
     // A second line setting the same figure for the same car and band is refused.
-    await card.getByRole('button', { name: 'Add an exception' }).click();
-    await card.getByRole('button', { name: 'Brand', exact: true }).click();
-    await pick(page, card.locator('app-search-select nz-select'), 'BMW');
+    await card.getByRole('button', { name: 'Add a rule for BMW', exact: true }).click();
     await card.locator('.cpx__fig').nth(0).locator('input').fill('11');
     await card.getByRole('button', { name: 'Done' }).click();
     await expect(card.getByText('Another line already sets this figure for the same car on the same band.')).toBeVisible();
-    await card.getByRole('button', { name: 'Remove this exception' }).last().click();
+    await card.locator('li.cp__item', { hasText: 'Another line already sets' }).getByRole('button', { name: 'Remove this exception' }).click();
     await expect(card.getByText('Another line already sets this figure')).toHaveCount(0);
     // Delete the first band: the exceptions stay "all bands" and its cells go with it.
     await card.getByRole('button', { name: 'Remove this band' }).first().click();
@@ -204,13 +205,18 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     const cells = ((stored['pricing'] as Json)['rateByFact'] as { cells: Array<{ keys: Array<Json | null>; value: string }> }).cells;
     // No cell still on the deleted 10–20 band.
     expect(cells.every((c) => (c.keys[0] as Json)['fromInclusive'] === '20')).toBeTruthy();
-    expect(cells.map((c) => c.value).sort()).toEqual(['0', '16', '9']);
+    expect(cells.map((c) => c.value).sort()).toEqual(['0', '16', '7', '9']);
+    // A model line puts the model column on the tables (five axes), second after the deposit.
+    expect(((stored['pricing'] as Json)['rateByFact'] as { axes: Json[] }).axes[1]).toEqual({ factKey: 'what_model_is_the_car' });
 
     // ── The simulator quotes what the card says ──
     const toyota = await quote(request, auth, 'car_loan', USED, { car_condition: 'used', car_category: 'japanese', what_brand_is_the_car: 'toyota' });
     expect(Number(toyota.shown?.['effectiveRatePercent']), JSON.stringify(toyota.hidden ?? null)).toBe(16);
     const bmw = await quote(request, auth, 'car_loan', USED, { car_condition: 'used', car_category: 'european', what_brand_is_the_car: 'bmw' });
     expect(Number(bmw.shown?.['effectiveRatePercent'])).toBe(9);
+    // The X5's own line (a model, v37.2.0) beats BMW's.
+    const x5 = await quote(request, auth, 'car_loan', USED, { car_condition: 'used', car_category: 'european', what_brand_is_the_car: 'bmw', what_model_is_the_car: 'bmw_x5' });
+    expect(Number(x5.shown?.['effectiveRatePercent']), JSON.stringify(x5.hidden ?? null)).toBe(7);
     const oldByd = await quote(request, auth, 'car_loan', USED, { car_condition: 'used', car_category: 'chinese', what_brand_is_the_car: 'byd', car_model_year: String(year - 4) });
     expect(oldByd.shown).toBeUndefined();
     expect(oldByd.hidden?.['reason']).toBe('VEHICLE_NOT_ELIGIBLE');

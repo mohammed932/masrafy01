@@ -33,7 +33,11 @@ import {
   type Criterion,
 } from '@/matching/pipeline/criterion';
 import type { FactGridBand, FactGridConfig, FactGridKey } from '@/matching/pipeline/fact-grid';
-import { CAR_PRICING_AXES, inheritsProductPlans } from '@/matching/pipeline/plan-inherit';
+import {
+  CAR_PRICING_AXES,
+  CAR_PRICING_AXES_WITH_MODEL,
+  inheritsProductPlans,
+} from '@/matching/pipeline/plan-inherit';
 import type { MaxLoanByFactConfig, MaxLoanByFactRow } from '@/matching/pipeline/max-loan-by-fact';
 import type { AdditionalIncomeConfig } from '@/matching/pipeline/additional-income';
 import {
@@ -815,9 +819,12 @@ function updateDtoOf(
   };
 }
 
-/** True when any of the car pricing card's tables is stated on the card's axes (v37.0.0). */
+/** True when any of the car pricing card's tables is stated on the card's axes (v37.0.0) — with
+ *  or without the model column (v37.2.0). */
 function pricedOnCarCard(row: LoanEngineProgramRow): boolean {
-  const want = JSON.stringify(CAR_PRICING_AXES.map((a) => [a.factKey, 'via' in a ? a.via : null]));
+  const shape = (axes: ReadonlyArray<{ factKey: string; via?: string }>): string =>
+    JSON.stringify(axes.map((a) => [a.factKey, a.via ?? null]));
+  const wanted = new Set([shape(CAR_PRICING_AXES), shape(CAR_PRICING_AXES_WITH_MODEL)]);
   const grids: unknown[] = [
     isRecord(row.pricing) ? row.pricing.rateByFact : undefined,
     isRecord(row.pricing) ? row.pricing.interestFreeYearsByFact : undefined,
@@ -830,6 +837,6 @@ function pricedOnCarCard(row: LoanEngineProgramRow): boolean {
       a.factKey,
       a.via === 'parentClass' ? 'parentClass' : null,
     ]);
-    return JSON.stringify(axes) === want;
+    return wanted.has(JSON.stringify(axes));
   });
 }

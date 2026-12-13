@@ -117,11 +117,11 @@ test.describe('copy a bank program', () => {
     await page.goto('/banks/programs/NATIONAL-CAR-C483');
     await page.getByRole('link', { name: 'Copy' }).click();
     await expect(page).toHaveURL(/banks\/programs\/new\?copy=NATIONAL-CAR-C483/);
-    await expect(page.getByText(/A copy of NBE AUTO LOAN/)).toBeVisible();
+    await expect(page.getByText(/A copy of NBE Auto Loan — New cars/)).toBeVisible();
     // The basis is answered, the bank and the names are filled, the later steps are done.
     await expect(page.locator('.context-row')).toContainText('Surrogate');
     await expect(page.locator('#bankId')).toContainText('National Bank of Egypt');
-    await expect(page.locator('input[formcontrolname=friendlyName]')).toHaveValue('NBE AUTO LOAN');
+    await expect(page.locator('input[formcontrolname=friendlyName]')).toHaveValue('NBE Auto Loan — New cars');
     // Step 3 holds the source's plan table figures.
     await page
       .getByRole('button', { name: /Continue/ })
@@ -131,8 +131,8 @@ test.describe('copy a bank program', () => {
       .getByRole('button', { name: /Continue/ })
       .last()
       .click();
-    // The copy's car pricing card holds the source's figures (10–20% band at 11%).
-    await expect(page.locator('app-car-pricing-card input[aria-label="Rate"]').first()).toHaveValue('11');
+    // The copy's car pricing card holds the source's figures (20–30% band at 13%, v37.2.0).
+    await expect(page.locator('app-car-pricing-card input[aria-label="Rate"]').first()).toHaveValue('13');
     expect(await overflowX(page)).toBe(0);
     expect(errors).toEqual([]);
   });

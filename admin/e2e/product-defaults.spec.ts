@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, apiToken, overflowX, signIn, watchErrors } from './support';
+import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
 
 /**
  * A car product's "Bank defaults" step: the loan size, the term, the rate and the plans by
@@ -92,11 +92,12 @@ test('bank defaults: product → new bank program (copy, edited) → quote; noth
     await card.getByRole('button', { name: 'Add a band' }).click();
     await card.getByLabel('Down payment from').first().fill('0');
     await card.locator('input[aria-label="Rate"]').first().fill('16');
-    await card.getByRole('button', { name: 'Add an exception' }).click();
+    // v37.2.0 — the rules are a tree: a brand rule is added under its category.
+    await card.getByRole('button', { name: 'Add a brand rule under European' }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW');
     await card.locator('.cpx__fig').first().locator('input').fill('9');
     await card.getByRole('button', { name: 'Done' }).click();
-    await expect(card.getByText('Brand BMW · all bands → Rate 9%')).toBeVisible();
+    await expect(carNode(card, 'BMW')).toContainText('all bands → Rate 9%');
     expect(await overflowX(page)).toBe(0);
     await page.getByRole('button', { name: 'Save changes' }).first().click();
     const confirm = page.locator('.ant-modal-confirm');

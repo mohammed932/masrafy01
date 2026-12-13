@@ -78,7 +78,8 @@ export type FactGridError =
   | 'CELL_KEY_INVALID'
   | 'CELL_VALUE_INVALID';
 
-export const MAX_GRID_AXES = 4;
+// Mirrors the server: five since v37.2.0 (the car pricing card's model column).
+export const MAX_GRID_AXES = 5;
 
 /** An empty grid in the shape the editor starts from: one axis, one cell, falling back to the program's own figure for an answer no row covers. */
 export function emptyFactGrid(): FactGridConfig {

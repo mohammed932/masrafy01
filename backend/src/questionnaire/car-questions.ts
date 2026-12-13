@@ -15,6 +15,8 @@ export const CAR_QUESTION_CODES: readonly string[] = [
   'car_condition',
   'car_category',
   'what_brand_is_the_car',
+  // v37.2.0 — the model, under the brand; optional (a bank pricing one model makes it required).
+  'what_model_is_the_car',
   'car_fuel_type',
   'car_price',
   'car_down_payment',

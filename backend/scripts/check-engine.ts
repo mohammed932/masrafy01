@@ -857,6 +857,25 @@ const AUTO_FIXTURES: Fixture[] = [
         },
       };
     })() },
+  // Part J (v37.2.0) — a NO-PAYSLIP USED-car program, priced on the card, with the oldest car it
+  // finances by category (Chinese 5, Japanese 7, European 10), one brand above its category
+  // (Mercedes-Benz 12) and the band's row for every other car (8).
+  { code: 'TESTING-AUTO-OLDEST', friendly: 'TESTING Auto Oldest Car', category: 'car', nameKey: AUTO_NAME_KEY, programType: 'income_surrogate',
+    carCondition: 'used',
+    incomeAssumption: { wayId: 'primary', amounts: 'own', strategy: 'steps', stepParams: { primary: { scalar: { unit: 'multiplier', value: '3.6' } } } },
+    rate: 20, basis: 'reducing', minMonths: 12, maxMonths: 84, minAmount: 50000, maxAmount: 5000000, dbrCap: 50, adminFeePct: 1, docs: DOCS.slice(0, 1),
+    extra: (() => {
+      const AX = [DP, { factKey: 'what_brand_is_the_car' }, { factKey: 'car_fuel_type' }, { factKey: 'what_brand_is_the_car', via: 'parentClass' }];
+      const b = band('20', null);
+      const cell = (brand: string | null, cat: string | null, value: string): Json =>
+        ({ keys: [b, brand && { key: brand }, null, cat && { key: cat }], value });
+      return {
+        pricing: { rateByFact: { axes: AX, onNoMatch: 'reject', cells: [cell(null, null, '12')] } },
+        tenor: { maxVehicleAgeYearsByFact: { axes: AX, onNoMatch: 'useFallback', cells: [
+          cell(null, null, '8'), cell(null, 'chinese', '5'), cell(null, 'japanese', '7'), cell(null, 'european', '10'), cell('mercedes_benz', null, '12'),
+        ] } },
+      };
+    })() },
 ];
 
 interface AutoCase {
@@ -1569,6 +1588,69 @@ async function partG(): Promise<void> {
   }
 }
 
+async function partJ(): Promise<void> {
+  console.log('\n══ Part J — the oldest car a no-payslip used-car program finances: by category, a brand above it, the row for the rest ══');
+  const banks = (await ok('GET', '/banks')) as Json[];
+  const bank = banks.find((b) => b['nameEnglish'] === bankNameOf(7)) ?? await ok('POST', '/banks', {
+    nameEnglish: bankNameOf(7), nameArabic: 'بنك TESTING 8', isActive: true, isFeatured: false,
+    notes: 'TESTING fixture for check:engine — not a real bank.' });
+  const fx = AUTO_FIXTURES.find((f) => f.code === 'TESTING-AUTO-OLDEST')!;
+  await upsertFixture(fx, bankNameOf(7), bank['id']);
+
+  // A used car's model year is asked, and required, on the no-payslip car name.
+  const year = (await servedQuestions(AUTO_NAME_KEY, 'car')).find((q) => q['code'] === 'car_model_year');
+  expect('J · the no-payslip car name asks the model year of a used car, required',
+    year?.['isRequired'] === true && JSON.stringify(year?.['enabledWhen'] ?? null).includes('"used"'), JSON.stringify(year ?? null));
+
+  const now = new Date().getFullYear();
+  // 50% down on 1,000,000: income = 500,000 / 3.6, well inside the debt cap at 12%.
+  const car = (brand: string, category: string, age: number | undefined, more: Record<string, string | number | undefined> = {}) => ({
+    monthly_income: undefined, car_price: 1000000, car_down_payment: 500000, amount_requested: 500000, repayment_period_months: 48,
+    car_condition: 'used', car_category: category, what_brand_is_the_car: brand, car_fuel_type: 'petrol_diesel',
+    car_model_year: age === undefined ? undefined : now - age, ...more });
+  const state = async (over: Record<string, string | number | undefined>): Promise<string> => {
+    const r = await simulate({ category: 'car', age: 35, programNameKey: AUTO_NAME_KEY, answers: answers(over) });
+    const shown = ((r['data']?.['matches'] ?? []) as Json[]).find((m) => m['programCode'] === fx.code);
+    if (shown) return shown['figures'] ? 'shown' : `listed without figures:${shown['figuresUnavailableReason']}`;
+    const h = ((r['data']?.['hidden'] ?? []) as Json[]).find((m) => m['programCode'] === fx.code);
+    if (!h) return run(r);
+    return `hidden:${(h['failedRules'] as string[] | undefined)?.join('+') || h['reason']}`;
+  };
+  const run = (r: Json): string => (r['success'] === true ? 'missing' : JSON.stringify(r).slice(0, 160));
+  const TOO_OLD = 'hidden:VEHICLE_NOT_ELIGIBLE';
+  const cases: Array<{ label: string; over: Record<string, string | number | undefined>; want: string }> = [
+    { label: 'Chinese (BYD) 5 years old → financed', over: car('byd', 'chinese', 5), want: 'shown' },
+    { label: 'Chinese (BYD) 6 years old → too old, hidden', over: car('byd', 'chinese', 6), want: TOO_OLD },
+    { label: 'Japanese (Toyota) 7 years old → financed', over: car('toyota', 'japanese', 7), want: 'shown' },
+    { label: 'Japanese (Toyota) 8 years old → too old', over: car('toyota', 'japanese', 8), want: TOO_OLD },
+    { label: 'European (BMW) 10 years old → financed', over: car('bmw', 'european', 10), want: 'shown' },
+    { label: 'European (BMW) 11 years old → too old', over: car('bmw', 'european', 11), want: TOO_OLD },
+    { label: 'Mercedes-Benz 12 years old → its own line beats European', over: car('mercedes_benz', 'european', 12), want: 'shown' },
+    { label: 'Mercedes-Benz 13 years old → too old', over: car('mercedes_benz', 'european', 13), want: TOO_OLD },
+    { label: 'Korean (Hyundai), no line → the row: 8 years financed', over: car('hyundai', 'korean', 8), want: 'shown' },
+    { label: 'Korean (Hyundai) 9 years old → too old by the row', over: car('hyundai', 'korean', 9), want: TOO_OLD },
+    { label: 'next year\'s model → age 0, financed', over: car('byd', 'chinese', -1), want: 'shown' },
+    { label: 'an electric Chinese car 6 years old → too old all the same', over: car('byd', 'chinese', 6, { car_fuel_type: 'electric' }), want: TOO_OLD },
+    { label: 'a new car → not this program (it finances used cars)', over: car('byd', 'chinese', undefined, { car_condition: 'new' }), want: 'hidden:car_condition' },
+  ];
+  for (const c of cases) {
+    const got = await state(c.over);
+    expect(`J · ${c.label}`, got === c.want, `expected ${c.want}, got ${got}`);
+  }
+
+  // The admin changes the Chinese limit to 6 years: the same car follows at once.
+  const grids = (fx.extra as Json)['tenor']['maxVehicleAgeYearsByFact'] as Json;
+  const changed: Fixture = { ...fx, extra: { ...(fx.extra as Json), tenor: { maxVehicleAgeYearsByFact: { ...grids,
+    cells: (grids['cells'] as Json[]).map((c) => (c['keys'][3]?.['key'] === 'chinese' ? { ...c, value: '6' } : c)) } } } };
+  try {
+    await upsertFixture(changed, bankNameOf(7), bank['id']);
+    expect('J · Chinese limit changed to 6 → the 6-year-old BYD is financed', (await state(car('byd', 'chinese', 6))) === 'shown', await state(car('byd', 'chinese', 6)));
+    expect('J · … and a 7-year-old one is not', (await state(car('byd', 'chinese', 7))) === TOO_OLD, await state(car('byd', 'chinese', 7)));
+  } finally {
+    await upsertFixture(fx, bankNameOf(7), bank['id']);
+  }
+}
+
 async function main(): Promise<void> {
   await signIn();
   try {
@@ -1578,6 +1660,7 @@ async function main(): Promise<void> {
     await partG();
     await partH();
     await partI();
+    await partJ();
     await partE();
   } finally {
     if (!KEEP) {

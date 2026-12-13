@@ -79,6 +79,20 @@ export const CAR_PRICING_AXES = [
   { factKey: 'what_brand_is_the_car', via: 'parentClass' },
 ] as const;
 
+/**
+ * The same card once a line names a car MODEL (v37.2.0): the model as the second axis, so it
+ * outranks everything after it — per figure a model (with a fuel, then alone) beats a brand, which
+ * beats a category. The card writes these five axes only when a line names a model, so every
+ * table written before stays on the four above, unchanged.
+ */
+export const CAR_PRICING_AXES_WITH_MODEL = [
+  { factKey: 'car_down_payment_percent' },
+  { factKey: 'what_model_is_the_car' },
+  { factKey: 'what_brand_is_the_car' },
+  { factKey: 'car_fuel_type' },
+  { factKey: 'what_brand_is_the_car', via: 'parentClass' },
+] as const;
+
 export const PLANS_SOURCES = ['product', 'own'] as const;
 export type PlansSource = (typeof PLANS_SOURCES)[number];
 

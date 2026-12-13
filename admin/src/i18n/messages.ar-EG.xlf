@@ -6014,12 +6014,10 @@ RAV4</target></trans-unit>
       <trans-unit id="carPricing.err.overlap" datatype="html"><source>This band overlaps the next one.</source><target>هذه الشريحة تتداخل مع التالية.</target></trans-unit>
       <trans-unit id="carPricing.err.rate" datatype="html"><source>Type a rate for this band.</source><target>اكتب العائد لهذه الشريحة.</target></trans-unit>
       <trans-unit id="carPricing.err.to" datatype="html"><source>The band must end above where it starts, at 100% at most.</source><target>يجب أن تنتهي الشريحة فوق بدايتها، وبحد أقصى 100%.</target></trans-unit>
-      <trans-unit id="carPricing.ex.add" datatype="html"><source>Add an exception</source><target>إضافة استثناء</target></trans-unit>
       <trans-unit id="carPricing.ex.allBands" datatype="html"><source>All bands</source><target>كل الشرائح</target></trans-unit>
       <trans-unit id="carPricing.ex.blank" datatype="html"><source>Leave a figure empty to keep the band's.</source><target>اترك الرقم فارغاً للإبقاء على رقم الشريحة.</target></trans-unit>
       <trans-unit id="carPricing.ex.done" datatype="html"><source>Done</source><target>تم</target></trans-unit>
       <trans-unit id="carPricing.ex.edit" datatype="html"><source>Edit</source><target>تعديل</target></trans-unit>
-      <trans-unit id="carPricing.ex.hint" datatype="html"><source>A brand beats electric, electric beats a category, and each beats the band's own row.</source><target>الماركة تسبق الكهربائية، والكهربائية تسبق الفئة، وكلها تسبق صف الشريحة نفسه.</target></trans-unit>
       <trans-unit id="carPricing.ex.on" datatype="html"><source>On</source><target>على</target></trans-unit>
       <trans-unit id="carPricing.ex.title" datatype="html"><source>Exceptions</source><target>الاستثناءات</target></trans-unit>
       <trans-unit id="carPricing.fig.insurance" datatype="html"><source>Insurance</source><target>التأمين</target></trans-unit>
@@ -6034,8 +6032,20 @@ RAV4</target></trans-unit>
       <trans-unit id="carPricing.fuel.any" datatype="html"><source>Any fuel</source><target>أي وقود</target></trans-unit>
       <trans-unit id="carPricing.ex.cars" datatype="html"><source>Cars</source><target>السيارات</target></trans-unit>
       <trans-unit id="carPricing.ex.fuel" datatype="html"><source>Fuel</source><target>الوقود</target></trans-unit>
-      <trans-unit id="carPricing.ex.hint3" datatype="html"><source>The most exact line wins: a brand with a fuel, then the brand, a category with a fuel, a fuel alone, then the category. The band rows price every car no line covers.</source><target>يُطبَّق السطر الأدق: ماركة مع وقود، ثم الماركة، ثم فئة مع وقود، ثم الوقود وحده، ثم الفئة. صفوف الشرائح تسعّر كل سيارة لا يغطيها أي سطر.</target></trans-unit>
       <trans-unit id="carPricing.err.allAnyFuel" datatype="html"><source>Pick a fuel — every car with any fuel is the band's own row.</source><target>اختر نوع الوقود — كل السيارات بأي وقود هي صف الشريحة نفسه.</target></trans-unit>
+      <trans-unit id="carPricing.err.model" datatype="html"><source>Pick the model.</source><target>اختر الموديل.</target></trans-unit>
+      <trans-unit id="carPricing.kind.model" datatype="html"><source>Model</source><target>موديل</target></trans-unit>
+      <trans-unit id="carPricing.pickModel" datatype="html"><source>Pick a model</source><target>اختر موديل</target></trans-unit>
+      <trans-unit id="carPricing.tree.title" datatype="html"><source>Rules by car</source><target>القواعد حسب السيارة</target></trans-unit>
+      <trans-unit id="carPricing.tree.hint" datatype="html"><source>Set a rule on a category, then change it for one brand or one model inside it. The most exact rule wins: a model, then a brand, then a category, and a rule with a fuel before one without. The band rows price every car no rule covers.</source><target>ضع قاعدة على فئة، ثم غيّرها لماركة واحدة أو موديل واحد داخلها. تُطبَّق القاعدة الأدق: الموديل، ثم الماركة، ثم الفئة، والقاعدة التي تحدد الوقود قبل التي لا تحدده. صفوف الشرائح تسعّر كل سيارة لا تغطيها أي قاعدة.</target></trans-unit>
+      <trans-unit id="carPricing.tree.rule" datatype="html"><source>Rule</source><target>قاعدة</target></trans-unit>
+      <trans-unit id="carPricing.tree.brand" datatype="html"><source>Brand</source><target>ماركة</target></trans-unit>
+      <trans-unit id="carPricing.tree.model" datatype="html"><source>Model</source><target>موديل</target></trans-unit>
+      <trans-unit id="carPricing.tree.other" datatype="html"><source>Other cars</source><target>سيارات أخرى</target></trans-unit>
+      <trans-unit id="carPricing.tree.new" datatype="html"><source>New rule</source><target>قاعدة جديدة</target></trans-unit>
+      <trans-unit id="carPricing.tree.ruleAria" datatype="html"><source>Add a rule for <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة لـ <x id="NAME" equiv-text="name"/></target></trans-unit>
+      <trans-unit id="carPricing.tree.brandAria" datatype="html"><source>Add a brand rule under <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة ماركة تحت <x id="NAME" equiv-text="name"/></target></trans-unit>
+      <trans-unit id="carPricing.tree.modelAria" datatype="html"><source>Add a model rule under <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة موديل تحت <x id="NAME" equiv-text="name"/></target></trans-unit>
       <trans-unit id="carPricing.kind.electric" datatype="html"><source>Electric</source><target>كهربائية</target></trans-unit>
       <trans-unit id="carPricing.pickBrand" datatype="html"><source>Pick a brand</source><target>اختر ماركة</target></trans-unit>
       <trans-unit id="carPricing.pickCategory" datatype="html"><source>Pick a category</source><target>اختر فئة</target></trans-unit>

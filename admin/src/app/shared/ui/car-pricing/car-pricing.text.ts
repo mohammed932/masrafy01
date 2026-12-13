@@ -33,6 +33,7 @@ export const CAR_KIND_LABEL: Record<CarExceptionKind, string> = {
   all: $localize`:@@carPricing.kind.all:Every car`,
   category: $localize`:@@carPricing.kind.category:Category`,
   brand: $localize`:@@carPricing.kind.brand:Brand`,
+  model: $localize`:@@carPricing.kind.model:Model`,
 };
 
 export const CAR_FUEL_LABEL: Record<CarFuel, string> = {
@@ -69,6 +70,14 @@ export function carExceptionSentence(
   if (ex.fuel !== null) parts.push(CAR_FUEL_LABEL[ex.fuel]);
   if (parts.length === 0) parts.push(CAR_KIND_LABEL.all);
   const who = parts.join(' · ');
+  return `${who} · ${carLineText({ ...ex, fuel: null }, bands)}`;
+}
+
+/**
+ * A line as it reads under its car in the tree, the car itself left out: "Electric · 30–50% →
+ * Rate 8%", "all bands → Oldest car 12 years old".
+ */
+export function carLineText(ex: CarException, bands: readonly CarBand[]): string {
   const on =
     ex.bands === 'all'
       ? $localize`:@@carPricing.allBandsShort:all bands`
@@ -80,5 +89,45 @@ export function carExceptionSentence(
   const what = CAR_FIGURES.filter((f) => (ex.figures[f] ?? '') !== '')
     .map((f) => carFigureText(f, ex.figures[f]!))
     .join(' · ');
-  return `${who} · ${on} → ${what || '…'}`;
+  const fuel = ex.fuel === null ? '' : `${CAR_FUEL_LABEL[ex.fuel]} · `;
+  return `${fuel}${on} → ${what || '…'}`;
+}
+
+/** A car-list value as the card picks it: its key, its label, and what it is filed under. */
+export interface CarListOption {
+  value: string;
+  label: string;
+  parent: string | null;
+}
+
+/** The three car lists the card picks from, in the page's language. A model is labelled with its
+ *  brand ("Toyota Corolla"), so a picker of every model still reads. */
+export function carListOptions(
+  members: {
+    categories: readonly {
+      key: string;
+      labelEn: string;
+      labelAr: string;
+      parentKey: string | null;
+    }[];
+    brands: readonly { key: string; labelEn: string; labelAr: string; parentKey: string | null }[];
+    models: readonly { key: string; labelEn: string; labelAr: string; parentKey: string | null }[];
+  },
+  isAr: boolean,
+): { categories: CarListOption[]; brands: CarListOption[]; models: CarListOption[] } {
+  const label = (m: { labelEn: string; labelAr: string }): string => (isAr ? m.labelAr : m.labelEn);
+  const brandName = new Map(members.brands.map((b) => [b.key, label(b)]));
+  const opt = (m: { key: string; labelEn: string; labelAr: string; parentKey: string | null }) => ({
+    value: m.key,
+    label: label(m),
+    parent: m.parentKey,
+  });
+  return {
+    categories: members.categories.map(opt),
+    brands: members.brands.map(opt),
+    models: members.models.map((m) => ({
+      ...opt(m),
+      label: `${brandName.get(m.parentKey ?? '') ?? ''} ${label(m)}`.trim(),
+    })),
+  };
 }

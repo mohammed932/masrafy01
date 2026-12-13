@@ -26,7 +26,7 @@ import type {
 export class FactGridDto {
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(4)
+  @ArrayMaxSize(5)
   axes!: FactGridAxis[];
 
   @IsArray()

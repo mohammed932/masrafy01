@@ -220,6 +220,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-13 v37.2.0 (cont.) — car models are back (1,478, under brands; "What model is the car?" optional, filtered by brand); a pricing rule may name a model (tables gain a 5th axis only then); the rules show as a tree (Every car / Category ▸ Brand ▸ Model, "+ Rule / + Brand / + Model"); the 4 Car Buyers banks seeded as New + Used programs, complete, with model rules; e2e `car-buyers.spec.ts` walks the Matching simulator as a customer.
+
 - 2026-12-12 v37.2.0 — car pricing lines on a category or brand WITH a fuel ("German + Electric", "Mercedes + Electric"; most exact wins: brand + fuel > brand > category + fuel > fuel > category > row); a 0% rate band (`zeroIsAFigure`, rate grid only); every car asked the fuel ("Petrol / diesel" or Electric), new or used.
 
 - 2026-11-29 v37.1.0 — "Is the car new or used?" on every car loan, payslip and no-payslip (opens fuel or model year); New Car + Used Car merged into Car Loan; `bank_program.carCondition` (Finances: new / used / both) hides programs of the other kind (`match-gate.ts`).

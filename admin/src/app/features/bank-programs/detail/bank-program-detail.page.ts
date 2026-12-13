@@ -1323,10 +1323,17 @@ export class BankProgramDetailPage {
     });
     if (pricing === null) return null;
     const columns = CAR_FIGURES.filter((f) => f === 'rate' || pricing.rows.some((r) => (r[f] ?? '') !== ''));
-    const label = (type: 'car_brand' | 'car_category', key: string | null): string =>
+    const label = (type: 'car_brand' | 'car_category' | 'car_model', key: string | null): string =>
       this.enums.membersFor(type)().find((m) => m.key === key)?.[this.localeIsAr ? 'labelAr' : 'labelEn'] ?? key ?? '…';
+    // A model reads with its brand ("Toyota Corolla").
+    const modelName = (key: string | null): string => {
+      const brand = this.enums.membersFor('car_model')().find((m) => m.key === key)?.parentKey ?? null;
+      return `${brand === null ? '' : label('car_brand', brand) + ' '}${label('car_model', key)}`;
+    };
     const sentences = pricing.exceptions.map((ex) =>
-      carExceptionSentence(ex, pricing.bands, (e) => label(e.kind === 'brand' ? 'car_brand' : 'car_category', e.value)),
+      carExceptionSentence(ex, pricing.bands, (e) =>
+        e.kind === 'model' ? modelName(e.value) : label(e.kind === 'brand' ? 'car_brand' : 'car_category', e.value),
+      ),
     );
     return { pricing, columns, sentences };
   }
@@ -2104,6 +2111,7 @@ export class BankProgramDetailPage {
       'program_name',
       'car_category',
       'car_brand',
+      'car_model',
     ]);
   }
 

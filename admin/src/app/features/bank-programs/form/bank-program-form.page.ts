@@ -154,6 +154,7 @@ import { followsCatalogName, type PickedNameLabels } from './friendly-name-seed'
 import { newProgramDefaults } from './new-program-defaults';
 import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { CarPricingCardComponent } from '@shared/ui/car-pricing/car-pricing-card.component';
+import { carListOptions } from '@shared/ui/car-pricing/car-pricing.text';
 import {
   carPricingFromGrids,
   carPricingProblem,
@@ -1496,8 +1497,9 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                   } @else {
                     <app-car-pricing-card
                       [pricing]="carPricing()"
-                      [categories]="carCategoryOptions()"
-                      [brands]="carBrandOptions()"
+                      [categories]="carLists().categories"
+                      [brands]="carLists().brands"
+                      [models]="carLists().models"
                       (pricingChange)="onCarPricingChange($event)"
                     />
                   }
@@ -4824,11 +4826,16 @@ export class BankProgramFormPage implements OnInit {
     () => this.carPricingEdited() === null && this.carPricingStart().unreadable,
   );
   readonly carCardOn = computed(() => this.isAutoLoan() && !this.carPricingUnreadable());
-  protected readonly carCategoryOptions = computed(() =>
-    this.enums.membersFor('car_category')().map((m) => ({ value: m.key, label: this.localeIsAr ? m.labelAr : m.labelEn })),
-  );
-  protected readonly carBrandOptions = computed(() =>
-    this.enums.membersFor('car_brand')().map((m) => ({ value: m.key, label: this.localeIsAr ? m.labelAr : m.labelEn })),
+  /** The card's car lists — categories, brands under them, models under those (v37.2.0). */
+  protected readonly carLists = computed(() =>
+    carListOptions(
+      {
+        categories: this.enums.membersFor('car_category')(),
+        brands: this.enums.membersFor('car_brand')(),
+        models: this.enums.membersFor('car_model')(),
+      },
+      this.localeIsAr,
+    ),
   );
 
   /** Every edit on the card becomes this bank's own grids, written where the save reads them. */
@@ -8184,6 +8191,7 @@ export class BankProgramFormPage implements OnInit {
     // The car pricing card's exception pickers (v37.0.0) — re-read, the Car list may have changed.
     void this.enums.refresh('car_category');
     void this.enums.refresh('car_brand');
+    void this.enums.refresh('car_model');
 
     this.banksLoaded = this.loadActiveBanks();
 

@@ -19,7 +19,9 @@ export type EnumerationType =
   | 'surrogate_product'
   /** The car list (v37.0.0): categories, and the brands filed under them. */
   | 'car_category'
-  | 'car_brand';
+  | 'car_brand'
+  // v37.2.0 — models are back, each filed under its brand.
+  | 'car_model';
 
 import type { LoanCategory } from '@core/loan-category';
 import type { IncomeBasis } from '@core/income-basis';

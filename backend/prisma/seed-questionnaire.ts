@@ -21,7 +21,7 @@ import {
   TRANSFER_ANSWERS,
 } from '../src/matching/pipeline/base-question-set';
 import { Prisma, PrismaClient, type QuestionType } from '@prisma/client';
-import { CAR_BRANDS, CAR_CATEGORIES } from './data/car-list.data';
+import { CAR_BRANDS, CAR_CATEGORIES, CAR_MODELS } from './data/car-list.data';
 import { CAR_QUESTION_CODES } from '../src/questionnaire/car-questions';
 import { bankSlug } from '../src/matching/pipeline/bank-relationship';
 import {
@@ -576,6 +576,21 @@ const CAR_BRAND_Q: SeedQuestion = {
   questionAr: 'ما ماركة السيارة؟',
   // The car list's brands, each filed under its category (v37.0.0).
   optionsFromEnum: 'car_brand',
+  options: [],
+};
+
+/**
+ * The car's model (v37.2.0), its answers the car list's models, each filed under its brand — the
+ * app shows only the picked brand's models. Optional: a brand may have no models listed, and a
+ * bank that prices no model reads nothing here; a program that does makes it required where it
+ * is quoted (a served question the program reads is required).
+ */
+const CAR_MODEL_Q: SeedQuestion = {
+  code: 'what_model_is_the_car',
+  isRequired: false,
+  questionEn: 'What model is the car?',
+  questionAr: 'ما موديل السيارة؟',
+  optionsFromEnum: 'car_model',
   options: [],
 };
 
@@ -1540,6 +1555,7 @@ const CAR: CategoryConfig = {
         CAR_CONDITION_Q,
         CAR_CATEGORY_Q,
         CAR_BRAND_Q,
+        CAR_MODEL_Q,
         CAR_MODEL_YEAR_Q,
         CAR_FUEL_TYPE_Q,
         CAR_PRICE_Q,
@@ -2257,6 +2273,8 @@ async function upsertBaseFacts(): Promise<void> {
 const CAR_LIST_LEVELS = [
   { key: 'car_category', labelEn: 'Category', labelAr: 'الفئة', parent: null, question: 'car_category', rows: CAR_CATEGORIES },
   { key: 'car_brand', labelEn: 'Brand', labelAr: 'الماركة', parent: 'car_category', question: 'what_brand_is_the_car', rows: CAR_BRANDS },
+  // v37.2.0 — models are back, each under its brand.
+  { key: 'car_model', labelEn: 'Model', labelAr: 'الموديل', parent: 'car_brand', question: 'what_model_is_the_car', rows: CAR_MODELS },
 ] as const;
 
 /**
@@ -2269,7 +2287,7 @@ const CAR_LIST_LEVELS = [
 async function tickCarFlowQuestions(): Promise<void> {
   const questions = await prisma.question.findMany({
     where: {
-      code: { in: ['car_condition', 'car_category', 'what_brand_is_the_car', 'car_fuel_type', 'car_model_year'] },
+      code: { in: ['car_condition', 'car_category', 'what_brand_is_the_car', 'what_model_is_the_car', 'car_fuel_type', 'car_model_year'] },
       isActive: true,
     },
     select: { id: true },
@@ -2433,6 +2451,8 @@ async function upsertCarFacts(): Promise<void> {
       labelAr: 'ماركة السيارة',
       sortOrder: 132,
     },
+    // v37.2.0 — a bank may price one model on the car pricing card.
+    { key: 'what_model_is_the_car', labelEn: 'Car model', labelAr: 'موديل السيارة', sortOrder: 133 },
   ] as const;
 
   for (const fact of facts) {

@@ -70,14 +70,16 @@ const PRE_EXISTING_NAMES: Readonly<Record<string, string>> = {};
 describe('the seed names, for every surrogate program, a way its product offers', () => {
   const surrogate = SHEET_PROGRAMS.filter((p) => p.dto.programType === 'income_surrogate');
 
-  it('seeds nineteen surrogate programs and six payslip ones', () => {
+  it('seeds twenty-three surrogate programs and six payslip ones', () => {
     // Seventeen. The three Suez Canal auto programmes that quoted from `down_payment_income`
     // were removed with their catalog names (migration `remove_down_payment_income_programs`);
     // the four the operator created in their place under `car_buyers_program` are seeded
     // (`car-buyers-programs.ts`), so the product is sold on a database built from the seeds.
     // Nineteen since 2026-10-13: FABMISR's club programme and Crédit Agricole's standard
     // teachers programme are sold without a payslip (`club_membership`, `teachers_predefined`).
-    expect(surrogate).toHaveLength(19);
+    // Twenty-three since v37.2.0: each of the four Car Buyers banks sells a New-cars and a
+    // Used-cars programme (`car-buyers-programs.ts`), four more.
+    expect(surrogate).toHaveLength(23);
     // Two, plus Credit Agricole's three auto programmes — New Car, Used Car and Electric
     // Vehicle. Payslip, so they hold no way and no product: their deposit tiers live in the
     // programme's OWN financed-share grid rather than a product's plan tables, which is what

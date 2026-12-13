@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, apiToken, overflowX, signIn, watchErrors } from './support';
+import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
 
 /**
  * Auto loans, end to end through the screens — the steps in "Adding a surrogate car loan".
@@ -310,8 +310,8 @@ test("ADIB's used car reads back on the card, and the simulator quotes every dep
   await expect(card).toBeVisible();
   const rates = await card.locator('input[aria-label="Rate"]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
   expect(rates).toEqual(['14.96', '13.46', '12.97', '12.19']);
-  await expect(card.getByText('Category Japanese · all bands → Oldest car 11 years old')).toBeVisible();
-  await expect(card.getByText('Category American · all bands → Oldest car 11 years old')).toBeVisible();
+  await expect(carNode(card, 'Japanese')).toContainText('all bands → Oldest car 11 years old');
+  await expect(carNode(card, 'American')).toContainText('all bands → Oldest car 11 years old');
   expect(await overflowX(page)).toBe(0);
   expect(errors).toEqual([]);
 

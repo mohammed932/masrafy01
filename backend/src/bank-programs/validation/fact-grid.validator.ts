@@ -56,7 +56,8 @@ export interface FactGridViolation {
   availableFacts?: string[];
 }
 
-const MAX_AXES = 4;
+// Five since v37.2.0: the car pricing card's deposit, model, brand, fuel and category.
+const MAX_AXES = 5;
 
 /** What the figure in a cell means, which is the only thing that differs between the grids. */
 export type FactGridValueKind = 'ratePercent' | 'months' | 'sharePercent' | 'amountEGP' | 'years';

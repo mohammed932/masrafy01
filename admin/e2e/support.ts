@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 export const API = process.env['E2E_API_URL'] ?? 'http://localhost:3000/api/admin';
 export const ADMIN = {
@@ -32,4 +32,12 @@ export function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;
+}
+
+/** One row of the car pricing card's tree (v37.2.0) — the car it names and the rules under it. */
+export function carNode(card: Locator, name: string): Locator {
+  const exact = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+  return card
+    .locator('li.cpt__node')
+    .filter({ has: card.page().locator('.cpt__name', { hasText: exact }) });
 }
