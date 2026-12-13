@@ -360,6 +360,9 @@ export interface CarPricingIssue {
   where: 'band' | 'exception';
   index: number;
   message: string;
+  /** Not wrong, only not finished yet (no car picked, no figure typed): the card holds it back
+   *  on the line being edited and shows it once the editor closes. Still blocks Save. */
+  unfinished?: true;
 }
 
 function badNumber(figure: CarFigure, value: string | undefined): boolean {
@@ -420,8 +423,13 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
     }
   });
   p.exceptions.forEach((ex, i) => {
-    const add = (message: string): void =>
-      void issues.push({ where: 'exception', index: i, message });
+    const add = (message: string, unfinished = false): void =>
+      void issues.push({
+        where: 'exception',
+        index: i,
+        message,
+        ...(unfinished ? { unfinished: true as const } : {}),
+      });
     if (needsValue(ex.kind) && (ex.value === null || ex.value === '')) {
       add(
         ex.kind === 'model'
@@ -429,6 +437,7 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
           : ex.kind === 'brand'
             ? $localize`:@@carPricing.err.brand:Pick the brand.`
             : $localize`:@@carPricing.err.category:Pick the category.`,
+        true,
       );
       return;
     }
@@ -439,11 +448,11 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
       return;
     }
     if (ex.bands !== 'all' && ex.bands.length === 0) {
-      add($localize`:@@carPricing.err.bands:Pick at least one band.`);
+      add($localize`:@@carPricing.err.bands:Pick at least one band.`, true);
       return;
     }
     if (!CAR_FIGURES.some((f) => (ex.figures[f] ?? '') !== '')) {
-      add($localize`:@@carPricing.err.figure:Type at least one figure.`);
+      add($localize`:@@carPricing.err.figure:Type at least one figure.`, true);
       return;
     }
     if (CAR_FIGURES.some((f) => badNumber(f, ex.figures[f]))) {

@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { CloseOutline, DeleteOutline, PlusOutline } from '@ant-design/icons-angular/icons';
 import { SearchSelectComponent } from '@shared/ui/search-select.component';
 import {
@@ -59,7 +69,7 @@ const ADD_LABEL: Record<CarFigure, string> = {
 @Component({
   selector: 'app-car-pricing-card',
   standalone: true,
-  imports: [NzButtonModule, NzIconModule, NzInputModule, SearchSelectComponent],
+  imports: [NzButtonModule, NzIconModule, SearchSelectComponent],
   providers: [provideNzIconsPatch([PlusOutline, DeleteOutline, CloseOutline])],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -94,32 +104,34 @@ const ADD_LABEL: Record<CarFigure, string> = {
               <tr [class.cp__row--bad]="bandIssue(i)">
                 <td [attr.data-label]="downPaymentLabel">
                   <span class="cp__band">
-                    <input
-                      nz-input
-                      class="cp__num cp__num--edge"
-                      inputmode="decimal"
-                      [attr.aria-label]="fromLabel"
-                      [value]="band.from"
-                      (input)="setBand(i, 'from', $any($event.target).value)"
-                    />
+                    <label class="cp__cell">
+                      <input
+                        class="cp__num"
+                        inputmode="decimal"
+                        [attr.aria-label]="fromLabel"
+                        [value]="band.from"
+                        (input)="setBand(i, 'from', $any($event.target).value)"
+                      />
+                      <span class="cp__unit">%</span>
+                    </label>
                     <span class="cp__to" i18n="@@carPricing.to">to</span>
-                    <input
-                      nz-input
-                      class="cp__num cp__num--edge"
-                      inputmode="decimal"
-                      [attr.aria-label]="toLabel"
-                      [placeholder]="last ? andAbove : ''"
-                      [value]="band.to ?? ''"
-                      (input)="setBand(i, 'to', $any($event.target).value)"
-                    />
-                    <span class="cp__unit">%</span>
+                    <label class="cp__cell">
+                      <input
+                        class="cp__num cp__num--edge"
+                        inputmode="decimal"
+                        [attr.aria-label]="toLabel"
+                        [placeholder]="last ? andAbove : ''"
+                        [value]="band.to ?? ''"
+                        (input)="setBand(i, 'to', $any($event.target).value)"
+                      />
+                      <span class="cp__unit">%</span>
+                    </label>
                   </span>
                 </td>
                 @for (f of columns(); track f) {
                   <td [attr.data-label]="label[f]">
-                    <span class="cp__cell">
+                    <label class="cp__cell">
                       <input
-                        nz-input
                         class="cp__num"
                         inputmode="decimal"
                         [attr.aria-label]="label[f]"
@@ -127,7 +139,7 @@ const ADD_LABEL: Record<CarFigure, string> = {
                         (input)="setRow(i, f, $any($event.target).value)"
                       />
                       <span class="cp__unit">{{ unit[f] }}</span>
-                    </span>
+                    </label>
                   </td>
                 }
                 <td class="cp__end">
@@ -159,7 +171,7 @@ const ADD_LABEL: Record<CarFigure, string> = {
       </div>
 
       <div class="cp__actions">
-        <button nz-button nzType="dashed" type="button" (click)="addBand()">
+        <button type="button" class="cp__addBand" (click)="addBand()">
           <span nz-icon nzType="plus" nzTheme="outline" aria-hidden="true"></span>
           <span i18n="@@carPricing.addBand">Add a band</span>
         </button>
@@ -174,9 +186,8 @@ const ADD_LABEL: Record<CarFigure, string> = {
       <div class="cp__ex">
         <h4 class="cp__title" i18n="@@carPricing.tree.title">Rules by car</h4>
         <p class="cp__hint" i18n="@@carPricing.tree.hint">
-          Set a rule on a category, then change it for one brand or one model inside it. The most
-          exact rule wins: a model, then a brand, then a category, and a rule with a fuel before one
-          without. The band rows price every car no rule covers.
+          If two rules fit the same car, the more specific one wins: Mercedes beats European, and
+          Mercedes electric beats Mercedes. Cars with no rule use the table above.
         </p>
 
         <ul class="cpt">
@@ -231,43 +242,68 @@ const ADD_LABEL: Record<CarFigure, string> = {
               @if (node.lines.length > 0) {
                 <ul class="cp__list cpt__lines">
                   @for (line of node.lines; track line.i) {
-                    <li class="cp__item" [class.cp__item--open]="editing() === line.i">
+                    <li
+                      class="cp__item"
+                      [class.cp__item--open]="editing() === line.i"
+                      [attr.data-line]="line.i"
+                    >
                       @if (editing() === line.i) {
                         <div class="cpx">
-                          <div class="cpx__line">
-                            <span
-                              class="cpx__legend"
-                              [id]="'cpx-cars-' + line.i"
-                              i18n="@@carPricing.ex.cars"
-                              >Cars</span
-                            >
-                            <div
-                              class="cpx__kinds"
-                              role="group"
-                              [attr.aria-labelledby]="'cpx-cars-' + line.i"
-                            >
-                              @for (k of kinds; track k.kind) {
-                                <button
-                                  type="button"
-                                  class="cpx__seg"
-                                  [attr.aria-pressed]="line.ex.kind === k.kind"
-                                  (click)="setKind(line.i, k.kind)"
+                          <!-- Which cars: asked only as far as the tree row it opened from
+                               leaves open (carPick). -->
+                          @switch (carPick(line.ex)) {
+                            @case ('full') {
+                              <div class="cpx__line">
+                                <span
+                                  class="cpx__legend"
+                                  [id]="'cpx-cars-' + line.i"
+                                  i18n="@@carPricing.ex.cars"
+                                  >Cars</span
                                 >
-                                  {{ k.label }}
-                                </button>
-                              }
-                            </div>
-                            @if (needsValue(line.ex.kind)) {
-                              <app-search-select
-                                class="cpx__value"
-                                [options]="pickOptions(line.ex)"
-                                [value]="line.ex.value ?? ''"
-                                [placeholder]="pickText(line.ex)"
-                                [ariaLabel]="pickText(line.ex)"
-                                (changed)="setValue(line.i, $event)"
-                              />
+                                <div
+                                  class="cpx__kinds"
+                                  role="group"
+                                  [attr.aria-labelledby]="'cpx-cars-' + line.i"
+                                >
+                                  @for (k of kinds; track k.kind) {
+                                    <button
+                                      type="button"
+                                      class="cpx__seg"
+                                      [attr.aria-pressed]="line.ex.kind === k.kind"
+                                      (click)="setKind(line.i, k.kind)"
+                                    >
+                                      {{ k.label }}
+                                    </button>
+                                  }
+                                </div>
+                                @if (needsValue(line.ex.kind)) {
+                                  <app-search-select
+                                    class="cpx__value"
+                                    [options]="pickOptions(line.ex)"
+                                    [value]="line.ex.value ?? ''"
+                                    [placeholder]="pickText(line.ex)"
+                                    [ariaLabel]="pickText(line.ex)"
+                                    (changed)="setValue(line.i, $event)"
+                                  />
+                                }
+                              </div>
                             }
-                          </div>
+                            @case ('value') {
+                              <div class="cpx__line">
+                                <span class="cpx__legend" aria-hidden="true">{{
+                                  kindLabel[line.ex.kind]
+                                }}</span>
+                                <app-search-select
+                                  class="cpx__value"
+                                  [options]="pickOptions(line.ex)"
+                                  [value]="line.ex.value ?? ''"
+                                  [placeholder]="pickText(line.ex)"
+                                  [ariaLabel]="pickText(line.ex)"
+                                  (changed)="setValue(line.i, $event)"
+                                />
+                              </div>
+                            }
+                          }
                           <div class="cpx__line">
                             <span
                               class="cpx__legend"
@@ -331,7 +367,6 @@ const ADD_LABEL: Record<CarFigure, string> = {
                                 <span class="cpx__figLabel">{{ label[f] }}</span>
                                 <span class="cp__cell">
                                   <input
-                                    nz-input
                                     class="cp__num"
                                     inputmode="decimal"
                                     [value]="line.ex.figures[f] ?? ''"
@@ -456,25 +491,71 @@ const ADD_LABEL: Record<CarFigure, string> = {
         outline: 2px solid var(--focus-ring-color);
         outline-offset: 1px;
       }
-      .cp__band,
-      .cp__cell {
+      .cp__band {
         display: inline-flex;
         align-items: center;
         gap: var(--space-2);
         white-space: nowrap;
       }
-      .cp__num {
-        inline-size: 5.5rem;
-        text-align: end;
-        font-feature-settings: var(--font-feature-tabular);
+      /* One box per figure with its unit INSIDE, as every other figure field here
+         (figure-field.component.ts): the shell owns edge, hover and focus ring; the input
+         inside is bare. The whole box is a label, so a click on the unit still lands. */
+      .cp__cell {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-block-size: var(--size-field);
+        padding-inline: var(--space-3);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-field);
+        background: var(--color-surface-elevated);
+        white-space: nowrap;
+        cursor: text;
+        transition:
+          border-color var(--motion-duration-base) var(--motion-easing-standard),
+          box-shadow var(--motion-duration-base) var(--motion-easing-standard);
       }
+      .cp__cell:hover {
+        border-color: var(--color-border-strong);
+      }
+      .cp__cell:focus-within {
+        border-color: var(--color-brand-primary);
+        box-shadow: var(--focus-halo);
+      }
+      .cp__num {
+        inline-size: 3rem;
+        min-inline-size: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--color-text-primary);
+        font: inherit;
+        font-size: var(--text-sm);
+        font-weight: var(--font-weight-semibold);
+        font-variant-numeric: tabular-nums;
+        text-align: start;
+        caret-color: var(--color-brand-primary);
+        /* Replaced, not removed: the ring is on the shell. */
+        outline: none;
+      }
+      .cp__num::placeholder {
+        color: var(--color-text-secondary);
+        font-weight: var(--font-weight-regular);
+        opacity: 1;
+      }
+      /* Room for "and above" on the open band. */
       .cp__num--edge {
-        inline-size: 6.5rem;
+        inline-size: 4.75rem;
       }
       .cp__to,
       .cp__unit {
         font-size: var(--text-xs);
         color: var(--color-text-secondary);
+      }
+      .cp__unit {
+        flex: none;
+        font-weight: var(--font-weight-semibold);
       }
       .cp__end {
         inline-size: 1%;
@@ -502,6 +583,30 @@ const ADD_LABEL: Record<CarFigure, string> = {
         gap: var(--space-2);
         margin-block-start: var(--space-3);
       }
+      /* Token-styled: ng-zorro's dashed button keeps a white ground in dark mode. */
+      .cp__addBand {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-block-size: 2.75rem;
+        padding-inline: var(--space-4);
+        border: 1px dashed var(--color-border-strong);
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: var(--color-text-primary);
+        font: inherit;
+        font-size: var(--text-sm);
+        cursor: pointer;
+        transition: border-color var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      .cp__addBand:hover {
+        border-color: var(--color-brand-primary);
+        color: var(--color-text-link);
+      }
+      .cp__addBand:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 1px;
+      }
       .cp__chip {
         color: var(--color-text-link);
       }
@@ -527,22 +632,35 @@ const ADD_LABEL: Record<CarFigure, string> = {
         padding: 0;
         display: flex;
         flex-direction: column;
-        gap: var(--space-2);
       }
+      /* A rule is a ROW under its car — a hairline between rows, no box of its own: a card
+         per line inside the section's card was a card in a card. The open editor is a form,
+         so it alone keeps a frame. */
       .cp__item {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-2) var(--space-3);
-        padding: var(--space-2) var(--space-3);
-        border: 1px solid var(--color-border-default);
+        gap: 0 var(--space-3);
+        padding-inline: var(--space-3) 0;
+        border-block-start: 1px solid var(--color-border-default);
+        border-radius: 0;
+      }
+      .cp__item:first-child {
+        border-block-start-color: transparent;
+      }
+      .cp__item:not(.cp__item--open):hover {
+        background: var(--color-surface-row-hover);
+      }
+      .cp__item--open {
+        margin-block: var(--space-2);
+        padding: var(--space-4);
+        border: 1px solid var(--color-border-focus);
         border-radius: var(--radius-md);
         background: var(--color-surface-default);
       }
-      .cp__item--open {
-        padding: var(--space-4);
-        border-color: var(--color-border-focus);
+      .cp__item--open + .cp__item {
+        border-block-start-color: transparent;
       }
       .cp__sentence {
         font-size: var(--text-sm);
@@ -637,6 +755,12 @@ const ADD_LABEL: Record<CarFigure, string> = {
         flex-direction: column;
         gap: var(--space-1);
       }
+      .cpx__fig .cp__cell {
+        display: flex;
+      }
+      .cpx__fig .cp__num {
+        flex: 1 1 0;
+      }
       .cpx__figLabel {
         font-size: var(--text-xs);
         color: var(--color-text-secondary);
@@ -680,9 +804,6 @@ const ADD_LABEL: Record<CarFigure, string> = {
         color: var(--color-text-primary);
       }
       .cpt__tag {
-        padding: 0 var(--space-2);
-        border: 1px solid var(--color-border-default);
-        border-radius: var(--radius-sm);
         font-size: var(--text-xs);
         color: var(--color-text-secondary);
       }
@@ -713,10 +834,16 @@ const ADD_LABEL: Record<CarFigure, string> = {
         outline-offset: 1px;
       }
       .cpt__lines {
-        margin: var(--space-2) 0 0;
+        margin: var(--space-1) 0 var(--space-2);
         padding-inline-start: var(--space-4);
       }
       /* A phone: each band is a small block of labelled fields, never a sideways scroll. */
+      @media (prefers-reduced-motion: reduce) {
+        .cp__addBand,
+        .cp__cell {
+          transition: none;
+        }
+      }
       @media (max-width: 640px) {
         .cp__table thead {
           display: none;
@@ -752,17 +879,18 @@ const ADD_LABEL: Record<CarFigure, string> = {
           grid-column: 1 / -1;
           inline-size: auto;
         }
-        .cp__num {
-          inline-size: 100%;
-          min-inline-size: 0;
-        }
         .cp__cell,
         .cp__band {
           display: flex;
         }
-        .cp__num--edge {
-          inline-size: auto;
+        .cp__band .cp__cell {
           flex: 1 1 0;
+          min-inline-size: 0;
+        }
+        .cp__num,
+        .cp__num--edge {
+          flex: 1 1 0;
+          inline-size: auto;
         }
       }
       .cp__sr {
@@ -785,9 +913,13 @@ export class CarPricingCardComponent {
   readonly models = input<readonly CarListOption[]>([]);
   readonly pricingChange = output<CarPricing>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   protected readonly label = CAR_FIGURE_LABEL;
   protected readonly unit = CAR_FIGURE_UNIT;
   protected readonly addLabel = ADD_LABEL;
+  protected readonly kindLabel = CAR_KIND_LABEL;
   protected readonly figures = CAR_FIGURES;
   protected readonly kinds: ReadonlyArray<{ kind: CarExceptionKind; label: string }> = [
     { kind: 'category', label: CAR_KIND_LABEL.category },
@@ -985,8 +1117,12 @@ export class CarPricingCardComponent {
     return this.issues().find((x) => x.where === 'band' && x.index === i)?.message ?? null;
   }
 
+  /** A line's problem. On the line being edited, "not finished yet" waits for Done: a red
+   *  "Pick the brand." the moment the editor opens scolds before anything was done. */
   protected exceptionIssue(i: number): string | null {
-    return this.issues().find((x) => x.where === 'exception' && x.index === i)?.message ?? null;
+    const issue = this.issues().find((x) => x.where === 'exception' && x.index === i);
+    if (!issue || (issue.unfinished && this.editing() === i)) return null;
+    return issue.message;
   }
 
   protected bandText(band: CarBand): string {
@@ -1030,6 +1166,23 @@ export class CarPricingCardComponent {
       return brand === null ? this.models() : this.models().filter((m) => m.parent === brand);
     }
     return [];
+  }
+
+  /**
+   * How much of "which cars" the open editor asks. A rule added on a tree row, or opened from
+   * under one, is FOR that row's car, and the row already names it: nothing is asked ('none').
+   * "+ Brand" / "+ Model" asks only which one, from that category's brands or that brand's
+   * models ('value'). A line the tree cannot place ("New rule", "Other cars") gets the whole
+   * chooser ('full').
+   */
+  protected carPick(ex: CarException): 'none' | 'value' | 'full' {
+    const origin = this.editOrigin();
+    if (origin === null || origin === 'new' || origin === 'other') return 'full';
+    if (ex.kind === 'all') return origin === 'all' ? 'none' : 'full';
+    if ((ex.value ?? '') !== '' && origin === `${ex.kind}:${ex.value}`) return 'none';
+    if (ex.kind === 'brand' && origin.startsWith('category:')) return 'value';
+    if (ex.kind === 'model' && origin.startsWith('brand:')) return 'value';
+    return 'full';
   }
 
   protected pickText(ex: CarException): string {
@@ -1123,6 +1276,7 @@ export class CarPricingCardComponent {
     this.emit({ ...p, exceptions: [...p.exceptions, line] });
     this.editing.set(p.exceptions.length);
     this.editOrigin.set(origin);
+    this.focusEditor();
   }
 
   /** "+ Rule" on a row: a line for that car (every car starts on electric — any fuel there is
@@ -1151,16 +1305,42 @@ export class CarPricingCardComponent {
   protected edit(i: number, nodeId: string): void {
     this.editing.set(i);
     this.editOrigin.set(nodeId);
+    this.focusEditor();
   }
 
+  /** Closes the editor and hands the keyboard back to the line's Edit, wherever it moved. */
   protected done(): void {
+    const i = this.editing();
     this.editing.set(null);
     this.editOrigin.set(null);
+    if (i !== null) this.focusAfterRender(`li[data-line="${i}"] .cp__itemActions button`);
+  }
+
+  /** The open editor takes the keyboard: its car picker when it asks one, else the first figure. */
+  private focusEditor(): void {
+    this.focusAfterRender('.cp__item--open .cpx__value input', '.cp__item--open .cpx__fig input');
+  }
+
+  private focusAfterRender(...selectors: string[]): void {
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        for (const sel of selectors) {
+          const el = root.querySelector<HTMLElement>(sel);
+          if (el) {
+            el.focus();
+            return;
+          }
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   protected removeException(i: number): void {
     const p = this.pricing();
-    this.done();
+    this.editing.set(null);
+    this.editOrigin.set(null);
     this.emit({ ...p, exceptions: p.exceptions.filter((_, j) => j !== i) });
   }
 

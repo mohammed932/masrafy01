@@ -616,7 +616,7 @@ interface DefIssue {
 
                 <div class="dbr-part">
                   <h3 class="def-h" i18n="@@bank_programs.car_pricing.title">Pricing by down payment</h3>
-                  <p class="dbr-hint" i18n="@@ps.def.car_pricing_hint">The rates each bank starts from, by down payment, with any brand, category or electric exceptions. Leave it empty and each bank starts from a blank card.</p>
+                  <p class="dbr-hint" i18n="@@ps.def.car_pricing_hint">Leave it empty and each bank starts from a blank card.</p>
                   @if (defCarUnreadable()) {
                     <p class="dbr-hint" i18n="@@ps.def.plans_not_drawn">
                       These plans cannot be shown as one table here. They are kept as they are.
@@ -1222,10 +1222,17 @@ export class ProductStudioPage {
     }
   }
 
-  protected readonly stepIndex = signal(this.initialStep());
-  protected readonly step = computed<StepKey>(
-    () => this.steps()[Math.min(this.stepIndex(), this.steps().length - 1)]?.key ?? 'name',
+  /**
+   * The step asked for (0-based): the URL's on arrival, then each `goTo`. Read through
+   * `stepIndex`, which clamps it to the steps this product HAS — a car product's fourth step
+   * exists only once the product is known to be a car one, so `?step=4` waits for that instead
+   * of being cut to step 3 on arrival.
+   */
+  private readonly requestedStep = signal(this.initialStep());
+  protected readonly stepIndex = computed(() =>
+    Math.max(0, Math.min(this.requestedStep(), this.steps().length - 1)),
   );
+  protected readonly step = computed<StepKey>(() => this.steps()[this.stepIndex()]?.key ?? 'name');
   protected readonly nextLabel = computed(() => {
     const next = this.steps()[this.stepIndex() + 1]?.label ?? '';
     return $localize`:@@ps.next:Next: ${next}:STEP:`;
@@ -1233,12 +1240,13 @@ export class ProductStudioPage {
 
   private initialStep(): number {
     const raw = Number(this.route.snapshot.queryParamMap.get('step'));
-    // The create page sends ?step=2 meaning "the questions" on the page this replaced.
-    return Number.isFinite(raw) && raw >= 1 ? Math.min(raw - 1, 2) : 0;
+    // 1-based. The create page sends ?step=2, "the questions". Too high is clamped by
+    // `stepIndex` against the product's own steps once it has loaded.
+    return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) - 1 : 0;
   }
 
   protected goTo(i: number): void {
-    this.stepIndex.set(Math.max(0, Math.min(i, this.steps().length - 1)));
+    this.requestedStep.set(Math.max(0, Math.min(i, this.steps().length - 1)));
     void this.router.navigate([], {
       queryParams: { step: this.stepIndex() + 1 },
       replaceUrl: true,
