@@ -53,6 +53,7 @@
  */
 
 import { SCB_CARD } from './car-card-grids';
+import { CAR_BUYERS_PRODUCT_CARD } from './car-buyers-cards';
 import { LoanCategory } from '@prisma/client';
 
 /** A path into a program's or a product's config that is an estimate, not a published figure. */
@@ -119,6 +120,14 @@ export interface CatalogFigureSet {
    * protect. Idempotent — it writes only when the stored pair differs.
    */
   loanAmountDefaults?: { minAmountEGP: string; maxAmountEGP: string };
+  /**
+   * The BASE INTEREST RATE every bank program under this product falls back to when it states
+   * none (v37.2.1), and the rate a new car bank program's box starts from.
+   *
+   * Written only while the product states NO rate: unlike the duration and the size, a rate is
+   * a figure an operator types on "Bank defaults", so a re-run never rewrites one. Idempotent.
+   */
+  rateDefaults?: { baseRatePercent: string };
   /**
    * Rooted at `incomeRule.`, exactly as the catalog write expects them. (An I-Score tier path
    * would be rooted at `iScoreDefaults.`, the column it is about — none is seeded since
@@ -621,6 +630,12 @@ export const CATALOG_FIGURES: readonly CatalogFigureSet[] = [
     // The plan tables moved onto each bank program (2026-11-20), and their estimate marks
     // with them (`car-buyers-programs.ts`).
     estimated: [],
+    // "Bank defaults" (v37.2.1): the card and base rate a NEW bank program selling this product
+    // starts from (a copy it then changes — v36.3.0). The four banks' programs keep their own
+    // cards (`plansSource: 'own'`), so nothing they quote reads these. The card is generated
+    // with theirs (`scripts/gen-car-buyers-cards.ts`); 13% is its first band's rate.
+    planDefaults: CAR_BUYERS_PRODUCT_CARD as unknown as Record<string, unknown>,
+    rateDefaults: { baseRatePercent: '13' },
   },
 
   {

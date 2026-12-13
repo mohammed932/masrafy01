@@ -5233,3 +5233,958 @@ export const CAR_BUYERS_CARDS: Readonly<Record<string, CarCardGrids>> = {
     },
   },
 };
+
+/**
+ * The PRODUCT's card (v37.2.1): `down_payment_income`'s "Bank defaults", copied into each new
+ * bank program selling it (`sheet-figures.ts`).
+ */
+export const CAR_BUYERS_PRODUCT_CARD: CarCardGrids = {
+  rateByFact: {
+    axes: [
+      {
+        factKey: 'car_down_payment_percent',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+      },
+      {
+        factKey: 'car_fuel_type',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+        via: 'parentClass',
+      },
+    ],
+    cells: [
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '13',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '10',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '6',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '0',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '10',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '10',
+      },
+    ],
+    onNoMatch: 'reject',
+  },
+  maxMonthsByFact: {
+    axes: [
+      {
+        factKey: 'car_down_payment_percent',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+      },
+      {
+        factKey: 'car_fuel_type',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+        via: 'parentClass',
+      },
+    ],
+    cells: [
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '60',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '72',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '84',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '36',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '60',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '60',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '84',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '84',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '84',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '72',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '72',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '48',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '48',
+      },
+    ],
+    onNoMatch: 'useFallback',
+  },
+  carInsuranceRateByFact: {
+    axes: [
+      {
+        factKey: 'car_down_payment_percent',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+      },
+      {
+        factKey: 'car_fuel_type',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+        via: 'parentClass',
+      },
+    ],
+    cells: [
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '3.5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '3',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '2.5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '2',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '2',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '2',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '2',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '4',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '4',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '4',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '4',
+      },
+    ],
+    onNoMatch: 'useFallback',
+  },
+  interestFreeYearsByFact: {
+    axes: [
+      {
+        factKey: 'car_down_payment_percent',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+      },
+      {
+        factKey: 'car_fuel_type',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+        via: 'parentClass',
+      },
+    ],
+    cells: [
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '1',
+      },
+    ],
+    onNoMatch: 'useFallback',
+  },
+  maxVehicleAgeYearsByFact: {
+    axes: [
+      {
+        factKey: 'car_down_payment_percent',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+      },
+      {
+        factKey: 'car_fuel_type',
+      },
+      {
+        factKey: 'what_brand_is_the_car',
+        via: 'parentClass',
+      },
+    ],
+    cells: [
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '8',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '8',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '8',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          null,
+        ],
+        value: '8',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          null,
+        ],
+        value: '5',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '3',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '3',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '3',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          {
+            key: 'electric',
+          },
+          {
+            key: 'chinese',
+          },
+        ],
+        value: '3',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          {
+            key: 'japanese',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          {
+            key: 'japanese',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'japanese',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'japanese',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          {
+            key: 'korean',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          {
+            key: 'korean',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'korean',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'korean',
+          },
+        ],
+        value: '7',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '10',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '10',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '10',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          null,
+          null,
+          {
+            key: 'european',
+          },
+        ],
+        value: '10',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '20',
+            toExclusive: '30',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '12',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '30',
+            toExclusive: '50',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '12',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '50',
+            toExclusive: '80',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '12',
+      },
+      {
+        keys: [
+          {
+            fromInclusive: '80',
+          },
+          {
+            key: 'mercedes_benz',
+          },
+          null,
+          null,
+        ],
+        value: '12',
+      },
+    ],
+    onNoMatch: 'useFallback',
+  },
+};

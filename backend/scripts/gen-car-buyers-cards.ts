@@ -9,6 +9,9 @@
  * Each of the four banks sells two programmes under `car_buyers_program`: one for NEW cars and
  * one for USED cars (`bank_program.carCondition`). Every figure is this team's illustration —
  * the seed marks each one estimated.
+ *
+ * v37.2.1 — also the PRODUCT's card (`CAR_BUYERS_PRODUCT_CARD`), the "Bank defaults" a new bank
+ * program selling `down_payment_income` starts from (`productCard` below).
  */
 import { writeFileSync } from 'node:fs';
 import {
@@ -127,19 +130,61 @@ function usedCard(r: BankRates): CarPricing {
   };
 }
 
+/**
+ * The PRODUCT's card (v37.2.1) — "Bank defaults" on `down_payment_income`: what most banks
+ * selling it price by, so a new bank program starts from a copy and changes only what its bank
+ * does differently (the four banks above keep their own cards; each one is an override).
+ *
+ * ONE card for new and used cars alike: the new-car rates, plus the used-car OLDEST CAR limits —
+ * an oldest-car limit reads the model year, which only a used car is asked (`quote.ts`: no model
+ * year, no limit), so it never touches a new car. The operator's example rates (30% → 10%,
+ * 50% → 6%, 80% → 0%), the rows and the general lines every bank above shares, the operator's
+ * brand example — Mercedes-Benz at 10% over at most 4 years (48 months) on the two lower bands —
+ * and the used cards' age limits (the operator's: Chinese 5, Japanese 7, European 10; with
+ * Korean 7, Mercedes-Benz 12, electric 5, Chinese electric 3, any other car 8). A used-car
+ * program still changes its bands when it is made (it lends from 30% down). The bank-specific
+ * lines (BMW electric, a Corolla, a BYD Seal, a model's own age) stay on the banks' own cards.
+ */
+function productCard(): CarPricing {
+  const card = newCard(BANKS['NBE']!);
+  return {
+    bands: card.bands,
+    // Any car no line covers: at most 8 years old (used).
+    rows: card.rows.map((row) => ({ ...row, oldestCar: '8' })),
+    exceptions: [
+      line('category', 'chinese', null, [1, 2], { maxYears: '5' }),
+      line('category', 'chinese', null, 'all', { oldestCar: '5' }),
+      line('all', null, 'electric', [0, 1, 2], { maxYears: '7', insurance: '2' }),
+      line('all', null, 'electric', 'all', { oldestCar: '5' }),
+      line('category', 'chinese', 'electric', [1, 2], { maxYears: '6' }),
+      line('category', 'chinese', 'electric', 'all', { oldestCar: '3' }),
+      line('category', 'japanese', null, 'all', { oldestCar: '7' }),
+      line('category', 'korean', null, 'all', { oldestCar: '7' }),
+      line('category', 'european', null, 'all', { insurance: '4', oldestCar: '10' }),
+      line('brand', 'mercedes_benz', null, [0, 1], { rate: '10', maxYears: '4' }),
+      line('brand', 'mercedes_benz', null, 'all', { oldestCar: '12' }),
+    ],
+  };
+}
+
+function toGrids(label: string, card: CarPricing): ReturnType<typeof carPricingToGrids> {
+  const issues = carPricingIssues(card);
+  if (issues.length > 0) throw new Error(`${label}: ${JSON.stringify(issues)}`);
+  const grids = carPricingToGrids(card);
+  if (carPricingFromGrids(grids) === null) throw new Error(`${label}: the card cannot read its own grids`);
+  return grids;
+}
+
 const out: Record<string, ReturnType<typeof carPricingToGrids>> = {};
 for (const [bank, rates] of Object.entries(BANKS)) {
   for (const [kind, card] of [
     ['NEW', newCard(rates)],
     ['USED', usedCard(rates)],
   ] as const) {
-    const issues = carPricingIssues(card);
-    if (issues.length > 0) throw new Error(`${bank} ${kind}: ${JSON.stringify(issues)}`);
-    const grids = carPricingToGrids(card);
-    if (carPricingFromGrids(grids) === null) throw new Error(`${bank} ${kind}: the card cannot read its own grids`);
-    out[`${bank}_${kind}`] = grids;
+    out[`${bank}_${kind}`] = toGrids(`${bank} ${kind}`, card);
   }
 }
+const product = toGrids('PRODUCT', productCard());
 
 writeFileSync(
   'src/bank-programs/demo-figures/car-buyers-cards.ts',
@@ -153,6 +198,12 @@ writeFileSync(
 import type { CarCardGrids } from './car-card-grids';
 
 export const CAR_BUYERS_CARDS: Readonly<Record<string, CarCardGrids>> = ${JSON.stringify(out, null, 2)};
+
+/**
+ * The PRODUCT's card (v37.2.1): \`down_payment_income\`'s "Bank defaults", copied into each new
+ * bank program selling it (\`sheet-figures.ts\`).
+ */
+export const CAR_BUYERS_PRODUCT_CARD: CarCardGrids = ${JSON.stringify(product, null, 2)};
 `,
 );
-console.log(`wrote ${Object.keys(out).length} cards: ${Object.keys(out).join(', ')}`);
+console.log(`wrote ${Object.keys(out).length} cards + the product's: ${Object.keys(out).join(', ')}`);

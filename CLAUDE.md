@@ -220,6 +220,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-13 v37.2.1 — the Car Buyers product's "Bank defaults" are seeded (base rate 13% + one pricing card for new and used: 13 / 10 / 6 / 0% by down payment, general lines, Mercedes-Benz 10% / 4 years, oldest car Chinese 5 / Japanese 7 / European 10 …); the eight bank programs keep their own cards as overrides, a new one starts from a copy; `seed:sheet-figures` writes product plans / rate only while none are stated.
+
 - 2026-12-13 v37.2.0 (cont.) — car models are back (1,478, under brands; "What model is the car?" optional, filtered by brand); a pricing rule may name a model (tables gain a 5th axis only then); the rules show as a tree (Every car / Category ▸ Brand ▸ Model, "+ Rule / + Brand / + Model"); the 4 Car Buyers banks seeded as New + Used programs, complete, with model rules; e2e `car-buyers.spec.ts` walks the Matching simulator as a customer.
 
 - 2026-12-12 v37.2.0 — car pricing lines on a category or brand WITH a fuel ("German + Electric", "Mercedes + Electric"; most exact wins: brand + fuel > brand > category + fuel > fuel > category > row); a 0% rate band (`zeroIsAFigure`, rate grid only); every car asked the fuel ("Petrol / diesel" or Electric), new or used.

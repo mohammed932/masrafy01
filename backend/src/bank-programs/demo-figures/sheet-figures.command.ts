@@ -82,6 +82,8 @@ interface Tally {
   iScoreWritten: string[];
   /** Products whose default loan size this run stated or changed. */
   loanAmountsWritten: string[];
+  /** Products whose default base rate this run stated (v37.2.1). */
+  ratesWritten: string[];
 }
 
 /** `{path: 'team_estimated'}`, the shape both write paths take. */
@@ -156,6 +158,7 @@ async function main(): Promise<void> {
       plansWritten: [],
       iScoreWritten: [],
       loanAmountsWritten: [],
+      ratesWritten: [],
     };
 
     // 1. The banks the sheets belong to. Reported, never created: a bank row carries a name
@@ -263,14 +266,12 @@ async function main(): Promise<void> {
         }
       }
 
-      // THE DEFAULT PLAN TABLES, written on the same terms as the duration above and for the
-      // same reason: the figures are protected because an operator may have typed them, and a
-      // plan table nobody has ever stated is not somebody's work to protect. Idempotent — it
-      // writes only when the stored blob differs, compared key-order-stably because the
-      // stored copy comes back in the reader's slot order and the seed states its own.
+      // THE DEFAULT PLAN TABLES — written only while the product states NONE (v37.2.1). A plan
+      // table nobody has ever stated is not somebody's work to protect; one the operator has
+      // typed on "Bank defaults" is, so a re-run never rewrites it (it used to, whenever the
+      // stored blob differed). Idempotent.
       if (set.planDefaults !== undefined && row !== null) {
-        const same = stableJson(row.planDefaults ?? null) === stableJson(set.planDefaults);
-        if (!same) {
+        if (row.planDefaults === null) {
           const slots = Object.keys(set.planDefaults).length;
           if (dry) {
             tally.plansWritten.push(set.productKey);
@@ -288,6 +289,31 @@ async function main(): Promise<void> {
               tally.refused.push(set.productKey);
               console.error(`${TAG} ✗ ${pad(set.productKey)} plans — ${describe(error)}`);
             }
+          }
+        }
+      }
+
+      // THE DEFAULT BASE RATE (v37.2.1), on the same terms as the plan tables above: written
+      // only while the product states no rate, so an operator's figure is never rewritten.
+      if (set.rateDefaults !== undefined && row !== null && row.rateDefaults === null) {
+        const rate = `${set.rateDefaults.baseRatePercent}%`;
+        if (dry) {
+          tally.ratesWritten.push(set.productKey);
+          console.log(`${TAG} rate    ${pad(set.productKey)} would state ${rate}`);
+        } else {
+          try {
+            await programs.setSurrogateProductRateDefaults(
+              set.productKey,
+              {
+                rate: { isVariableRate: false, baseRatePercent: set.rateDefaults.baseRatePercent },
+              },
+              programActor,
+            );
+            tally.ratesWritten.push(set.productKey);
+            console.log(`${TAG} rate    ${pad(set.productKey)} ${rate}`);
+          } catch (error) {
+            tally.refused.push(set.productKey);
+            console.error(`${TAG} ✗ ${pad(set.productKey)} rate — ${describe(error)}`);
           }
         }
       }
@@ -623,6 +649,7 @@ async function main(): Promise<void> {
       `${TAG} ${tally.plansWritten.length} plan table sets written · ` +
         `${tally.iScoreWritten.length} I-Score tier tables written · ` +
         `${tally.loanAmountsWritten.length} loan sizes written · ` +
+        `${tally.ratesWritten.length} base rates written · ` +
         `${tally.tenorWritten.length} durations written · ` +
         `${tally.productsWritten.length} products written · ` +
         `${tally.productsSkipped.length} untouched · ${tally.productsAbsent.length} absent · ` +
