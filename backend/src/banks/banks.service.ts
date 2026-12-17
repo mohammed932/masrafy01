@@ -82,6 +82,7 @@ export class BanksService {
         programType: r.programType as BankProgramSummaryDto['programType'],
         active: r.active,
         isShariaCompliant: r.isShariaCompliant,
+        carCondition: (r.carCondition as BankProgramSummaryDto['carCondition']) ?? null,
         version: r.version,
         ratePercent:
           (isVariableRate ? pricing.currentEffectiveRatePercent : pricing.baseRatePercent) ?? null,

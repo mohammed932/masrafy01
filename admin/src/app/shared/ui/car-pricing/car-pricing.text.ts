@@ -52,8 +52,44 @@ export function carBandText(band: CarBand): string {
     : `${trim(band.from)}–${trim(band.to)}%`;
 }
 
+/** A figure with its unit: "10%", "2% a year", "4 years". */
+export function carFigureValue(f: CarFigure, value: string): string {
+  const unit = CAR_FIGURE_UNIT[f];
+  return unit.startsWith('%') ? `${trim(value)}${unit}` : `${trim(value)} ${unit}`;
+}
+
 export function carFigureText(f: CarFigure, value: string): string {
-  return `${CAR_FIGURE_LABEL[f]} ${trim(value)}${f === 'rate' ? '%' : ' ' + CAR_FIGURE_UNIT[f]}`;
+  return `${CAR_FIGURE_LABEL[f]} ${carFigureValue(f, value)}`;
+}
+
+/**
+ * Which down payments a line covers, as its row shows them under the "Down payment" heading:
+ * "Any", "20–80%", "20–30%, 80% and above". Bands that touch (one ends where the next starts)
+ * read as one range — "20–30%, 30–50%, 50–80%" is "20–80%".
+ */
+export function carDownText(ex: CarException, bands: readonly CarBand[]): string {
+  if (ex.bands === 'all') return $localize`:@@carPricing.anyDown:Any`;
+  const runs: Array<{ last: number; band: CarBand }> = [];
+  for (const i of [...ex.bands].sort((a, b) => a - b)) {
+    const band = bands[i];
+    if (band === undefined) continue;
+    const run = runs[runs.length - 1];
+    if (run && run.last === i - 1 && touches(run.band.to, band.from)) {
+      run.band = { from: run.band.from, to: band.to };
+      run.last = i;
+    } else {
+      runs.push({ last: i, band });
+    }
+  }
+  return runs.map((r) => carBandText(r.band)).join(', ');
+}
+
+/** One band ends where the next starts ("30" and "30.00" do). */
+function touches(to: string | null, from: string): boolean {
+  if (to === null || to.trim() === '' || from.trim() === '') return false;
+  const a = Number(to);
+  const b = Number(from);
+  return Number.isFinite(a) && Number.isFinite(b) && a === b;
 }
 
 /**

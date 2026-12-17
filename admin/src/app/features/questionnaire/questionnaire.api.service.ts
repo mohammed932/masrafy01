@@ -4,6 +4,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type { SuccessEnvelope } from '@core/auth/auth.types';
+import type { ProgramType } from '@core/income-basis';
 import { SKIP_TOAST_INTERCEPTOR } from '@core/interceptors/toast.interceptor';
 
 // Loan-category set + labels now live in @core/loan-category (shared across
@@ -543,7 +544,12 @@ export class QuestionnaireApiService {
   simulateMatching(
     category: LoanCategory,
     answers: SimulatedAnswer[],
-    opts: { silent?: boolean; programNameKey?: string; age?: number } = {},
+    opts: {
+      silent?: boolean;
+      programNameKey?: string;
+      programType?: ProgramType;
+      age?: number;
+    } = {},
   ): Promise<SimulationResult> {
     return this.post<SimulationResult>(
       `/matching/simulate`,
@@ -552,6 +558,8 @@ export class QuestionnaireApiService {
         answers,
         // The program the applicant picked narrows the programs quoted, exactly as in the app.
         ...(opts.programNameKey ? { programNameKey: opts.programNameKey } : {}),
+        // The income type picked before it (Income proof / Surrogate), as the app sends on apply.
+        ...(opts.programType ? { programType: opts.programType } : {}),
         // The sample applicant's age — the server defaults to 18, below many programs' floor.
         ...(opts.age !== undefined ? { age: opts.age } : {}),
       },

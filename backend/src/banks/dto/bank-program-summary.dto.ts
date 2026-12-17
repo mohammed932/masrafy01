@@ -23,6 +23,12 @@ export class BankProgramSummaryDto {
   programType!: 'income_proof' | 'income_surrogate';
   active!: boolean;
   isShariaCompliant!: boolean;
+  /**
+   * Car programs only (v37.1.0): what kind of car the program finances — `new`, `used` or
+   * `any` (both). `null` off car. On the shelf so a bank's new-car and used-car programs can
+   * be told apart without reading their names.
+   */
+  carCondition?: 'new' | 'used' | 'any' | null;
   version!: number;
 
   /** Headline rate: the fixed base rate, or the current effective rate when variable. */

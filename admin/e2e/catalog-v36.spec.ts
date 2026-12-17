@@ -164,6 +164,10 @@ test.describe('matching simulator', () => {
     });
     await signIn(page);
     await page.goto('/matching-simulator');
+    // Income type, then a program: nothing is asked before both are picked.
+    await page.getByRole('radio', { name: 'Income proof' }).click();
+    await page.locator('.filter-select').click();
+    await page.locator('.ant-select-item-option').first().click();
     await expect(page.locator('.q-block').first()).toBeVisible();
     // Walk the wizard: the first answer of every choice, a figure in every box, then Run.
     for (let i = 0; i < 80; i++) {
@@ -196,7 +200,9 @@ test.describe('matching simulator', () => {
         }
       }
       const next = page.getByRole('button', { name: 'Next', exact: true });
-      if (!(await next.isEnabled().catch(() => false))) break;
+      // A step is one page of the app's questionnaire: an answer on it can open a follow-up
+      // on the same page, which the next pass answers.
+      if (!(await next.isEnabled().catch(() => false))) continue;
       await next.click();
       await page.waitForTimeout(150);
     }

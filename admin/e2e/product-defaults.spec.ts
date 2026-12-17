@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
+import { API, addRuleFor, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
 
 /**
  * A car product's "Bank defaults" step: the loan size, the term, the rate and the plans by
@@ -93,7 +93,8 @@ test('bank defaults: product → new bank program (copy, edited) → quote; noth
     await card.getByLabel('Down payment from').first().fill('0');
     await card.locator('input[aria-label="Rate"]').first().fill('16');
     // v37.2.0 — the rules are a tree: a brand rule is added under its category.
-    await card.getByRole('button', { name: 'Add a brand rule under European' }).click();
+    await addRuleFor(card, 'European');
+    await card.getByRole('button', { name: 'One brand', exact: true }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW');
     await card.locator('.cpx__fig').first().locator('input').fill('9');
     await card.getByRole('button', { name: 'Done' }).click();
@@ -117,6 +118,8 @@ test('bank defaults: product → new bank program (copy, edited) → quote; noth
     expect(after['planDefaults']).toBeTruthy();
     // A new bank program under it: the Money step opens on a copy of those figures.
     await page.goto(`/banks/programs/new?bankId=${BANK}&category=car`);
+    // A car program says first what it finances (no default).
+    await page.locator('nz-radio-group#carCondition').getByText('Both', { exact: true }).click();
     await page.getByText('Surrogate', { exact: true }).first().click();
     await pick(page, page.locator('nz-select').last(), before.labelEn.slice(0, 18));
     await page.getByRole('button', { name: /Continue/ }).click();

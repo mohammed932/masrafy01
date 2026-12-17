@@ -62,7 +62,8 @@ import {
   type SurrogateProductDetail,
 } from '@features/bank-programs/bank-programs.types';
 import { EngineRulesApiService } from '../questionnaire/engine-rules/engine-rules.api.service';
-import { surrogateBoardLink } from './program-catalog.paths';
+import { QuestionnaireApiService } from '../questionnaire/questionnaire.api.service';
+import { CATALOG_BASE, surrogateBoardLink } from './program-catalog.paths';
 import { PRODUCT_FLOW_STYLES } from './product-flow.styles';
 import { askSections, type AskCard } from './product-asks';
 import {
@@ -71,7 +72,7 @@ import {
   type ServedRowState,
 } from './served-pages.component';
 import { AddableQuestionsComponent, type AddableRow } from './addable-questions.component';
-import type { ServedPage } from '@shared/questions/asked-questions.rules';
+import type { ServedPage, ServedQuestion } from '@shared/questions/asked-questions.rules';
 import type { FixedServedOn } from '@core/income-basis';
 import { ProductTemplatePage } from './product-template.page';
 import {
@@ -286,10 +287,29 @@ interface DefIssue {
                         >Asked on every program. Change them on Questionnaire.</span
                       >
                     } @else if (askTab() === 'all') {
-                      <span i18n="@@ps.asktab_all_hint"
-                        >Everything this product's customers are asked: the fixed questions, then
-                        the ones added here.</span
-                      >
+                      @if (programRows().length > 0) {
+                        <span i18n="@@ps.asktab_all_hint_program"
+                          >Everything this product's customers are asked: the fixed questions, the
+                          program's, then the ones added here.</span
+                        >
+                      } @else {
+                        <span i18n="@@ps.asktab_all_hint"
+                          >Everything this product's customers are asked: the fixed questions, then
+                          the ones added here.</span
+                        >
+                      }
+                    } @else if (askTab() === 'program') {
+                      <span i18n="@@ps.asktab_program_hint"
+                        >Asked by the program this product is sold as. Change them on its page:
+                      </span>
+                      @for (n of programNames(); track n.key; let last = $last) {
+                        <a
+                          class="link"
+                          [routerLink]="[catalogBase, n.key]"
+                          [queryParams]="{ step: 2 }"
+                          >{{ n.label }}</a
+                        >{{ last ? '' : ', ' }}
+                      }
                     } @else {
                       <span i18n="@@ps.asktab_added_hint"
                         >Asked only on this product. Removing one also takes it out of the amount
@@ -317,6 +337,7 @@ interface DefIssue {
                         [states]="askedStates()"
                         [basis]="askedBasis()"
                         [editable]="!saving()"
+                        scope="product"
                         (remove)="removeByCode($event)"
                       />
                     </div>
@@ -1142,6 +1163,7 @@ interface DefIssue {
 export class ProductStudioPage {
   private readonly api = inject(BankProgramsApiService);
   private readonly engineRules = inject(EngineRulesApiService);
+  private readonly questionnaire = inject(QuestionnaireApiService);
   private readonly modal = inject(NzModalService);
   private readonly drawer = inject(NzDrawerService);
   private readonly message = inject(NzMessageService);
@@ -1318,23 +1340,55 @@ export class ProductStudioPage {
     ),
   );
 
-  /** Which questions the list shows: all, the fixed ones, or the ones added here. */
-  protected readonly askTab = signal<'all' | 'fixed' | 'other'>('all');
+  /**
+   * What the program(s) selling this product ask in its loan type, as the app serves it — the
+   * car questions on a car product (ticked on every car program since v35.0.0). Read live from
+   * the same served projection the program page and the simulator draw; shown here read-only.
+   */
+  private readonly programServed = signal<readonly ServedQuestion[]>([]);
+  protected readonly catalogBase = CATALOG_BASE;
+
+  /** The names this product is sold as, for the Program tab's links. */
+  protected readonly programNames = computed(() =>
+    (this.product()?.names ?? []).map((n) => ({
+      key: n.key,
+      label: this.isAr ? n.labelAr : n.labelEn,
+    })),
+  );
+
+  /** The program's questions that are neither fixed nor this product's own. */
+  protected readonly programRows = computed(() => {
+    const own = new Set(this.ownCards().map((c) => c.code));
+    return this.programServed().filter((q) => !this.fixedSet().has(q.code) && !own.has(q.code));
+  });
+
+  /** Which questions the list shows: all, the fixed ones, the program's, or the ones added here. */
+  protected readonly askTab = signal<'all' | 'fixed' | 'program' | 'other'>('all');
   protected readonly askTabsAria = $localize`:@@spd.asktabs_aria:Which questions`;
   protected pickAskTab(id: string): void {
-    this.askTab.set(id === 'fixed' || id === 'other' ? id : 'all');
+    this.askTab.set(id === 'fixed' || id === 'program' || id === 'other' ? id : 'all');
   }
   protected readonly askTabs = computed<RailTabItem[]>(() => [
     {
       id: 'all',
       label: $localize`:@@spd.asktab_all:All`,
-      note: String(this.fixedAsks().length + this.ownCards().length),
+      note: String(this.fixedAsks().length + this.programRows().length + this.ownCards().length),
     },
     {
       id: 'fixed',
       label: $localize`:@@spd.asktab_fixed:Fixed`,
       note: String(this.fixedAsks().length),
     },
+    // Only while a program selling it asks something of its own.
+    ...(this.programRows().length > 0
+      ? [
+          {
+            id: 'program',
+            label: $localize`:@@spd.asktab_program:Program`,
+            note: String(this.programRows().length),
+          },
+        ]
+      : []),
     {
       id: 'other',
       label: $localize`:@@spd.asktab_added:Added`,
@@ -1355,20 +1409,26 @@ export class ProductStudioPage {
       options: [],
     });
     const fixed = this.fixedAsks().map((q, i) => row(q.code, q.label, q.type, i, q.isRequired));
+    // Served rows as served: their show-when rules and answers draw "If: New" under the source.
+    const program = this.programRows().map((q, i) => ({ ...q, displayOrder: i }));
     const own = this.ownCards().map((c, i) => row(c.code, c.label, c.type ?? '', i, true));
     const tab = this.askTab();
     const shown =
       tab === 'fixed'
         ? fixed
-        : tab === 'other'
-          ? own
-          : [...fixed, ...own.map((q, i) => ({ ...q, displayOrder: fixed.length + i }))];
+        : tab === 'program'
+          ? program
+          : tab === 'other'
+            ? own
+            : [...fixed, ...program, ...own].map((q, i) => ({ ...q, displayOrder: i }));
     const title =
       tab === 'fixed'
         ? $localize`:@@spd.asktab_fixed_title:Fixed questions`
-        : tab === 'other'
-          ? $localize`:@@spd.asktab_added_title:Added for this product`
-          : $localize`:@@spd.asktab_all_title:All questions`;
+        : tab === 'program'
+          ? $localize`:@@spd.asktab_program_title:Asked by the program`
+          : tab === 'other'
+            ? $localize`:@@spd.asktab_added_title:Added for this product`
+            : $localize`:@@spd.asktab_all_title:All questions`;
     return [{ code: 'asked', titleAr: title, titleEn: title, displayOrder: 0, questions: shown }];
   });
 
@@ -1376,6 +1436,7 @@ export class ProductStudioPage {
   protected readonly askedStates = computed<ReadonlyMap<string, ServedRowState>>(() => {
     const out = new Map<string, ServedRowState>();
     for (const q of this.fixedAsks()) out.set(q.code, 'fixed');
+    for (const q of this.programRows()) out.set(q.code, 'name');
     for (const c of this.ownCards()) if (!out.has(c.code)) out.set(c.code, 'added');
     return out;
   });
@@ -2060,6 +2121,7 @@ export class ProductStudioPage {
       const res = await this.api.getSurrogateProduct(this.key);
       const p = res.data;
       this.product.set(p);
+      void this.loadProgramServed(p);
       this.nameForm.reset({ labelEn: p.labelEn, labelAr: p.labelAr });
       this.loanType.set(p.loanCategory ?? null);
       if (!this.dbrDirty()) {
@@ -2080,6 +2142,35 @@ export class ProductStudioPage {
       this.asksBoard.set(res.data);
     } catch {
       this.asksBoard.set(null);
+    }
+  }
+
+  /**
+   * What each name selling this product serves in its loan type (every loan type it is served
+   * on while the product names none), merged in the first name's order. A failed read shows
+   * nothing extra — never a wrong question.
+   */
+  private async loadProgramServed(p: SurrogateProductDetail): Promise<void> {
+    try {
+      const counts = await Promise.all(p.names.map((n) => this.questionnaire.servedForName(n.key)));
+      const seen = new Set<string>();
+      const out: ServedQuestion[] = [];
+      for (const perName of counts) {
+        for (const c of perName) {
+          if (p.loanCategory && c.category !== p.loanCategory) continue;
+          for (const page of [...(c.pages ?? [])].sort((a, b) => a.displayOrder - b.displayOrder)) {
+            const qs = [...page.questions].sort((a, b) => a.displayOrder - b.displayOrder);
+            for (const q of qs) {
+              if (seen.has(q.code)) continue;
+              seen.add(q.code);
+              out.push(q);
+            }
+          }
+        }
+      }
+      this.programServed.set(out);
+    } catch {
+      this.programServed.set([]);
     }
   }
 

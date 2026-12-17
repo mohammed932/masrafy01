@@ -209,7 +209,7 @@ test.describe('questions library', () => {
 });
 
 test.describe('matching simulator filters', () => {
-  test('loan type, program and age are set before the questions', async ({ page }) => {
+  test('loan type, income type, program and age are set before the questions', async ({ page }) => {
     await signIn(page);
     await page.goto('/matching-simulator');
     await expect(page.getByRole('radiogroup', { name: 'Loan type' })).toBeVisible();
@@ -220,12 +220,18 @@ test.describe('matching simulator filters', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Between 18 and 80' })).toBeVisible();
     await age.fill('40');
     await expect(page.getByRole('alert').filter({ hasText: 'Between 18 and 80' })).toHaveCount(0);
-    // A program picks its own questions (a question has no loan type): the count moves.
-    const count = async () => (await page.locator('.progress-text').innerText()).trim();
-    const before = await count();
+    // Nothing is asked, and no program is offered, until the income type is picked.
+    await expect(page.getByRole('radiogroup', { name: 'Income type' })).toBeVisible();
+    await expect(page.locator('.q-block')).toHaveCount(0);
+    await expect(page.locator('.filter-select')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Income proof' }).click();
+    // Then nothing until a program is: the questions are the ones that program asks.
+    await expect(page.locator('.q-block')).toHaveCount(0);
     await page.locator('.filter-select').click();
-    await page.locator('.ant-select-item-option').nth(1).click();
-    await expect.poll(count).not.toBe(before);
+    await page.locator('.ant-select-item-option').first().click();
+    await expect(page.locator('.q-block').first()).toBeVisible();
+    // The walk starts at that program's first question.
+    await expect(page.locator('.progress-text')).toHaveText(/^\s*Questions? 1\b/);
     expect(await overflowX(page)).toBe(0);
   });
 });

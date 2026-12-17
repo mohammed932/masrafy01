@@ -130,6 +130,7 @@ import { gateTitleFor } from '@shared/income-rule/gate-labels';
 import { I_SCORE_CLASS_TYPE, bandsFromIScoreClasses } from '@shared/income-rule/iscore-classes';
 import { LookupsApiService } from '@features/lookups/lookups.api.service';
 import {
+  filledWayIds,
   mustPickWayFirst,
   picksBetweenWays,
   wayOwnedSlots,
@@ -195,6 +196,7 @@ type ToggleKey = 'tieredRates' | 'rateGrid' | 'vehicleGrid' | 'carInsuranceGrid'
 /** A step verdict that lives in a signal rather than in a form control. */
 type StepIssue =
   | 'basis'
+  | 'carCondition'
   | 'nameCategory'
   | 'incomeRule'
   | 'dbrBands'
@@ -650,6 +652,46 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                 </div>
               }
 
+              <!-- v37.2.2 — A CAR PROGRAM SAYS FIRST WHAT IT FINANCES. Customers answer "Is the
+                   car new or used?" and only see programs that finance that kind, so this is
+                   the first decision about a car program, and it has no default: a
+                   preselected "Both" let a program finance both without anyone deciding it. -->
+              @if (isAutoLoan()) {
+                <section id="card-car-condition" class="card" formGroupName="identity">
+                  <header class="card-head">
+                    <div>
+                      <h2
+                        class="card-title"
+                        id="car-condition-title"
+                        i18n="@@bank_programs.form.car_condition.title"
+                      >
+                        What does this program finance?
+                      </h2>
+                      <p class="card-sub" i18n="@@bank_programs.field.car_condition_hint">
+                        Customers who say the other kind don't see this program. A bank can keep one
+                        new-car and one used-car program under the same name.
+                      </p>
+                    </div>
+                  </header>
+                  <nz-radio-group
+                    formControlName="carCondition"
+                    nzButtonStyle="solid"
+                    id="carCondition"
+                    aria-labelledby="car-condition-title"
+                  >
+                    <label nz-radio-button nzValue="new" i18n="@@bank_programs.car_condition.new"
+                      >New cars</label
+                    >
+                    <label nz-radio-button nzValue="used" i18n="@@bank_programs.car_condition.used"
+                      >Used cars</label
+                    >
+                    <label nz-radio-button nzValue="any" i18n="@@bank_programs.car_condition.any"
+                      >Both</label
+                    >
+                  </nz-radio-group>
+                </section>
+              }
+
               <!-- is-bare: this step's body IS two tiles, so the panel behind them
                    was a card holding cards — three nested surfaces for one question.
                    Dropping its fill and border leaves the rail and the two answers,
@@ -931,21 +973,6 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                       Filled in from the catalog. Change it to what this bank calls the program;
                       customers see it on their offers.
                     </p>
-                  }
-                  <!-- v37.1.0 — what kind of car this program finances. Customers answer "new or
-                       used?" and only see programs that finance that kind. -->
-                  @if (isAutoLoan()) {
-                    <nz-form-item class="span-2">
-                      <nz-form-label i18n="@@bank_programs.field.car_condition">Finances</nz-form-label>
-                      <nz-form-control>
-                        <nz-radio-group formControlName="carCondition" nzButtonStyle="solid" id="carCondition">
-                          <label nz-radio-button nzValue="new" i18n="@@bank_programs.car_condition.new">New cars</label>
-                          <label nz-radio-button nzValue="used" i18n="@@bank_programs.car_condition.used">Used cars</label>
-                          <label nz-radio-button nzValue="any" i18n="@@bank_programs.car_condition.any">Both</label>
-                        </nz-radio-group>
-                      </nz-form-control>
-                    </nz-form-item>
-                    <p class="field-hint span-2" i18n="@@bank_programs.field.car_condition_hint">Customers who say the other kind don't see this program. A bank can keep one new-car and one used-car program under the same name.</p>
                   }
                 </div>
               </section>
@@ -1500,6 +1527,7 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                       [categories]="carLists().categories"
                       [brands]="carLists().brands"
                       [models]="carLists().models"
+                      [newCarsOnly]="carConditionSignal() === 'new'"
                       (pricingChange)="onCarPricingChange($event)"
                     />
                   }
@@ -4413,6 +4441,9 @@ export class BankProgramFormPage implements OnInit {
       // anybody has answered. This is what stops Continue walking past an unanswered
       // question into a name picker that would have nothing to filter on.
       if (this.basisAnswered() === null) out.push('basis');
+      // A car program says what it finances — new cars, used cars or both — before anything
+      // else. No default, so Continue would otherwise pass an unanswered question.
+      if (this.isAutoLoan() && this.carConditionSignal() === null) out.push('carCondition');
       // The name↔category verdict is a signal, so Continue would sail past it and the
       // save would fail on the server (`PROGRAM_NAME_KEY_NOT_IN_CATEGORY`).
       if (this.programNameMismatch() !== null) out.push('nameCategory');
@@ -4623,6 +4654,11 @@ export class BankProgramFormPage implements OnInit {
     if (issues[0] === 'basis') {
       return $localize`:@@bank_programs.step.issue_income:Choose how the bank reads the income before you continue.`;
     }
+    // The car kind is the first card on the step, so it is said first — "2 fields need a
+    // value" points below it while the unanswered question sits at the top.
+    if (issues.includes('carCondition')) {
+      return $localize`:@@bank_programs.step.issue_car_condition:Say whether this program finances new cars, used cars or both before you continue.`;
+    }
     const count = this.controlIssueCount();
     // Otherwise the fields win — they are visible, individually flagged and countable.
     // A verdict speaks only when nothing else on the step is wrong, and each gets its own
@@ -4632,8 +4668,16 @@ export class BankProgramFormPage implements OnInit {
       switch (issues[0]) {
         case 'nameCategory':
           return $localize`:@@bank_programs.step.issue_name_category:This program name is not offered for this loan type. Pick another name, or add this loan type to it in the program catalog.`;
-        case 'incomeRule':
+        case 'incomeRule': {
+          const empty = this.pickedWayEmpty();
+          if (empty !== null) {
+            const way = empty.title;
+            return empty.productHasFigure
+              ? $localize`:@@bank_programs.step.issue_way_empty_default:${way}:WAY: has no amount yet. The grey number in its box is the product's, not this bank's — press Use it to take it, or type this bank's own.`
+              : $localize`:@@bank_programs.step.issue_way_empty:${way}:WAY: has no amount yet. Type this bank's figure in its box before you continue.`;
+          }
           return $localize`:@@bank_programs.step.issue_calculation:Say how this bank works the figure out — pick a way and fill its numbers — before you continue.`;
+        }
         case 'dbrBands':
           return $localize`:@@bank_programs.step.issue_dbr_bands:The caps by income band need fixing before you continue — see the message on the table.`;
         case 'dbrOverride':
@@ -5006,7 +5050,10 @@ export class BankProgramFormPage implements OnInit {
        * the API field, the DB column and the offer snapshot.)
        */
       isShariaCompliant: new FormControl(false, { nonNullable: true }),
-      carCondition: new FormControl<CarCondition>('any', { nonNullable: true }),
+      // No default: on a car program this is the first thing asked, and a preselected "Both"
+      // let a program finance both kinds without anyone deciding it. Required on car only —
+      // a verdict (`signalIssues('program')`), since the group is shared with every loan type.
+      carCondition: new FormControl<CarCondition | null>(null),
     }),
     // NOT `Validators.required`, and not `nonNullable`, on the two months. Blank is a real
     // answer now — it means "read the surrogate product's duration" — and a required control
@@ -5331,6 +5378,11 @@ export class BankProgramFormPage implements OnInit {
   readonly productCategorySignal = toSignal(
     this.form.controls.identity.controls.productCategory.valueChanges,
     { initialValue: this.form.controls.identity.controls.productCategory.value },
+  );
+  /** What a car program finances; `null` until answered. Drives the pricing card's figures. */
+  readonly carConditionSignal = toSignal(
+    this.form.controls.identity.controls.carCondition.valueChanges,
+    { initialValue: this.form.controls.identity.controls.carCondition.value },
   );
   /** Reactive view of identity.programType — drives the income-assumption block. */
   readonly programTypeSignal = toSignal(
@@ -5828,6 +5880,36 @@ export class BankProgramFormPage implements OnInit {
 
   /** The chosen way's title, as the editor names it — for the name-change confirmation. */
   readonly currentWayTitle = signal<string | null>(null);
+
+  /**
+   * The way this bank sells holds none of its own figures — or `null` when it does, or when
+   * there is no picked way to speak of.
+   *
+   * The commonest road to the calculation refusal: picking a way clears the way being left
+   * (`commitWay`), and the way picked is empty unless someone typed into it. Its box then
+   * shows the PRODUCT's figure in grey beside "Use it" — a placeholder, not a value — so the
+   * generic "pick a way and fill its numbers" sent the operator hunting for a fault on a
+   * screen that already showed a picked way and a number. This names the way and the fix.
+   *
+   * Only on a bank's OWN figures: one still on the catalog's has the product's numbers in
+   * every box, so an empty picked way there is not something this sentence describes.
+   */
+  private readonly pickedWayEmpty = computed<{ title: string; productHasFigure: boolean } | null>(
+    () => {
+      if (!this.productBacked() || this.amountsValue() !== 'own') return null;
+      const steps = this.ruleSteps();
+      const waysAre = this.ruleWaysAre();
+      const chosen = this.wayIdValue();
+      const title = this.currentWayTitle();
+      if (chosen === null || title === null) return null;
+      if (!waysOfRule(steps, waysAre).some((way) => way.id === chosen)) return null;
+      if (filledWayIds(steps, this.stepFigures(), waysAre).includes(chosen)) return null;
+      return {
+        title,
+        productHasFigure: filledWayIds(steps, this.ruleCatalogFigures(), waysAre).includes(chosen),
+      };
+    },
+  );
 
   /**
    * A product with ONE way has nothing to choose, and every surrogate program records the way
@@ -8745,7 +8827,9 @@ export class BankProgramFormPage implements OnInit {
       programType: id.programType,
       productCategory: id.productCategory,
       isShariaCompliant: id.isShariaCompliant,
-      ...(id.productCategory === 'car' ? { carCondition: id.carCondition } : {}),
+      ...(id.productCategory === 'car' && id.carCondition !== null
+        ? { carCondition: id.carCondition }
+        : {}),
       // Stated on every save. Omitting it would read as "this bank's own" on a
       // full-replacement PUT — right for a program that states its own tables, and WRONG for
       // one the operator has just put on the product's.

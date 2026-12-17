@@ -41,3 +41,24 @@ export function carNode(card: Locator, name: string): Locator {
     .locator('li.cpt__node')
     .filter({ has: card.page().locator('.cpt__name', { hasText: exact }) });
 }
+
+/** "Add rule" on a car of the card's rules (v37.2.2): its group's button, or — a car with no
+ *  rule yet — its chip in the "Add a rule for" tray. */
+export async function addRuleFor(card: Locator, name: string): Promise<void> {
+  const add = card.getByRole('button', { name: `Add rule for ${name}`, exact: true });
+  if ((await add.count()) > 0) await add.click();
+  else await card.locator('.cpt__tray').getByRole('button', { name, exact: true }).click();
+}
+
+/** The card's car categories start folded but the first (v37.2.2): open them all to read rules. */
+export async function expandAll(card: Locator): Promise<void> {
+  const all = card.getByRole('button', { name: 'Expand all', exact: true });
+  if ((await all.count()) > 0) await all.click();
+  else {
+    // Some open, some folded: fold all, then open all.
+    const collapse = card.getByRole('button', { name: 'Collapse all', exact: true });
+    if ((await collapse.count()) === 0) return;
+    await collapse.click();
+    await all.click();
+  }
+}

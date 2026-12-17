@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
+import { API, apiToken, carNode, expandAll, overflowX, signIn, watchErrors } from './support';
 
 /**
  * Auto loans, end to end through the screens — the steps in "Adding a surrogate car loan".
@@ -173,6 +173,8 @@ test('a no-payslip car loan, built from nothing through the screens', async ({ p
     // 3 — the bank: from the bank's own Auto Loan section, no payslip, the product's
     //     calculation, a plans table with a 20% and a 40% row.
     await page.goto(`/banks/programs/new?bankId=${HDB}&category=car`);
+    // A car program says first what it finances (no default).
+    await page.locator('nz-radio-group#carCondition').getByText('Both', { exact: true }).click();
     await page.getByText('Surrogate', { exact: true }).first().click();
     await pick(page, page.locator('nz-select').last(), productName.slice(0, 18));
     await page.getByRole('button', { name: /Continue/ }).click();
@@ -310,6 +312,7 @@ test("ADIB's used car reads back on the card, and the simulator quotes every dep
   await expect(card).toBeVisible();
   const rates = await card.locator('input[aria-label="Rate"]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
   expect(rates).toEqual(['14.96', '13.46', '12.97', '12.19']);
+  await expandAll(card);
   await expect(carNode(card, 'Japanese')).toContainText('all bands → Oldest car 11 years old');
   await expect(carNode(card, 'American')).toContainText('all bands → Oldest car 11 years old');
   expect(await overflowX(page)).toBe(0);

@@ -6,7 +6,7 @@ Auto-generated from feature plans + constitution. Last updated: 2026-08-13
 
 **Masrafy** (internally "Credit Match") — Egyptian fintech loan comparison marketplace. Connects users with 20+ bank loan programs (ABK Egypt + partners) via 5-step wizard + matching engine. Four product lines: personal loans, car loans, mortgages, business loans. Free for users; commission revenue from banks. Three platforms governed by a single constitution: NestJS backend (active), Angular admin dashboard (active), Flutter mobile app (deferred until Figma).
 
-Constitution: [.specify/memory/constitution.md](.specify/memory/constitution.md) v36.0.0
+Constitution: [.specify/memory/constitution.md](.specify/memory/constitution.md) v36.0.1
 
 **Product scope-lock (v16.0.0 / Principle II):** Platform supports exactly FOUR retail loan categories — `personal`, `car`, `mortgage`, `business`. **The no-payslip product is an income BASIS, not a category.** v15.0.0 shipped it as a fifth category (`fast`, "Fast Loans"); v16.0.0 removed it — the same catalog name is sold against a payslip by one bank and against a grade table by another, so a category duplicates every sellable name and asks the customer to choose between two descriptions of one loan. What the bank reads is `bank_program.programType` (`income_proof` / `income_surrogate`), chosen per program; the applicant is asked the four surrogate facts *as well as* the payslip questions. **No category constrains the program type** — `PROGRAM_TYPE_INVALID_FOR_CATEGORY` is deleted. **No hardcoded capable list either:** `SURROGATE_REQUIRED_CATEGORIES` and `SURROGATE_CAPABLE_CATEGORIES` are both DELETED (not renamed). **(v35.0.0) Any category can sell a no-payslip program:** a question carries no loan type, and a program's applicants are asked its facts because its bank program reads them — selling one on a new loan type takes a bank program, not a questionnaire edit. Removing a category requires a destructive migration that physically wipes registry entry, bank programs, and all applications + cascade (offers / decisions / activities / documents). Ghost / soft-deactivated rows = review block. Adding a FIFTH, or re-introducing no-payslip as a category, requires a constitution amendment (A26).
 
@@ -41,6 +41,7 @@ Constitution: [.specify/memory/constitution.md](.specify/memory/constitution.md)
 - Reactive Forms with typed controls
 - ng-zorro-antd 18 (`nz-*`) — the ONE UI library, repo-wide. Angular Material is NOT installed; a `mat-*` component in a PR is a review block. Modals/drawers via `NzModalService` / `NzDrawerService` (A34)
 - ONE step rail: every multi-step admin screen (bank program, program name, questionnaire, surrogate method, no-payslip product — new and existing) uses the shared `app-wizard-steps` (`@shared/ui`, `WizardStepItem`: `todo` / `done` / `invalid`, `disabled`, `optional`). A hand-drawn `<ol class="steps">` rail in a page = review block. A step's mark says what it HOLDS (done / needs attention), not where the operator has been
+- ONE fold rule for nested rows (v36.0.1): a row with MANY nested rows (≥ `FOLD_FOLLOW_UPS_AT` = 3, counted at every depth — the Questions library's follow-ups) is an ACCORDION: folded on first draw behind one toggle on the tree's guide (chevron + count + the answers that open them, `aria-expanded`); fewer stay open with no toggle. A deep link / jump / create / move to a nested row opens its folds first; fold state is per visit, never stored; a filtered list is flat. Many nested rows with no way to fold, or a fold left shut over the row the admin was sent to = review block
 - `@angular/localize` (Arabic primary, English secondary)
 - No constitutional testing requirements (Principle XXVII placeholder post-v1.2.0).
 
@@ -219,6 +220,12 @@ Tags map to constitution sections. Cite principle # to block PRs.
 ## Recent Changes
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
+
+- 2026-12-14 v37.2.3 — the car model is asked right after the brand, on the car step, on every car program (migration `20261214090000_car_model_after_brand`); a no-payslip product's Questions step lists what its program asks ("Program" tab, read-only, live).
+
+- 2026-12-14 v37.2.3 — the Questions library folds a question with 3+ follow-ups (an accordion: "› 9 follow-ups  Car loan · Credit cards · …", folded at first; fewer stay open, no toggle); a deep link, jump, create or move to a follow-up opens its fold; constitution v36.0.1.
+
+- 2026-12-14 v37.2.2 — a car bank program's first question is what it finances (New cars / Used cars / Both, no default, Continue refused until answered); a new-cars-only program is not offered "Oldest car"; the bank page's car cards are tagged New cars / Used cars / New & used.
 
 - 2026-12-13 v37.2.1 — the Car Buyers product's "Bank defaults" are seeded (base rate 13% + one pricing card for new and used: 13 / 10 / 6 / 0% by down payment, general lines, Mercedes-Benz 10% / 4 years, oldest car Chinese 5 / Japanese 7 / European 10 …); the eight bank programs keep their own cards as overrides, a new one starts from a copy; `seed:sheet-figures` writes product plans / rate only while none are stated.
 

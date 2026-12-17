@@ -11,6 +11,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { categoryLabel } from '@core/loan-category';
+import {
+  INCOME_BASES,
+  incomeBasisHint,
+  incomeBasisLabel,
+  programTypeOf,
+  type IncomeBasis,
+} from '@core/income-basis';
 import type { ServedPage } from '@shared/questions/asked-questions.rules';
 import { LookupsApiService, type EnumerationRow } from '@features/lookups/lookups.api.service';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -139,18 +146,14 @@ function derivedTotalOf(answers: Record<string, AnswerValue>): string | null {
 const LONG_OPTION_LIST_THRESHOLD = 8;
 
 /**
- * Questions shown per wizard step. One-per-step turned a 22-question walk into 22
- * button presses; a small batch keeps each step readable while cutting the walk to
- * a handful of steps. Slicing the VISIBLE list (not the raw pool) keeps branching
- * intact — a revealed child lands in its own position, not at the end.
+ * One wizard step = one page of the app's questionnaire (a served group): its title and
+ * the questions on it a branch rule does not hide, as the app's `QuestionnaireState.steps`
+ * draws them. A page with nothing left to ask is no step at all, as in the app.
  */
-const QUESTIONS_PER_STEP = 3;
-
-/** Fixed-size slices of the visible question list, in order. */
-function chunk(questions: readonly QuestionRow[], size: number): QuestionRow[][] {
-  const pages: QuestionRow[][] = [];
-  for (let i = 0; i < questions.length; i += size) pages.push(questions.slice(i, i + size));
-  return pages;
+interface WalkStep {
+  readonly code: string;
+  readonly title: string;
+  readonly questions: readonly QuestionRow[];
 }
 
 function grouped(value: number | string): string {
@@ -212,8 +215,10 @@ function isVisible(
         </p>
       </header>
 
-      <!-- FILTERS (v33.4.2): the picks an applicant makes in the app before the questionnaire —
-           loan type, then program — and the sample age the server prices by. -->
+      <!-- FILTERS: the picks an applicant makes in the app before the questionnaire, in the
+           app's order — loan type, income type, then program — and the sample age the server
+           prices by. No question is asked until all three are made: what is asked is what the
+           picked program asks (its served pages), never the whole pool. -->
       <div class="filters">
         <div class="filter">
           <span class="filter-label" id="sim-cat-label" i18n="@@sim.loan_type">Loan type</span>
@@ -232,22 +237,50 @@ function isVisible(
             }
           </div>
         </div>
-        <div class="filter-row">
-          <div class="filter program">
-            <span class="filter-label" i18n="@@sim.program">Program</span>
-            <nz-select
-              class="filter-select"
-              [formControl]="programCtrl"
-              [attr.aria-label]="programLabel"
-              nzShowSearch
-              [nzLoading]="loadingPrograms()"
-            >
-              <nz-option nzValue="" [nzLabel]="anyProgramLabel"></nz-option>
-              @for (pr of programsHere(); track pr.key) {
-                <nz-option [nzValue]="pr.key" [nzLabel]="pr.label"></nz-option>
-              }
-            </nz-select>
+        <!-- Income type: no default. A count says how many programs sell this loan type that
+             way; a side nobody sells is disabled, as the app's income step does. -->
+        <div class="filter">
+          <span class="filter-label" id="sim-basis-label" i18n="@@sim.income_type"
+            >Income type</span
+          >
+          <div class="cat-row" role="radiogroup" aria-labelledby="sim-basis-label">
+            @for (b of bases; track b) {
+              <button
+                type="button"
+                class="cat-pill basis-pill"
+                role="radio"
+                [class.on]="basis() === b"
+                [attr.aria-checked]="basis() === b"
+                [disabled]="basisCount(b) === 0"
+                (click)="pickBasis(b)"
+              >
+                {{ basisText(b) }}
+                <span class="pill-count">{{ basisCount(b) }}</span>
+              </button>
+            }
           </div>
+          @if (basis(); as b) {
+            <p class="basis-hint">{{ basisHint(b) }}</p>
+          }
+        </div>
+        <div class="filter-row">
+          @if (basis() !== null) {
+            <div class="filter program">
+              <span class="filter-label" i18n="@@sim.program">Program</span>
+              <nz-select
+                class="filter-select"
+                [formControl]="programCtrl"
+                [attr.aria-label]="programLabel"
+                [nzPlaceHolder]="pickProgramLabel"
+                nzShowSearch
+                [nzLoading]="loadingPrograms()"
+              >
+                @for (pr of programsHere(); track pr.key) {
+                  <nz-option [nzValue]="pr.key" [nzLabel]="pr.label"></nz-option>
+                }
+              </nz-select>
+            </div>
+          }
           <label class="filter age">
             <span class="filter-label" i18n="@@sim.age">Age</span>
             <input
@@ -264,8 +297,13 @@ function isVisible(
         </div>
       </div>
 
-      @if (loadingTree()) {
+      @if (loadingTree() || loadingServed()) {
         <nz-spin nzSimple />
+      } @else if (gateText() !== null) {
+        <!-- Nothing is asked before the income type and the program are picked. -->
+        <div class="gate" role="status">
+          <p>{{ gateText() }}</p>
+        </div>
       } @else if (result() !== null) {
         <!-- ── Results ───────────────────────────────────────── -->
         <div class="results">
@@ -281,7 +319,7 @@ function isVisible(
             />
           } @else {
             <ul class="matches">
-              @for (m of quotedMatches(); track m.programCode) {
+              @for (m of result()!.matches; track m.programCode) {
                 <!-- The whole card opens the offer drawer. Keyboard reaches it the
                      same way (Enter / Space on the focused row), so the pointer
                      shortcut adds no control the keyboard lacks. -->
@@ -348,21 +386,6 @@ function isVisible(
                 </li>
               }
             </ul>
-            <!-- With no program picked, a no-payslip program cannot be quoted: its own questions
-                 were never asked. Listed apart, once, instead of as a run of empty cards. -->
-            @if (needsProgram().length > 0) {
-              <details class="needs">
-                <summary>{{ needsProgramSummary() }}</summary>
-                <ul class="needs-list">
-                  @for (m of needsProgram(); track m.programCode) {
-                    <li>
-                      <span class="m-bank">{{ m.bankName }}</span>
-                      <span class="needs-prog">{{ m.programFriendlyName }}</span>
-                    </li>
-                  }
-                </ul>
-              </details>
-            }
           }
           <!-- What the applicant is NOT shown (v36.0.0): a rule they fail or a quote that
                refused. Here only — the customer sees what they match. -->
@@ -405,11 +428,10 @@ function isVisible(
 
           @if (currentPage(); as page) {
             <div class="step-card">
-              <!-- Several questions per step, not one: an admin walking a sample
-                   applicant through 22 questions should not press Next 22 times.
-                   Branch children still appear the moment their source is
-                   answered — the page is a slice of the VISIBLE list, so a newly
-                   revealed question lands in place instead of after the walk. -->
+              <!-- One step = one page of the app's questionnaire, titled as the app titles
+                   it, holding the questions on it no branch rule hides. A follow-up appears
+                   the moment its source is answered, in its place on the page. -->
+              <p class="step-title">{{ currentStep()?.title }}</p>
               <div class="q-page">
                 @for (q of page; track q.code) {
                   <div class="q-block" [class.wide]="isWide(q)">
@@ -751,6 +773,56 @@ function isVisible(
         color: #fff;
         border-color: var(--ant-primary-color, #0869c3);
       }
+      .cat-pill:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+      }
+      .cat-pill:disabled:hover {
+        border-color: var(--color-border-default);
+      }
+      .cat-pill:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 2px;
+      }
+      /* Income type: the count of programs sold that way, inside the pill. */
+      .basis-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        text-transform: none;
+      }
+      .pill-count {
+        min-inline-size: 1.5em;
+        padding-inline: var(--space-1);
+        border-radius: var(--radius-pill);
+        background: var(--bg-subtle);
+        color: var(--text-secondary);
+        font-size: var(--text-xs);
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+      }
+      .cat-pill.on .pill-count {
+        background: color-mix(in srgb, currentColor 22%, transparent);
+        color: inherit;
+      }
+      .basis-hint {
+        margin: 0;
+        max-inline-size: 64ch;
+        font-size: var(--text-xs);
+        color: var(--text-secondary);
+      }
+      /* Before the income type and program are picked: one quiet line where the walk goes. */
+      .gate {
+        padding: var(--space-6);
+        border: 1px dashed var(--border-default);
+        border-radius: var(--radius-lg);
+        background: var(--bg-surface);
+        text-align: center;
+      }
+      .gate p {
+        margin: 0;
+        color: var(--text-secondary);
+      }
 
       /* ── Wizard ── */
       .progress {
@@ -805,6 +877,16 @@ function isVisible(
         .progress-bar span {
           transition: none;
         }
+      }
+
+      /* The app's page title, above its questions. */
+      .step-title {
+        margin: 0 0 var(--space-5);
+        padding-block-end: var(--space-3);
+        border-block-end: 1px solid var(--border-default);
+        font-size: var(--text-lg);
+        font-weight: var(--font-semibold);
+        color: var(--text-primary);
       }
 
       /* Several questions per step, paired across two columns. A number field is
@@ -1371,24 +1453,11 @@ export class MatchingSimulatorPage {
   readonly running = signal(false);
   readonly result = signal<SimulationResult | null>(null);
 
-  /**
-   * A program that needs a no-payslip fact nobody was asked — only possible with no program
-   * picked, since a picked program asks its own. Kept out of the quoted list.
-   */
-  private needsOwnQuestions(m: SimulationResult['matches'][number]): boolean {
-    return this.programKey() === '' && m.figuresUnavailableReason === 'SURROGATE_FACT_MISSING';
-  }
-  readonly quotedMatches = computed(() =>
-    (this.result()?.matches ?? []).filter((m) => !this.needsOwnQuestions(m)),
-  );
-  readonly needsProgram = computed(() =>
-    (this.result()?.matches ?? []).filter((m) => this.needsOwnQuestions(m)),
-  );
   readonly resultSummary = computed(() => {
-    const quoted = this.quotedMatches();
+    const quoted = this.result()?.matches ?? [];
     const withFigures = quoted.filter((m) => m.figures !== null).length;
     const without = quoted.length - withFigures;
-    return $localize`:@@sim.sum:${withFigures}:QUOTED: quoted · ${without}:NOFIG: without figures · ${this.needsProgram().length}:NEEDS: need their own questions`;
+    return $localize`:@@sim.sum:${withFigures}:QUOTED: quoted · ${without}:NOFIG: without figures`;
   });
   readonly hiddenPrograms = computed<readonly HiddenProgram[]>(() => this.result()?.hidden ?? []);
   readonly hiddenSummary = computed(
@@ -1419,10 +1488,6 @@ export class MatchingSimulatorPage {
     }
   }
 
-  readonly needsProgramSummary = computed(
-    () =>
-      $localize`:@@sim.needs_sum:${this.needsProgram().length}:COUNT: no-payslip programs need their own questions — pick one under Program above to quote it`,
-  );
   readonly step = signal(0);
 
   private readonly destroyRef = inject(DestroyRef);
@@ -1443,62 +1508,74 @@ export class MatchingSimulatorPage {
   readonly pickPlaceholder = $localize`:@@sim.pick_one:Choose one`;
 
   /**
-   * Every live question, minus the ones a branch rule hides.
-   *
-   * A question carries no loan type (v32.0.0): the chip picks only which programs are
-   * simulated, and the simulator asks the whole live pool, which the server accepts from any
-   * applicant (`resolveSelectedOptions`). `byCode` is built from the same set so branch
-   * resolution matches the server's.
+   * The walk, page by page, exactly as the app draws it: what the picked program's applicants
+   * are served in this loan type — its pages, its questions, its order, its required set —
+   * minus the ones a branch rule hides, and minus any page left empty. Nothing until an
+   * income type and a program are picked: the served set is the server's
+   * (`question-scope.ts`, the same projection `GET /v1/questionnaire` hands the app), never
+   * the whole pool. `byCode` spans every served page so a branch rule resolves as the app's
+   * does (a rule whose source is not served never hides).
    */
-  readonly questions = computed<QuestionRow[]>(() => {
-    const pool = this.tree()
-      .flatMap((g) => g.questions)
-      .filter((q) => q.isActive);
-    // A program picked: exactly what its applicants are served in this loan type — its
-    // questions, its order, its required set (v33.4.2). None: the whole pool, as before.
+  readonly walk = computed<WalkStep[]>(() => {
     const served = this.servedPages();
-    const poolByCode = new Map(pool.map((q) => [q.code, q]));
-    const asked =
-      this.programKey() !== '' && served !== null
-        ? served.flatMap((page) =>
-            page.questions.flatMap((sq) => {
-              const row = poolByCode.get(sq.code);
-              return row ? [{ ...row, isRequired: sq.isRequired }] : [];
-            }),
-          )
-        : pool;
-    const byCode = new Map(asked.map((q) => [q.code, q]));
+    if (this.basis() === null || this.programKey() === '' || served === null) return [];
+    const poolByCode = new Map(
+      this.tree()
+        .flatMap((g) => g.questions)
+        .filter((q) => q.isActive)
+        .map((q) => [q.code, q]),
+    );
+    const pages = served.map((page) => ({
+      page,
+      asked: page.questions.flatMap((sq) => {
+        const row = poolByCode.get(sq.code);
+        return row ? [{ ...row, isRequired: sq.isRequired }] : [];
+      }),
+    }));
+    const byCode = new Map(pages.flatMap((p) => p.asked).map((q) => [q.code, q]));
     const answers = this.answers();
     // v36.4.0 — answers that follow an earlier answer (brand ← country, model ← brand): only
     // those filed under what was picked there, as the app shows them. All of them while it is
     // unanswered or has nothing filed under it.
     const deps = new Map(
-      (served ?? [])
+      served
         .flatMap((page) => page.questions)
         .filter((sq) => sq.optionsDependOn !== undefined)
         .map((sq) => [sq.code, sq] as const),
     );
-    return asked
-      .filter((q) => isVisible(q, answers, byCode))
-      .map((q) => {
-        const dep = deps.get(q.code);
-        const picked = dep?.optionsDependOn ? answers[dep.optionsDependOn]?.optionCode : undefined;
-        if (dep === undefined || picked === undefined || picked === null) return q;
-        const under = new Set(
-          dep.options.filter((o) => o.parentCode === picked).map((o) => o.code),
-        );
-        return under.size === 0 ? q : { ...q, options: q.options.filter((o) => under.has(o.code)) };
-      });
+    const narrowed = (q: QuestionRow): QuestionRow => {
+      const dep = deps.get(q.code);
+      const picked = dep?.optionsDependOn ? answers[dep.optionsDependOn]?.optionCode : undefined;
+      if (dep === undefined || picked === undefined || picked === null) return q;
+      const under = new Set(dep.options.filter((o) => o.parentCode === picked).map((o) => o.code));
+      return under.size === 0 ? q : { ...q, options: q.options.filter((o) => under.has(o.code)) };
+    };
+    return pages
+      .map(({ page, asked }) => ({
+        code: page.code,
+        title: (this.isAr ? page.titleAr : page.titleEn) || page.titleEn,
+        questions: asked.filter((q) => isVisible(q, answers, byCode)).map(narrowed),
+      }))
+      .filter((s) => s.questions.length > 0);
   });
+  /** Every visible question, in walk order — the review list and what is sent. */
+  readonly questions = computed<QuestionRow[]>(() => this.walk().flatMap((s) => s.questions));
   readonly total = computed(() => this.questions().length);
-  /** The visible questions cut into steps. `step()` indexes THIS, not questions. */
-  readonly pages = computed<QuestionRow[][]>(() => chunk(this.questions(), QUESTIONS_PER_STEP));
-  readonly pageCount = computed(() => this.pages().length);
+  readonly pageCount = computed(() => this.walk().length);
   /** null on the review step (step >= pageCount). */
-  readonly currentPage = computed<QuestionRow[] | null>(() => this.pages()[this.step()] ?? null);
+  readonly currentStep = computed<WalkStep | null>(() => this.walk()[this.step()] ?? null);
+  readonly currentPage = computed<readonly QuestionRow[] | null>(
+    () => this.currentStep()?.questions ?? null,
+  );
   readonly onReview = computed(() => this.pageCount() > 0 && this.step() >= this.pageCount());
+  /** Questions on the steps before this one. */
+  private readonly askedBefore = computed(() =>
+    this.walk()
+      .slice(0, this.step())
+      .reduce((n, s) => n + s.questions.length, 0),
+  );
   /** 1-based question numbers covered by this step, for the progress line. */
-  readonly pageStart = computed(() => this.step() * QUESTIONS_PER_STEP + 1);
+  readonly pageStart = computed(() => this.askedBefore() + 1);
   readonly pageEnd = computed(() =>
     Math.min(this.pageStart() + (this.currentPage()?.length ?? 1) - 1, this.total()),
   );
@@ -1506,8 +1583,7 @@ export class MatchingSimulatorPage {
   readonly progressPct = computed(() => {
     const total = this.total();
     if (total === 0) return 0;
-    const done = Math.min(this.step() * QUESTIONS_PER_STEP, total);
-    return Math.round((done / total) * 100);
+    return Math.round((Math.min(this.askedBefore(), total) / total) * 100);
   });
   readonly answeredCount = computed(
     () => this.questions().filter((q) => this.isAnswered(q)).length,
@@ -1555,34 +1631,97 @@ export class MatchingSimulatorPage {
       .subscribe(() => void this.loadServed());
   }
 
-  // ---- filters (v33.4.2) --------------------------------------------------------------
+  // ---- filters: loan type → income type → program, the app's order -------------------
 
   private readonly lookups = inject(LookupsApiService);
   readonly programs = signal<EnumerationRow[]>([]);
   readonly loadingPrograms = signal(false);
+  /** Income proof or Surrogate. No default: the admin picks it before anything is asked. */
+  readonly bases = INCOME_BASES;
+  readonly basis = signal<IncomeBasis | null>(null);
   readonly programCtrl = new FormControl<string>('', { nonNullable: true });
   readonly programKey = toSignal(this.programCtrl.valueChanges, { initialValue: '' });
   readonly servedPages = signal<readonly ServedPage[] | null>(null);
+  readonly loadingServed = signal(false);
   readonly ageCtrl = new FormControl<string>('35', { nonNullable: true });
   private readonly ageValue = toSignal(this.ageCtrl.valueChanges, { initialValue: '35' });
-  readonly anyProgramLabel = $localize`:@@sim.any_program:Any program — every question`;
   readonly programLabel = $localize`:@@sim.program:Program`;
+  readonly pickProgramLabel = $localize`:@@sim.pick_program:Choose a program`;
 
-  /** Program names offered under the loan type on screen, with their income basis. */
+  /**
+   * Whether a program name sells this loan type on this income type: what banks did
+   * (`usage.byCategory` — the bank programs' own `programType`, the field the server's
+   * `matchesRequestedScope` narrows by), falling back to the catalog's intent only against a
+   * backend that predates the split.
+   */
+  private sellsOn(p: EnumerationRow, cat: LoanCategory, basis: IncomeBasis): boolean {
+    const byCategory = p.usage?.byCategory;
+    if (byCategory === undefined) return (p.incomeBasesByCategory?.[cat] ?? []).includes(basis);
+    const split = byCategory[cat];
+    return (basis === 'payslip' ? (split?.payslip ?? 0) : (split?.noPayslip ?? 0)) > 0;
+  }
+
+  /** Live program names offered under the loan type on screen. */
+  private readonly namesHere = computed(() => {
+    const cat = this.category();
+    return this.programs().filter(
+      (p) => p.active && p.deprecatedAt === null && (p.categories ?? []).includes(cat),
+    );
+  });
+
+  /** Program names sold under the loan type on screen on the picked income type. */
   readonly programsHere = computed(() => {
     const cat = this.category();
-    return this.programs()
-      .filter((p) => p.active && p.deprecatedAt === null && (p.categories ?? []).includes(cat))
-      .map((p) => {
-        const name = (this.isAr ? p.labelAr : p.labelEn) || p.labelEn;
-        const noPayslip = (p.incomeBasesByCategory?.[cat] ?? []).includes('no_payslip');
-        return {
-          key: p.key,
-          label: noPayslip ? $localize`:@@sim.no_payslip_tag:${name}:NAME: — no payslip` : name,
-        };
-      })
+    const basis = this.basis();
+    if (basis === null) return [];
+    return this.namesHere()
+      .filter((p) => this.sellsOn(p, cat, basis))
+      .map((p) => ({ key: p.key, label: (this.isAr ? p.labelAr : p.labelEn) || p.labelEn }))
       .sort((a, b) => a.label.localeCompare(b.label));
   });
+
+  private readonly basisCounts = computed(() => {
+    const cat = this.category();
+    const names = this.namesHere();
+    return new Map(
+      INCOME_BASES.map((b) => [b, names.filter((p) => this.sellsOn(p, cat, b)).length] as const),
+    );
+  });
+
+  basisCount(b: IncomeBasis): number {
+    return this.basisCounts().get(b) ?? 0;
+  }
+  basisText(b: IncomeBasis): string {
+    return incomeBasisLabel(b);
+  }
+  basisHint(b: IncomeBasis): string {
+    return incomeBasisHint(b);
+  }
+
+  /** What stands between the admin and the questions, in words — null once both are picked. */
+  readonly gateText = computed<string | null>(() => {
+    const basis = this.basis();
+    if (basis === null) {
+      return $localize`:@@sim.gate_basis:Choose the income type first — Income proof or Surrogate. The questions depend on it.`;
+    }
+    if (this.loadingPrograms()) return null;
+    if (this.programsHere().length === 0) {
+      return $localize`:@@sim.gate_none:No program sells ${categoryLabel(this.category())}:LOAN_TYPE: on ${incomeBasisLabel(basis)}:INCOME_TYPE: yet.`;
+    }
+    if (this.programKey() === '') {
+      return $localize`:@@sim.gate_program:Now choose a program. You are asked exactly the questions its applicants are asked, in its order.`;
+    }
+    return null;
+  });
+
+  pickBasis(b: IncomeBasis): void {
+    if (b === this.basis()) return;
+    this.basis.set(b);
+    // The program list is another one now: the pick, its questions and any result go.
+    this.result.set(null);
+    this.step.set(0);
+    this.programCtrl.setValue('');
+  }
 
   readonly ageError = computed(() => {
     const raw = this.ageValue().trim();
@@ -1610,17 +1749,22 @@ export class MatchingSimulatorPage {
   /** What the picked program asks in this loan type; the walk starts again. */
   private async loadServed(): Promise<void> {
     const key = this.programKey();
+    const category = this.category();
     this.result.set(null);
     this.step.set(0);
-    if (key === '') {
-      this.servedPages.set(null);
-      return;
-    }
+    this.servedPages.set(null);
+    // Set either way: an earlier request still in flight no longer owns the flag.
+    this.loadingServed.set(key !== '');
+    if (key === '') return;
     try {
       const counts = await this.api.servedForName(key);
-      this.servedPages.set(counts.find((c) => c.category === this.category())?.pages ?? []);
+      // A later pick (program or loan type) owns the screen now; this answer is stale.
+      if (key !== this.programKey() || category !== this.category()) return;
+      this.servedPages.set(counts.find((c) => c.category === category)?.pages ?? []);
     } catch {
-      this.servedPages.set(null);
+      // The interceptor said why; nothing is asked.
+    } finally {
+      if (key === this.programKey() && category === this.category()) this.loadingServed.set(false);
     }
   }
 
@@ -1690,11 +1834,11 @@ export class MatchingSimulatorPage {
   pickCategory(c: LoanCategory): void {
     if (c === this.category()) return;
     this.category.set(c);
-    // The chip picks which programs are simulated; the questions are the same live pool
-    // whatever the loan type (v32.0.0), so the walk and the answers stay — only the result
-    // belongs to the old loan type.
+    // The answers stay; the result belongs to the old loan type. The income type stays too —
+    // its pill shows how many programs sell the new loan type that way.
     this.result.set(null);
-    // A program not offered under the new loan type falls back to "any program".
+    // A program not sold under the new loan type on this income type is un-picked (nothing
+    // is asked until another is); one that is re-reads what it asks in the new loan type.
     const key = this.programKey();
     if (key !== '' && !this.programsHere().some((p) => p.key === key))
       this.programCtrl.setValue('');
@@ -1728,7 +1872,15 @@ export class MatchingSimulatorPage {
   }
   /** Review rows are per question — open the step that question sits on. */
   goToQuestion(index: number): void {
-    this.step.set(Math.floor(index / QUESTIONS_PER_STEP));
+    let before = 0;
+    const steps = this.walk();
+    for (let s = 0; s < steps.length; s += 1) {
+      before += steps[s]?.questions.length ?? 0;
+      if (index < before) {
+        this.step.set(s);
+        return;
+      }
+    }
   }
   editAnswers(): void {
     this.result.set(null);
@@ -1736,12 +1888,15 @@ export class MatchingSimulatorPage {
 
   async run(): Promise<void> {
     const payload = this.payload();
-    if (payload.length === 0) return;
+    const basis = this.basis();
+    if (payload.length === 0 || basis === null || this.programKey() === '') return;
     this.running.set(true);
     try {
       this.result.set(
         await this.api.simulateMatching(this.category(), payload, {
           programNameKey: this.programKey(),
+          // Only programs of the picked income type are quoted, as in the app.
+          ...(basis !== null ? { programType: programTypeOf(basis) } : {}),
           age: Number(this.ageValue()),
         }),
       );

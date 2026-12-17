@@ -44,6 +44,7 @@ import {
   CheckCircleOutline,
   CloseOutline,
   DeleteOutline,
+  DownOutline,
   EditOutline,
   EllipsisOutline,
   HolderOutline,
@@ -68,8 +69,11 @@ import {
   type UpdateQuestionBody,
 } from './questionnaire.api.service';
 import {
+  FOLD_FOLLOW_UPS_AT,
+  ancestorIdsOf,
   engineLockOf,
   flattenTree,
+  followUpTotals,
   isFixed,
   moveAmongSiblings,
   outlineLabels,
@@ -215,6 +219,7 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
       CheckCircleOutline,
       CloseOutline,
       DeleteOutline,
+      DownOutline,
       EditOutline,
       EllipsisOutline,
       HolderOutline,
@@ -592,54 +597,89 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
          only among its siblings, and a question dragged in the list above carries its whole
          block. The list, its rows and their handles are declared HERE, together: a drag handle
          finds its row, and a row its list, through the template they are written in, not the
-         one they are drawn into. Recursive, so a follow-up's own follow-ups hang under it. -->
+         one they are drawn into. Recursive, so a follow-up's own follow-ups hang under it.
+         A question with many follow-ups (FOLD_FOLLOW_UPS_AT, at every depth) is an accordion:
+         they start folded behind one toggle on the guide, which says how many there are and,
+         folded, which answers open them. Fewer stay open with no toggle. -->
     <ng-template #followerList let-parent>
-      <ul
-        class="followers"
-        cdkDropList
-        [cdkDropListDisabled]="!reorderable()"
-        (cdkDropListDropped)="dropFollower(parent, $event)"
-        [attr.aria-label]="followersAria"
-      >
-        @for (f of followersOf(parent); track f.id) {
-          <li
-            class="row"
-            cdkDrag
-            cdkDragLockAxis="y"
-            [cdkDragDisabled]="!reorderable()"
-            [class.open]="expandedId() === f.id"
-            [class.flagged]="needsOptions(f)"
+      <div class="follow-block" [class.folded]="!followUpsShown(parent)">
+        @if (canFold(parent)) {
+          <button
+            type="button"
+            class="fold"
+            [attr.aria-expanded]="followUpsShown(parent)"
+            [attr.aria-controls]="followUpsShown(parent) ? 'fu-' + parent.id : null"
+            (click)="toggleFollowUps(parent)"
           >
-            <div class="row-head">
-              <button
-                type="button"
-                class="handle"
-                cdkDragHandle
-                [disabled]="!reorderable()"
-                aria-label="Drag to reorder"
-                i18n-aria-label="@@qedit.reorder_aria"
-              >
-                <span nz-icon nzType="holder" nzTheme="outline" aria-hidden="true"></span>
-              </button>
-              <ng-container
-                [ngTemplateOutlet]="rowBody"
-                [ngTemplateOutletContext]="{ $implicit: f }"
-              />
-            </div>
-            <ng-container
-              [ngTemplateOutlet]="rowAnswers"
-              [ngTemplateOutletContext]="{ $implicit: f }"
-            />
-            @if (followersOf(f).length > 0) {
-              <ng-container
-                [ngTemplateOutlet]="followerList"
-                [ngTemplateOutletContext]="{ $implicit: f }"
-              />
+            <span
+              class="fold-chev"
+              [class.closed]="!followUpsShown(parent)"
+              nz-icon
+              nzType="down"
+              nzTheme="outline"
+              aria-hidden="true"
+            ></span>
+            <span class="fold-count" i18n="@@qedit.fold_count">{followUpsUnder(parent), plural,
+              =1 {1 follow-up}
+              other {{{ followUpsUnder(parent) }} follow-ups}
+            }</span>
+            @if (!followUpsShown(parent)) {
+              <span class="fold-answers" [dir]="isAr ? 'rtl' : 'ltr'">{{
+                foldAnswers(parent)
+              }}</span>
             }
-            <div class="drag-ghost" *cdkDragPlaceholder></div>
-          </li>
+          </button>
         }
-      </ul>
+        @if (followUpsShown(parent)) {
+          <ul
+            class="followers"
+            [id]="'fu-' + parent.id"
+            cdkDropList
+            [cdkDropListDisabled]="!reorderable()"
+            (cdkDropListDropped)="dropFollower(parent, $event)"
+            [attr.aria-label]="followersAria"
+          >
+            @for (f of followersOf(parent); track f.id) {
+              <li
+                class="row"
+                cdkDrag
+                cdkDragLockAxis="y"
+                [cdkDragDisabled]="!reorderable()"
+                [class.open]="expandedId() === f.id"
+                [class.flagged]="needsOptions(f)"
+              >
+                <div class="row-head">
+                  <button
+                    type="button"
+                    class="handle"
+                    cdkDragHandle
+                    [disabled]="!reorderable()"
+                    aria-label="Drag to reorder"
+                    i18n-aria-label="@@qedit.reorder_aria"
+                  >
+                    <span nz-icon nzType="holder" nzTheme="outline" aria-hidden="true"></span>
+                  </button>
+                  <ng-container
+                    [ngTemplateOutlet]="rowBody"
+                    [ngTemplateOutletContext]="{ $implicit: f }"
+                  />
+                </div>
+                <ng-container
+                  [ngTemplateOutlet]="rowAnswers"
+                  [ngTemplateOutletContext]="{ $implicit: f }"
+                />
+                @if (followersOf(f).length > 0) {
+                  <ng-container
+                    [ngTemplateOutlet]="followerList"
+                    [ngTemplateOutletContext]="{ $implicit: f }"
+                  />
+                }
+                <div class="drag-ghost" *cdkDragPlaceholder></div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
     </ng-template>
 
     <!-- A row's title line after its drag handle — the same for a question and a follow-up.
@@ -2453,18 +2493,76 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
          Under the question whose answer opens them, on a guide that drops from the centre of
          that question's number — a tree, not a box: the list already has one surface, and a
          card inside it would be a card in a card. */
-      .followers {
-        list-style: none;
+      .follow-block {
         margin: 0;
         margin-inline: calc(var(--space-3, 12px) + 28px + var(--space-2, 8px) + 11px)
           var(--space-3, 12px);
         margin-block-end: var(--space-3, 12px);
-        padding: 0;
         border-inline-start: 2px solid var(--qe-line-strong);
       }
+      .followers {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
       /* A nested follow-up list sits under its own row's number, inside the guide above. */
-      .followers .followers {
+      .follow-block .follow-block {
         margin-inline-start: calc(var(--space-2, 8px) + 28px + var(--space-2, 8px) + 17px);
+      }
+      /* The accordion toggle of a question with many follow-ups: on the guide, where the list
+         starts — chevron, how many, and (folded) which answers open them. One target the width
+         of the block, so the whole stub opens it. */
+      .fold {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2, 8px);
+        inline-size: 100%;
+        min-block-size: 2.25rem;
+        margin: 0;
+        padding-block: var(--space-1, 4px);
+        padding-inline: var(--space-2, 8px);
+        border: 0;
+        border-start-end-radius: var(--radius-sm, 4px);
+        border-end-end-radius: var(--radius-sm, 4px);
+        background: transparent;
+        color: var(--qe-text-2);
+        font: inherit;
+        font-size: var(--text-sm, 0.875rem);
+        text-align: start;
+        cursor: pointer;
+        transition: background-color var(--motion-duration-fast, 120ms) var(--qe-ease);
+      }
+      .fold:hover {
+        background: var(--qe-surface-muted);
+        color: var(--qe-text);
+      }
+      .fold:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: -2px;
+      }
+      .fold-chev {
+        flex: none;
+        font-size: var(--text-xs, 0.75rem);
+        transition: transform var(--motion-duration-base, 180ms) var(--qe-ease);
+      }
+      /* Folded, the chevron points along the line (inline-end): right in LTR, left in RTL. */
+      .fold-chev.closed {
+        transform: rotate(-90deg);
+      }
+      :host-context([dir='rtl']) .fold-chev.closed {
+        transform: rotate(90deg);
+      }
+      .fold-count {
+        flex: none;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .fold-answers {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--qe-muted);
       }
       .followers .row-head {
         grid-template-columns: auto var(--qe-follow-ord) minmax(0, 1fr) auto auto;
@@ -2516,7 +2614,7 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
       }
       .cdk-drag-placeholder .row-head,
       .cdk-drag-placeholder .row-answers,
-      .cdk-drag-placeholder .followers {
+      .cdk-drag-placeholder .follow-block {
         display: none;
       }
       .drag-ghost {
@@ -3445,10 +3543,10 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
           flex-shrink: 1;
           min-inline-size: 0;
         }
-        .followers {
+        .follow-block {
           margin-inline-start: calc(var(--space-3, 12px) + 13px);
         }
-        .followers .followers {
+        .follow-block .follow-block {
           margin-inline-start: calc(var(--space-2, 8px) + 13px);
         }
       }
@@ -3473,7 +3571,9 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
         .icon-btn,
         .add-opt,
         .add-inline,
-        .kebab {
+        .kebab,
+        .fold,
+        .fold-chev {
           transition: none;
         }
       }
@@ -3968,6 +4068,59 @@ export class QuestionnaireEditorPage implements OnInit {
     return this.tree().children.get(q.id) ?? [];
   }
 
+  // ---- Folded follow-ups ----------------------------------------------------
+  /**
+   * Follow-up lists the admin opened (true) or folded (false) by hand, by question id, over the
+   * default — folded where there are many (`FOLD_FOLLOW_UPS_AT`). For this visit only: the fold is
+   * how the admin reads the list today, not a fact about the question.
+   */
+  private readonly foldState = signal<ReadonlyMap<string, boolean>>(new Map());
+  private readonly followUpTotal = computed(() => followUpTotals(this.tree()));
+
+  /** How many follow-ups hang under `q`, at every depth. */
+  followUpsUnder(q: Pick<QuestionRow, 'id'>): number {
+    return this.followUpTotal().get(q.id) ?? 0;
+  }
+
+  /** A question with many follow-ups is an accordion; with fewer, they are always drawn. */
+  canFold(q: Pick<QuestionRow, 'id'>): boolean {
+    return this.followUpsUnder(q) >= FOLD_FOLLOW_UPS_AT;
+  }
+
+  /** Whether `q`'s follow-ups are drawn: folded until opened, where there are many. */
+  followUpsShown(q: Pick<QuestionRow, 'id'>): boolean {
+    return !this.canFold(q) || (this.foldState().get(q.id) ?? false);
+  }
+
+  toggleFollowUps(q: Pick<QuestionRow, 'id'>): void {
+    const shown = this.followUpsShown(q);
+    this.foldState.update((state) => new Map(state).set(q.id, !shown));
+  }
+
+  /**
+   * What a folded toggle says after its count: the answers that open the follow-ups under it,
+   * each once, in the order they are asked — "Car loan · Credit cards · Personal loan".
+   */
+  foldAnswers(q: QuestionRow): string {
+    const answers = new Set<string>();
+    for (const f of this.followersOf(q)) {
+      const gate = this.gateOf(f);
+      if (gate !== null) answers.add(gate.short);
+    }
+    return [...answers].join(' · ');
+  }
+
+  /** Opens every fold `id` sits inside, so a question the admin is sent to is on screen. */
+  private unfoldAround(id: string): void {
+    const ancestors = ancestorIdsOf(this.tree(), id);
+    if (ancestors.every((a) => this.followUpsShown({ id: a }))) return;
+    this.foldState.update((state) => {
+      const next = new Map(state);
+      for (const a of ancestors) next.set(a, true);
+      return next;
+    });
+  }
+
   /** The sheet's arrows move a question among its siblings, never out from under its parent. */
   canMove(q: QuestionRow, delta: number): boolean {
     const siblings = siblingsOf(this.tree(), q);
@@ -4209,6 +4362,8 @@ export class QuestionnaireEditorPage implements OnInit {
    * behind the modal when it closes.
    */
   private revealQuestion(id: string): void {
+    // A follow-up inside a folded question is opened to, so it is on screen with its page.
+    this.unfoldAround(id);
     // Unfiltered, a page is top-level questions: a follow-up is on its top-level question's.
     const target = this.filtering() ? id : rootIdOf(this.tree(), id);
     const index = this.pageUnits().findIndex((q) => q.id === target);

@@ -4241,6 +4241,8 @@
       </trans-unit>
       <trans-unit id="bank_programs.step.calculation" datatype="html"><source>Calculation</source><target>الاحتساب</target></trans-unit>
       <trans-unit id="bank_programs.step.issue_calculation" datatype="html"><source>Say how this bank works the figure out — pick a way and fill its numbers — before you continue.</source><target>حدّد كيف يحتسب هذا البنك الرقم — اختر طريقة واملأ أرقامها — قبل أن تُكمل.</target></trans-unit>
+      <trans-unit id="bank_programs.step.issue_way_empty_default" datatype="html"><source><x id="WAY" equiv-text="way"/> has no amount yet. The grey number in its box is the product&apos;s, not this bank&apos;s — press Use it to take it, or type this bank&apos;s own.</source><target>لا يوجد مبلغ بعد في <x id="WAY" equiv-text="way"/>. الرقم الرمادي في خانتها هو رقم المنتج لا رقم هذا البنك — اضغط «استخدمه» لاعتماده، أو اكتب رقم هذا البنك.</target></trans-unit>
+      <trans-unit id="bank_programs.step.issue_way_empty" datatype="html"><source><x id="WAY" equiv-text="way"/> has no amount yet. Type this bank&apos;s figure in its box before you continue.</source><target>لا يوجد مبلغ بعد في <x id="WAY" equiv-text="way"/>. اكتب رقم هذا البنك في خانتها قبل أن تُكمل.</target></trans-unit>
       <trans-unit id="bank_programs.form.subtitle_counted" datatype="html"><source><x id="COUNT" equiv-text="count"/> short steps. Every number belongs to this program alone, and nothing is saved until you confirm on the last step.</source><target><x id="COUNT" equiv-text="count"/> خطوات قصيرة. كل رقم يخص هذا البرنامج وحده، ولا يُحفظ شيء حتى تؤكد في الخطوة الأخيرة.</target></trans-unit>
       <trans-unit id="bank_programs.form.amount.locked" datatype="html"><source>This program has not said how it works the figure out yet. Pick the way on the Calculation step, then set the amounts.</source><target>هذا البرنامج لم يحدد بعد كيف يحتسب الرقم. اختر الطريقة في خطوة الاحتساب، ثم حدّد المبالغ.</target></trans-unit>
       <trans-unit id="bank_programs.form.amount.locked_cta" datatype="html"><source>Go to Calculation</source><target>اذهب إلى الاحتساب</target></trans-unit>
@@ -4817,6 +4819,10 @@ RAV4</target></trans-unit>
       <trans-unit id="srvp.tag_added" datatype="html"><source>Added for this program</source><target>مضاف لهذا البرنامج</target></trans-unit>
       <trans-unit id="srvp.remove" datatype="html"><source>Remove</source><target>حذف</target></trans-unit>
       <trans-unit id="srvp.remove_aria" datatype="html"><source>Remove “<x id="QUESTION" equiv-text="label"/>” from this program</source><target>احذف «<x id="QUESTION" equiv-text="label"/>» من هذا البرنامج</target></trans-unit>
+      <trans-unit id="srvp.remove_aria_product" datatype="html"><source>Remove “<x id="QUESTION" equiv-text="label"/>” from this product</source><target>احذف «<x id="QUESTION" equiv-text="label"/>» من هذا المنتج</target></trans-unit>
+      <trans-unit id="srvp.tag_added_product" datatype="html"><source>Added for this product</source><target>مضاف لهذا المنتج</target></trans-unit>
+      <trans-unit id="srvp.tag_name" datatype="html"><source>Asked by the program</source><target>يسأله البرنامج</target></trans-unit>
+      <trans-unit id="srvp.name_hint" datatype="html"><source>Asked by the program this product is sold as. Change it on that program&apos;s page.</source><target>يسأله البرنامج الذي يُباع به هذا المنتج. غيّره من صفحة ذلك البرنامج.</target></trans-unit>
       <trans-unit id="addq.search_label" datatype="html"><source>Search questions to add</source><target>ابحث عن أسئلة لإضافتها</target></trans-unit>
       <trans-unit id="addq.search_placeholder" datatype="html"><source>Search by wording or answer</source><target>ابحث بنص السؤال أو الإجابة</target></trans-unit>
       <trans-unit id="addq.none" datatype="html"><source> Every question of this program&apos;s income type is already asked here. </source><target>كل أسئلة نوع الدخل الخاص بهذا البرنامج مطروحة هنا بالفعل.</target></trans-unit>
@@ -4955,6 +4961,7 @@ RAV4</target></trans-unit>
       <trans-unit id="qedit.sheet_pos_new" datatype="html"><source>Asked last, at position <x id="position" equiv-text="position"/></source><target>يُطرح في النهاية، في الموضع <x id="position" equiv-text="position"/></target></trans-unit>
       <trans-unit id="qedit.sheet_pos_follow" datatype="html"><source>Follow-up to question <x id="parent" equiv-text="parent"/></source><target>سؤال تابع للسؤال <x id="parent" equiv-text="parent"/></target></trans-unit>
       <trans-unit id="qedit.followers_aria" datatype="html"><source>Follow-up questions</source><target>الأسئلة التابعة</target></trans-unit>
+      <trans-unit id="qedit.fold_count" datatype="html"><source>{VAR_PLURAL, plural, =1 {1 follow-up} other {<x id="INTERPOLATION"/> follow-ups}}</source><target>{VAR_PLURAL, plural, =1 {سؤال تابع واحد} =2 {سؤالان تابعان} few {<x id="INTERPOLATION"/> أسئلة تابعة} other {<x id="INTERPOLATION"/> سؤالًا تابعًا}}</target></trans-unit>
       <trans-unit id="qedit.add_q" datatype="html"><source>Add question</source><target>إضافة السؤال</target></trans-unit>
       <trans-unit id="qedit.sec_question" datatype="html"><source>Question</source><target>السؤال</target></trans-unit>
       <trans-unit id="qedit.sec_helper" datatype="html"><source>Helper text</source><target>النص المساعد</target></trans-unit>
@@ -5229,8 +5236,11 @@ RAV4</target></trans-unit>
       <trans-unit id="sim.pick_one" datatype="html"><source>Choose one</source><target>اختر واحدًا</target></trans-unit>
       <trans-unit id="sim.err_number" datatype="html"><source>Enter a number</source><target>أدخل رقمًا</target></trans-unit>
       <trans-unit id="sim.err_step" datatype="html"><source>Must be a multiple of <x id="step" equiv-text="grouped(step)"/></source><target>يجب أن يكون من مضاعفات <x id="step" equiv-text="grouped(step)"/></target></trans-unit>
-      <trans-unit id="sim.any_program" datatype="html"><source>Any program — every question</source><target>أي برنامج — كل الأسئلة</target></trans-unit>
-      <trans-unit id="sim.no_payslip_tag" datatype="html"><source><x id="NAME" equiv-text="name"/> — no payslip</source><target><x id="NAME" equiv-text="name"/> — بدون إثبات دخل</target></trans-unit>
+      <trans-unit id="sim.income_type" datatype="html"><source>Income type</source><target>نوع الدخل</target></trans-unit>
+      <trans-unit id="sim.pick_program" datatype="html"><source>Choose a program</source><target>اختر برنامجًا</target></trans-unit>
+      <trans-unit id="sim.gate_basis" datatype="html"><source>Choose the income type first — Income proof or Surrogate. The questions depend on it.</source><target>اختر نوع الدخل أولًا — إثبات الدخل أو بديل الدخل. الأسئلة تتوقف عليه.</target></trans-unit>
+      <trans-unit id="sim.gate_none" datatype="html"><source>No program sells <x id="LOAN_TYPE" equiv-text="categoryLabel(this.category())"/> on <x id="INCOME_TYPE" equiv-text="incomeBasisLabel(basis)"/> yet.</source><target>لا يوجد برنامج يقدّم <x id="LOAN_TYPE" equiv-text="categoryLabel(this.category())"/> بنظام <x id="INCOME_TYPE" equiv-text="incomeBasisLabel(basis)"/> بعد.</target></trans-unit>
+      <trans-unit id="sim.gate_program" datatype="html"><source>Now choose a program. You are asked exactly the questions its applicants are asked, in its order.</source><target>اختر الآن برنامجًا. ستُسأل الأسئلة نفسها التي يُسألها عملاؤه، بترتيبها.</target></trans-unit>
       <trans-unit id="sim.age_err" datatype="html"><source>Between 18 and 80</source><target>بين 18 و80</target></trans-unit>
       <trans-unit id="sim.failed" datatype="html"><source>Simulation failed</source><target>فشلت المحاكاة</target></trans-unit>
       <trans-unit id="sim.open_offer_aria" datatype="html"><source>Offer details for <x id="bank" equiv-text="m.bankName"/> — <x id="program" equiv-text="m.programFriendlyName"/></source><target>تفاصيل العرض لـ <x id="bank" equiv-text="m.bankName"/> — <x id="program" equiv-text="m.programFriendlyName"/></target></trans-unit>
@@ -5319,8 +5329,7 @@ RAV4</target></trans-unit>
       <trans-unit id="qedit.menu_follow_up" datatype="html"><source>Add a follow-up</source><target>إضافة سؤال تابع</target></trans-unit>
       <trans-unit id="qedit.delete_blocked_fixed" datatype="html"><source>Only a super admin can delete a fixed question.</source><target>لا يحذف السؤال الثابت إلا المشرف الأعلى.</target></trans-unit>
       <trans-unit id="qedit.delete_blocked_priced" datatype="html"><source>Used in pricing, so it can&apos;t be deleted.</source><target>يُستخدم في التسعير، لذا لا يمكن حذفه.</target></trans-unit>
-      <trans-unit id="sim.sum" datatype="html"><source><x id="QUOTED" equiv-text="withFigures"/> quoted · <x id="NOFIG" equiv-text="without"/> without figures · <x id="NEEDS" equiv-text="this.needsProgram().length"/> need their own questions</source><target><x id="QUOTED" equiv-text="withFigures"/> بعروض · <x id="NOFIG" equiv-text="without"/> بلا أرقام · <x id="NEEDS" equiv-text="this.needsProgram().length"/> تحتاج أسئلتها الخاصة</target></trans-unit>
-      <trans-unit id="sim.needs_sum" datatype="html"><source><x id="COUNT" equiv-text="this.needsProgram().length"/> no-payslip programs need their own questions — pick one under Program above to quote it</source><target><x id="COUNT" equiv-text="this.needsProgram().length"/> برامج بلا قسيمة راتب تحتاج أسئلتها الخاصة — اختر أحدها من «البرنامج» بالأعلى لعرض أرقامه</target></trans-unit>
+      <trans-unit id="sim.sum" datatype="html"><source><x id="QUOTED" equiv-text="withFigures"/> quoted · <x id="NOFIG" equiv-text="without"/> without figures</source><target><x id="QUOTED" equiv-text="withFigures"/> بعروض · <x id="NOFIG" equiv-text="without"/> بلا أرقام</target></trans-unit>
       <trans-unit id="program_catalog.card.created" datatype="html"><source>Created <x id="DATE" equiv-text="created"/></source><target>أُنشئ <x id="DATE" equiv-text="created"/></target></trans-unit>
       <trans-unit id="program_catalog.card.created_updated" datatype="html"><source>Created <x id="CREATED" equiv-text="created"/> · Updated <x id="UPDATED" equiv-text="updated"/></source><target>أُنشئ <x id="CREATED" equiv-text="created"/> · عُدّل <x id="UPDATED" equiv-text="updated"/></target></trans-unit>
       <trans-unit id="spd.step_amount" datatype="html"><source>Amount</source><target>المبلغ</target></trans-unit>
@@ -5403,6 +5412,8 @@ RAV4</target></trans-unit>
       <trans-unit id="spd.asktabs_aria" datatype="html"><source>Which questions</source><target>أي الأسئلة</target></trans-unit>
       <trans-unit id="spd.asktab_fixed" datatype="html"><source>Fixed</source><target>ثابتة</target></trans-unit>
       <trans-unit id="spd.asktab_added" datatype="html"><source>Added</source><target>مُضافة</target></trans-unit>
+      <trans-unit id="spd.asktab_program" datatype="html"><source>Program</source><target>البرنامج</target></trans-unit>
+      <trans-unit id="spd.asktab_program_title" datatype="html"><source>Asked by the program</source><target>يسألها البرنامج</target></trans-unit>
       <trans-unit id="spd.cap_amount" datatype="html"><source>How the customer&apos;s answers become an amount. Any box left empty is filled in by each bank.</source><target>كيف تتحول إجابات العميل إلى مبلغ. أي خانة تُترك فارغة يملؤها كل بنك.</target></trans-unit>
       <trans-unit id="spd.cap_rules2" datatype="html"><source>One rule for each kind of customer this product turns away. Leave a figure empty and each bank sets its own.</source><target>قاعدة لكل نوع من العملاء يرفضه هذا المنتج. اترك الرقم فارغًا ليحدده كل بنك.</target></trans-unit>
       <trans-unit id="spd.cap_terms" datatype="html"><source>The loan duration, size and plans every bank selling this product starts from.</source><target>مدة القرض وحجمه والخطط التي يبدأ منها كل بنك يبيع هذا المنتج.</target></trans-unit>
@@ -5495,6 +5506,8 @@ RAV4</target></trans-unit>
       <trans-unit id="ps.asked_title" datatype="html"><source>What applicants are asked</source><target>ما يُسأل عنه المتقدمون</target></trans-unit>
       <trans-unit id="ps.add_questions" datatype="html"><source> + Add questions </source><target> + إضافة أسئلة </target></trans-unit>
       <trans-unit id="ps.asktab_all_hint" datatype="html"><source>Everything this product&apos;s customers are asked: the fixed questions, then the ones added here.</source><target>كل ما يُسأل عنه عملاء هذا المنتج: الأسئلة الثابتة، ثم المضافة هنا.</target></trans-unit>
+      <trans-unit id="ps.asktab_all_hint_program" datatype="html"><source>Everything this product&apos;s customers are asked: the fixed questions, the program&apos;s, then the ones added here.</source><target>كل ما يُسأل عنه عملاء هذا المنتج: الأسئلة الثابتة، ثم أسئلة البرنامج، ثم المضافة هنا.</target></trans-unit>
+      <trans-unit id="ps.asktab_program_hint" datatype="html"><source>Asked by the program this product is sold as. Change them on its page: </source><target>يسألها البرنامج الذي يُباع به هذا المنتج. غيّرها من صفحته: </target></trans-unit>
       <trans-unit id="ps.asktab_added_hint" datatype="html"><source>Asked only on this product. Removing one also takes it out of the amount and the rules.</source><target>تُسأل في هذا المنتج فقط. حذف أحدها يزيله أيضًا من المبلغ والقواعد.</target></trans-unit>
       <trans-unit id="ps.cap_title" datatype="html"><source>Which answer sets the cap?</source><target>أي إجابة تحدد الحد؟</target></trans-unit>
       <trans-unit id="ps.cap_body" datatype="html"><source> Each bank sets the biggest payslip loan for each answer of the questions this product asks, on its own program. </source><target> يحدد كل بنك أكبر قرض بمفردات مرتب لكل إجابة من أسئلة هذا المنتج، في برنامجه الخاص. </target></trans-unit>
@@ -5994,6 +6007,8 @@ RAV4</target></trans-unit>
       <trans-unit id="carPricing.add.maxYears" datatype="html"><source>Longest term</source><target>أطول مدة</target></trans-unit>
       <trans-unit id="carPricing.add.oldestCar" datatype="html"><source>Oldest car</source><target>أقدم سيارة</target></trans-unit>
       <trans-unit id="carPricing.addBand" datatype="html"><source>Add a band</source><target>إضافة شريحة</target></trans-unit>
+      <trans-unit id="carPricing.anyFuelShort" datatype="html"><source>Any</source><target>أي وقود</target></trans-unit>
+      <trans-unit id="carPricing.anyDown" datatype="html"><source>Any</source><target>أي مقدم</target></trans-unit>
       <trans-unit id="carPricing.allBandsShort" datatype="html"><source>all bands</source><target>كل الشرائح</target></trans-unit>
       <trans-unit id="carPricing.andAbove" datatype="html"><source>and above</source><target>فأكثر</target></trans-unit>
       <trans-unit id="carPricing.aria.from" datatype="html"><source>Down payment from</source><target>المقدم من</target></trans-unit>
@@ -6014,11 +6029,10 @@ RAV4</target></trans-unit>
       <trans-unit id="carPricing.err.overlap" datatype="html"><source>This band overlaps the next one.</source><target>هذه الشريحة تتداخل مع التالية.</target></trans-unit>
       <trans-unit id="carPricing.err.rate" datatype="html"><source>Type a rate for this band.</source><target>اكتب العائد لهذه الشريحة.</target></trans-unit>
       <trans-unit id="carPricing.err.to" datatype="html"><source>The band must end above where it starts, at 100% at most.</source><target>يجب أن تنتهي الشريحة فوق بدايتها، وبحد أقصى 100%.</target></trans-unit>
-      <trans-unit id="carPricing.ex.allBands" datatype="html"><source>All bands</source><target>كل الشرائح</target></trans-unit>
       <trans-unit id="carPricing.ex.blank" datatype="html"><source>Leave a figure empty to keep the band's.</source><target>اترك الرقم فارغاً للإبقاء على رقم الشريحة.</target></trans-unit>
       <trans-unit id="carPricing.ex.done" datatype="html"><source>Done</source><target>تم</target></trans-unit>
       <trans-unit id="carPricing.ex.edit" datatype="html"><source>Edit</source><target>تعديل</target></trans-unit>
-      <trans-unit id="carPricing.ex.on" datatype="html"><source>On</source><target>على</target></trans-unit>
+      <trans-unit id="carPricing.ex.editAria" datatype="html"><source>Edit: <x id="RULE" equiv-text="this.lineText(ex)"/></source><target>تعديل: <x id="RULE" equiv-text="this.lineText(ex)"/></target></trans-unit>
       <trans-unit id="carPricing.ex.title" datatype="html"><source>Exceptions</source><target>الاستثناءات</target></trans-unit>
       <trans-unit id="carPricing.fig.insurance" datatype="html"><source>Insurance</source><target>التأمين</target></trans-unit>
       <trans-unit id="carPricing.fig.interestFree" datatype="html"><source>Interest-free</source><target>بدون فوائد</target></trans-unit>
@@ -6038,14 +6052,21 @@ RAV4</target></trans-unit>
       <trans-unit id="carPricing.pickModel" datatype="html"><source>Pick a model</source><target>اختر موديل</target></trans-unit>
       <trans-unit id="carPricing.tree.title" datatype="html"><source>Rules by car</source><target>القواعد حسب السيارة</target></trans-unit>
       <trans-unit id="carPricing.tree.hint" datatype="html"><source>If two rules fit the same car, the more specific one wins: Mercedes beats European, and Mercedes electric beats Mercedes. Cars with no rule use the table above.</source><target>إذا انطبقت قاعدتان على نفس السيارة، تُطبَّق الأدق: مرسيدس قبل الأوروبية، ومرسيدس الكهربائية قبل مرسيدس. السيارة التي ليس لها قاعدة تأخذ سعر الجدول أعلاه.</target></trans-unit>
-      <trans-unit id="carPricing.tree.rule" datatype="html"><source>Rule</source><target>قاعدة</target></trans-unit>
-      <trans-unit id="carPricing.tree.brand" datatype="html"><source>Brand</source><target>ماركة</target></trans-unit>
-      <trans-unit id="carPricing.tree.model" datatype="html"><source>Model</source><target>موديل</target></trans-unit>
       <trans-unit id="carPricing.tree.other" datatype="html"><source>Other cars</source><target>سيارات أخرى</target></trans-unit>
+      <trans-unit id="carPricing.tree.empty" datatype="html"><source>No rules yet. Every car is priced by the table above.</source><target>لا توجد قواعد بعد. كل السيارات تُسعَّر بالجدول أعلاه.</target></trans-unit>
+      <trans-unit id="carPricing.tree.addFor" datatype="html"><source>Add a rule for</source><target>أضف قاعدة لـ</target></trans-unit>
+      <trans-unit id="carPricing.ex.figures" datatype="html"><source>Figures</source><target>الأرقام</target></trans-unit>
+      <trans-unit id="carPricing.ex.remove" datatype="html"><source>Remove rule</source><target>حذف القاعدة</target></trans-unit>
+      <trans-unit id="carPricing.tree.addRule" datatype="html"><source>Add rule</source><target>إضافة قاعدة</target></trans-unit>
+      <trans-unit id="carPricing.ex.allOf" datatype="html"><source>All <x id="NAME" equiv-text="name"/> cars</source><target>كل سيارات <x id="NAME" equiv-text="name"/></target></trans-unit>
+      <trans-unit id="carPricing.ex.oneBrand" datatype="html"><source>One brand</source><target>ماركة واحدة</target></trans-unit>
+      <trans-unit id="carPricing.ex.oneModel" datatype="html"><source>One model</source><target>موديل واحد</target></trans-unit>
+      <trans-unit id="carPricing.tree.count" datatype="html"><source>{VAR_PLURAL, plural, =1 {1 rule} other {<x id="INTERPOLATION"/> rules}}</source><target>{VAR_PLURAL, plural, =1 {قاعدة واحدة} =2 {قاعدتان} few {<x id="INTERPOLATION"/> قواعد} other {<x id="INTERPOLATION"/> قاعدة}}</target></trans-unit>
+      <trans-unit id="carPricing.tree.bad" datatype="html"><source>Needs a fix</source><target>تحتاج تصحيحًا</target></trans-unit>
+      <trans-unit id="carPricing.tree.expandAll" datatype="html"><source>Expand all</source><target>توسيع الكل</target></trans-unit>
+      <trans-unit id="carPricing.tree.collapseAll" datatype="html"><source>Collapse all</source><target>طي الكل</target></trans-unit>
       <trans-unit id="carPricing.tree.new" datatype="html"><source>New rule</source><target>قاعدة جديدة</target></trans-unit>
-      <trans-unit id="carPricing.tree.ruleAria" datatype="html"><source>Add a rule for <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة لـ <x id="NAME" equiv-text="name"/></target></trans-unit>
-      <trans-unit id="carPricing.tree.brandAria" datatype="html"><source>Add a brand rule under <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة ماركة تحت <x id="NAME" equiv-text="name"/></target></trans-unit>
-      <trans-unit id="carPricing.tree.modelAria" datatype="html"><source>Add a model rule under <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة موديل تحت <x id="NAME" equiv-text="name"/></target></trans-unit>
+      <trans-unit id="carPricing.tree.ruleAria" datatype="html"><source>Add rule for <x id="NAME" equiv-text="name"/></source><target>إضافة قاعدة لـ <x id="NAME" equiv-text="name"/></target></trans-unit>
       <trans-unit id="carPricing.kind.electric" datatype="html"><source>Electric</source><target>كهربائية</target></trans-unit>
       <trans-unit id="carPricing.pickBrand" datatype="html"><source>Pick a brand</source><target>اختر ماركة</target></trans-unit>
       <trans-unit id="carPricing.pickCategory" datatype="html"><source>Pick a category</source><target>اختر فئة</target></trans-unit>
@@ -6066,6 +6087,9 @@ RAV4</target></trans-unit>
       <trans-unit id="bank_programs.car_condition.used" datatype="html"><source>Used cars</source><target>سيارات مستعملة</target></trans-unit>
       <trans-unit id="bank_programs.car_condition.any" datatype="html"><source>Both</source><target>كلاهما</target></trans-unit>
       <trans-unit id="bank_programs.field.car_condition_hint" datatype="html"><source>Customers who say the other kind don't see this program. A bank can keep one new-car and one used-car program under the same name.</source><target>العملاء الذين يختارون النوع الآخر لا يرون هذا البرنامج. يمكن للبنك أن يحتفظ ببرنامج للسيارات الجديدة وآخر للمستعملة تحت نفس الاسم.</target></trans-unit>
+      <trans-unit id="bank_programs.form.car_condition.title" datatype="html"><source>What does this program finance?</source><target>ماذا يموّل هذا البرنامج؟</target></trans-unit>
+      <trans-unit id="bank_programs.step.issue_car_condition" datatype="html"><source>Say whether this program finances new cars, used cars or both before you continue.</source><target>حدّد إن كان هذا البرنامج يموّل السيارات الجديدة أو المستعملة أو كليهما قبل المتابعة.</target></trans-unit>
+      <trans-unit id="bank_detail.program.car_any" datatype="html"><source>New &amp; used cars</source><target>سيارات جديدة ومستعملة</target></trans-unit>
       <trans-unit id="sim.rule_car_condition" datatype="html"><source>Finances the other kind of car (new / used)</source><target>يموّل النوع الآخر من السيارات (جديدة / مستعملة)</target></trans-unit>
     </body>
   </file>

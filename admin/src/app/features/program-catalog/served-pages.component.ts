@@ -19,6 +19,7 @@ import {
   CalculatorOutline,
   CloseOutline,
   HolderOutline,
+  LinkOutline,
   LockOutline,
 } from '@ant-design/icons-angular/icons';
 import { ruleCodes } from '@shared/questions/enabled-when';
@@ -35,8 +36,10 @@ import { questionTypeLabel } from './question-type-label';
  *   - `gate`: another question on the list appears only after an answer to this one.
  *   - `added`: ticked for this program — removable (v32.0.0: the only removable kind; there is
  *     no loan-type list to skip a question from any more).
+ *   - `name`: on a product's page, the program it is sold as asks it (the car questions on a car
+ *     product) — changed on that program's page, never here.
  */
-export type ServedRowState = 'fixed' | 'engine' | 'program' | 'gate' | 'added' | 'calc';
+export type ServedRowState = 'fixed' | 'engine' | 'program' | 'gate' | 'added' | 'calc' | 'name';
 
 /** Which programs ask a question: payslip ones, no-payslip ones, or both. */
 export type QuestionBasis = 'both' | 'income_proof' | 'surrogate';
@@ -103,6 +106,7 @@ interface PageView {
       CalculatorOutline,
       CloseOutline,
       HolderOutline,
+      LinkOutline,
       LockOutline,
     ]),
   ],
@@ -299,10 +303,26 @@ interface PageView {
                             </span>
                           }
                         }
-                        @case ('added') {
-                          <span class="tag is-added" i18n="@@srvp.tag_added"
-                            >Added for this program</span
+                        @case ('name') {
+                          <span
+                            class="tag is-priced"
+                            title="Asked by the program this product is sold as. Change it on that program's page."
+                            i18n-title="@@srvp.name_hint"
                           >
+                            <span nz-icon nzType="link" nzTheme="outline" aria-hidden="true"></span>
+                            <span i18n="@@srvp.tag_name">Asked by the program</span>
+                          </span>
+                        }
+                        @case ('added') {
+                          @if (scope() === 'product') {
+                            <span class="tag is-added" i18n="@@srvp.tag_added_product"
+                              >Added for this product</span
+                            >
+                          } @else {
+                            <span class="tag is-added" i18n="@@srvp.tag_added"
+                              >Added for this program</span
+                            >
+                          }
                         }
                       }
                       @if (editable() && row.removable) {
@@ -636,6 +656,8 @@ export class ServedPagesComponent {
   readonly filter = input<ServedFilter>('all');
   /** The order editor: handles and arrows instead of tags and Remove. The host forces `all`. */
   readonly ordering = input(false);
+  /** Whose list this is: a program name's (default) or a no-payslip product's — the words only. */
+  readonly scope = input<'program' | 'product'>('program');
   /** A move is being saved: every handle and arrow waits. */
   readonly orderBusy = input(false);
 
@@ -689,7 +711,9 @@ export class ServedPagesComponent {
   }
 
   protected removeLabel(label: string): string {
-    return $localize`:@@srvp.remove_aria:Remove “${label}:QUESTION:” from this program`;
+    return this.scope() === 'product'
+      ? $localize`:@@srvp.remove_aria_product:Remove “${label}:QUESTION:” from this product`
+      : $localize`:@@srvp.remove_aria:Remove “${label}:QUESTION:” from this program`;
   }
 
   protected upLabel(label: string): string {

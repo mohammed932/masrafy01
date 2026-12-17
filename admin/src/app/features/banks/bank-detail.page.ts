@@ -430,6 +430,12 @@ interface PortfolioHealth {
                               }
                               <header class="prog-head">
                                 <span class="prog-name">{{ p.friendlyName }}</span>
+                                <!-- What a car program finances. A bank may keep a new-car and a
+                                     used-car program under one name, so the name alone cannot
+                                     tell them apart on the shelf. -->
+                                @if (p.carCondition; as kind) {
+                                  <span class="tag car">{{ carConditionLabel(kind) }}</span>
+                                }
                                 @if (p.isShariaCompliant) {
                                   <span
                                     class="tag sharia"
@@ -1168,6 +1174,24 @@ interface PortfolioHealth {
         text-transform: uppercase;
         letter-spacing: 0.04em;
       }
+      /* New / used on a car program: the Islamic tag's anatomy, neutral — it is on every car
+         card, and an accent on each would leave the shelf with no quiet ground. Inert, like
+         the basis tag: no tooltip, so no dead spot in the card-wide link. */
+      .tag.car {
+        flex: none;
+        padding: 1px var(--space-2);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        background: var(--color-surface-muted);
+        color: var(--color-text-secondary);
+        font-size: var(--text-xxs);
+        font-weight: var(--font-weight-semibold);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .prog-head .tag.car {
+        pointer-events: none;
+      }
       /* Same anatomy as the Islamic tag: the two say different KINDS of thing about a
          program and must not be told apart only by position. Neutral by default — the
          tag is on every card, and two accents per row would leave the card with no
@@ -1429,6 +1453,17 @@ export class BankDetailPage implements OnInit {
    * what the bank reads is already rendered under the group heading, and a second copy
    * on hover would be the same claim in two places.
    */
+  protected carConditionLabel(kind: 'new' | 'used' | 'any'): string {
+    switch (kind) {
+      case 'new':
+        return $localize`:@@bank_programs.car_condition.new:New cars`;
+      case 'used':
+        return $localize`:@@bank_programs.car_condition.used:Used cars`;
+      case 'any':
+        return $localize`:@@bank_detail.program.car_any:New & used cars`;
+    }
+  }
+
   protected basisLabel(type: ProgramType): string {
     return incomeBasisLabel(basisOf(type));
   }

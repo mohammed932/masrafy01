@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
+import { API, addRuleFor, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
 
 /**
  * The car pricing card (v37.0.0), end to end: an operator prices a TESTING used-car program by
@@ -148,19 +148,21 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     await rate.nth(1).fill('16');
     // v37.2.0 — the rules are a tree: a brand rule is added under its category, a model rule
     // under its brand, and each sits under the car it names.
-    await card.getByRole('button', { name: 'Add a brand rule under European' }).click();
+    await addRuleFor(card, 'European');
+    await card.getByRole('button', { name: 'One brand', exact: true }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW');
     await card.locator('.cpx__fig').nth(0).locator('input').fill('9');
     await card.getByRole('button', { name: 'Done' }).click();
-    await card.getByRole('button', { name: 'Add a model rule under BMW' }).click();
+    await addRuleFor(card, 'BMW');
+    await card.getByRole('button', { name: 'One model', exact: true }).click();
     await pick(page, card.locator('app-search-select nz-select'), 'BMW X5');
     await card.locator('.cpx__fig').nth(0).locator('input').fill('7');
     await card.getByRole('button', { name: 'Done' }).click();
-    await card.getByRole('button', { name: 'Add a rule for Chinese' }).click();
+    await addRuleFor(card, 'Chinese');
     await card.locator('.cpx__fig').nth(4).locator('input').fill('3');
     await card.getByRole('button', { name: 'Done' }).click();
     // A category WITH a fuel, at 0%.
-    await card.getByRole('button', { name: 'Add a rule for Chinese' }).click();
+    await addRuleFor(card, 'Chinese');
     await card.getByRole('button', { name: 'Electric', exact: true }).click();
     await card.locator('.cpx__fig').nth(0).locator('input').fill('0');
     await card.getByRole('button', { name: 'Done' }).click();
@@ -169,7 +171,7 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     await expect(carNode(card, 'Chinese')).toContainText('all bands → Oldest car 3 years old');
     await expect(carNode(card, 'Chinese')).toContainText('Electric · all bands → Rate 0%');
     // Every car with any fuel is the row itself: the line asks for a fuel.
-    await card.getByRole('button', { name: 'Add a rule for Every car' }).click();
+    await addRuleFor(card, 'Every car');
     await card.getByRole('button', { name: 'Any fuel', exact: true }).click();
     await card.locator('.cpx__fig').nth(0).locator('input').fill('12');
     await expect(card.getByText(/Pick a fuel/)).toBeVisible();
@@ -187,7 +189,7 @@ test('car pricing card: bands, brand and category exceptions, a band deleted, qu
     await expect(card.getByText(/A figure here is not a number/).first()).toBeVisible();
     await rate.nth(1).fill('16');
     // A second line setting the same figure for the same car and band is refused.
-    await card.getByRole('button', { name: 'Add a rule for BMW', exact: true }).click();
+    await addRuleFor(card, 'BMW');
     await card.locator('.cpx__fig').nth(0).locator('input').fill('11');
     await card.getByRole('button', { name: 'Done' }).click();
     await expect(card.getByText('Another line already sets this figure for the same car on the same band.')).toBeVisible();

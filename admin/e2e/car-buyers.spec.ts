@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { API, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
+import { API, apiToken, carNode, expandAll, overflowX, signIn, watchErrors } from './support';
 
 /**
  * The seeded no-payslip car loan, end to end (v37.2.0): "Car Buyers Program" sold by four banks,
@@ -270,6 +270,7 @@ test('admin: the eight Car Buyers programs are complete and open on the car pric
   const card = page.locator('app-car-pricing-card');
   await expect(card.locator('input[aria-label="Rate"]')).toHaveCount(3);
   await expect(card.locator('input[aria-label="Rate"]').last()).toHaveValue('0');
+  await expandAll(card);
   await expect(carNode(card, 'Korean')).toContainText('all bands → Oldest car 7 years old');
   // v37.2.0 — the tree: a model under its brand under its category, each with its own rule.
   await expect(carNode(card, 'Hyundai Elantra')).toContainText(
@@ -296,7 +297,9 @@ test('customer: the Matching simulator answers like the app and shows the right 
   ): Promise<{ shown: Offer[]; notShown: Array<{ program: string; why: string }> }> => {
     await page.goto('/matching-simulator');
     await page.getByRole('radio', { name: 'Auto Loan' }).click();
-    await pickFromSelect(page, page.locator('.filter-select'), 'Car Buyers Program — no payslip');
+    // The income type comes before the program, as in the app; nothing is asked until both.
+    await page.getByRole('radio', { name: 'Surrogate' }).click();
+    await pickFromSelect(page, page.locator('.filter-select'), 'Car Buyers Program');
     await expect(page.locator('.q-block').first()).toBeVisible();
     await walk(page, questions, { ...BASE, ...answers });
     const shown = await offers(page);
