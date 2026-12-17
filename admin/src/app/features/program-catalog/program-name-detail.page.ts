@@ -77,9 +77,9 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
  *   bank-program builder filters its Program name picker on it and the API rejects
  *   an unassigned pair. Saved on every tap.
  * - **What applicants are asked** — the questions the app shows someone who picks this name,
- *   page by page, filterable to the fixed set or the rest; Add opens a side sheet, Remove sits
- *   on each row this name ticked (v31.6.0), and Change order moves a question on its page
- *   (v32.0.0: each program keeps its own order). A question carries no loan type — this is the
+ *   as one flat list (no page titles, 2026-12-17), filterable to the fixed set or the rest; Add
+ *   opens a side sheet, Remove sits on each row this name ticked (v31.6.0), and Change order
+ *   moves a question within its app screen (v32.0.0: each program keeps its own order). A question carries no loan type — this is the
  *   one place a program's questions are set. Fixed questions are edited on Questionnaire.
  *
  * The screen used to open on a third step, "How the income is worked out": the
@@ -220,7 +220,7 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
 
             @case (1) {
               <!-- ── STEP 2 · What applicants are asked ────────────────────────
-                   The list the app shows someone who picks this name, page by page, the
+                   The list the app shows someone who picks this name, in one flat list, the
                    questions this name ticks for its own applicants, and the order it asks them
                    in. A fixed question is drawn as is, with a lock: it is asked on every
                    program, and only Questionnaire changes it. Every Add / Remove / move writes
@@ -932,7 +932,7 @@ export class ProgramNameDetailPage implements OnInit {
     if (this.stepIndex() === 0) {
       return $localize`:@@pnd.step_offered_cap:${this.offeredCount()}:OFFERED: of ${this.categories.length}:TOTAL: loan types are on. This is what a bank's program picker filters on.`;
     }
-    return $localize`:@@pnd.step_asks_cap2:What the app asks someone who picks this program, page by page.`;
+    return $localize`:@@pnd.step_asks_cap2:What the app asks someone who picks this program.`;
   });
 
   protected nextStepLabel(): string {

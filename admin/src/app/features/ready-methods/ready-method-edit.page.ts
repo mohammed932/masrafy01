@@ -9,7 +9,10 @@ import { MoneyInputDirective } from '@core/directives/money-input.directive';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   LOCALE_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -87,7 +90,8 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
   selector: 'app-ready-method-edit-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoneyInputDirective, 
+  imports: [
+    MoneyInputDirective,
     RouterLink,
     ReactiveFormsModule,
     NgTemplateOutlet,
@@ -176,9 +180,8 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
                 aria-hidden="true"
               ></span>
               <div class="callout-b">
-                <p i18n="@@rm.used_note3">
-                  Saving changes the questions, how and groups of these products. Each keeps its own
-                  amounts.
+                <p i18n="@@rm.used_note4">
+                  Saving also changes these products. Their own amounts stay as they are.
                 </p>
                 <ul class="chips" role="list">
                   @for (p of usedBy(); track p.key) {
@@ -227,50 +230,60 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
                 <header class="sec-h">
                   <div class="sec-t">
                     <h2 id="rm-s2" i18n="@@rm.s2_title">Which question sets the loan amount?</h2>
-                    <p class="lede" i18n="@@rm.s2_lede">
-                      The loan amount depends on how the customer answers this question. After you
-                      pick it, choose how each answer turns into an amount. Example: “Which club are
-                      you a member of?” — Club A up to 300,000, Club B up to 200,000.
+                    <p class="lede" i18n="@@rm.s2_lede2">
+                      The customer’s answer to this question decides how much they can borrow.
                     </p>
                   </div>
                 </header>
-                <div class="grid2">
-                  <div class="fl">
-                    <span class="fl-l" i18n="@@rm.q1">Question</span>
-                    <app-search-select
-                      [options]="askableOpts()"
-                      [value]="fact()"
-                      [ariaLabel]="q1Aria"
-                      (changed)="pickQuestion('row', $event)"
-                    />
-                  </div>
-                  <ng-container *ngTemplateOutlet="valuesFrom; context: { axis: 'row' }" />
-                </div>
-
-                @if (factOf(fact()); as f) {
-                  <div class="how">
-                    <span class="how-l" i18n="@@rm.how_set">How the amount is set</span>
-                    <div class="how-row">
-                      <div class="seg" role="radiogroup" [attr.aria-label]="howAria">
-                        @for (k of kindsFor(f); track k) {
-                          <button
-                            type="button"
-                            role="radio"
-                            [attr.aria-checked]="kind() === k"
-                            (click)="setKind(k)"
-                          >
-                            {{ howFor('row', k) }}
-                          </button>
-                        }
+                <div class="split-wrap">
+                  <div class="split">
+                    <div class="main">
+                      <div class="fl">
+                        <span class="fl-l" i18n="@@rm.q1">Question</span>
+                        <app-search-select
+                          [options]="askableOpts()"
+                          [value]="fact()"
+                          [placeholder]="choosePh"
+                          [ariaLabel]="q1Aria"
+                          (changed)="pickQuestion('row', $event)"
+                        />
                       </div>
-                      @if (kind() === 'classTable') {
-                        <ng-container *ngTemplateOutlet="groupsToggle; context: { axis: 'row' }" />
+                      <ng-container *ngTemplateOutlet="valuesFrom; context: { axis: 'row' }" />
+
+                      @if (factOf(fact()); as f) {
+                        <div class="pick" role="radiogroup" aria-labelledby="rm-how">
+                          <span id="rm-how" class="pick-l" i18n="@@rm.how_q"
+                            >How should the answer turn into an amount?</span
+                          >
+                          <div class="cards">
+                            @for (k of kindsFor(f); track k) {
+                              <label class="oc" [class.is-on]="kind() === k">
+                                <input
+                                  type="radio"
+                                  class="sr-only"
+                                  name="rm-how"
+                                  [checked]="kind() === k"
+                                  (change)="setKind(k)"
+                                />
+                                <span class="oc-top">
+                                  <span class="oc-t">{{ howFor('row', k) }}</span>
+                                  <span class="oc-dot" aria-hidden="true"></span>
+                                </span>
+                                <span class="oc-h">{{ kindHint(k) }}</span>
+                                @if (kindMeta(k); as m) {
+                                  <span class="oc-m">{{ m }}</span>
+                                }
+                              </label>
+                            }
+                          </div>
+                        </div>
                       }
                     </div>
+                    <ng-container *ngTemplateOutlet="preview" />
                   </div>
-                  @if (kind() === 'classTable' && editorOpen() === 'row') {
-                    <ng-container *ngTemplateOutlet="groupsEd; context: { axis: 'row' }" />
-                  }
+                </div>
+                @if (factOf(fact()) && kind() === 'classTable') {
+                  <ng-container *ngTemplateOutlet="groupsPanel; context: { axis: 'row' }" />
                 }
               </section>
             }
@@ -279,72 +292,140 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
                 <section class="card" aria-labelledby="rm-s3">
                   <header class="sec-h">
                     <div class="sec-t">
-                      <h2 id="rm-s3" i18n="@@rm.s3_title">
-                        Does the amount also depend on another question?
+                      <h2 id="rm-s3" i18n="@@rm.s3_title2">
+                        Does the amount also depend on another answer?
                       </h2>
-                      <p class="lede" i18n="@@rm.s3_lede">
-                        Use this when one row needs different amounts for different customers.
-                        Example: Group A gets 60,000 for new customers and 70,000 for bank
-                        customers. If each row has one amount, leave it as “No second question”.
+                      <p class="lede" i18n="@@rm.s3_lede2">
+                        Example: a doctor with 5 years in practice gets 300,000 in Cairo but 200,000
+                        in Aswan. The amount depends on the years and on the city.
                       </p>
                     </div>
                     <span class="opt" i18n="@@qedit.sec_optional">Optional</span>
                   </header>
-                  <div class="grid2">
-                    <div class="fl">
-                      <span class="fl-l" i18n="@@rm.q2_label">Second question</span>
-                      <app-search-select
-                        [options]="columnOpts()"
-                        [value]="colFact()"
-                        [clearLabel]="noColumns"
-                        [ariaLabel]="q2Aria"
-                        (changed)="pickQuestion('col', $event)"
-                      />
-                    </div>
-                    <ng-container *ngTemplateOutlet="valuesFrom; context: { axis: 'col' }" />
-                  </div>
-
-                  @if (factOf(colFact()); as c) {
-                    @if (groupable(c)) {
-                      <div class="how">
-                        <span class="how-l" i18n="@@rm.cols_label"
-                          >Columns in the amounts table</span
-                        >
-                        <div class="how-row">
-                          <div class="seg" role="radiogroup" [attr.aria-label]="colAria">
-                            <button
-                              type="button"
-                              role="radio"
-                              [attr.aria-checked]="colMode() === 'answer'"
-                              (click)="setColMode('answer')"
-                            >
-                              @if (mapOf('col')) {
-                                <span i18n="@@rm.per_value_short">one per list value</span>
-                              } @else {
-                                <span i18n="@@ps.col_answer">one per answer</span>
-                              }
-                            </button>
-                            <button
-                              type="button"
-                              role="radio"
-                              [attr.aria-checked]="colMode() === 'groups'"
-                              (click)="setColMode('groups')"
-                              i18n="@@ps.col_groups"
-                            >
-                              one per group
-                            </button>
-                          </div>
-                          @if (colMode() === 'groups') {
-                            <ng-container
-                              *ngTemplateOutlet="groupsToggle; context: { axis: 'col' }"
+                  <div class="split-wrap">
+                    <div class="split">
+                      <div class="main">
+                        <div class="cards" role="radiogroup" aria-labelledby="rm-s3">
+                          <label class="oc" [class.is-on]="!splitOn()">
+                            <input
+                              type="radio"
+                              class="sr-only"
+                              name="rm-split"
+                              [checked]="!splitOn()"
+                              (change)="setSplit(false)"
                             />
-                          }
+                            <span class="oc-top">
+                              <span class="oc-t" i18n="@@rm.split_no"
+                                >No, the first question is enough</span
+                              >
+                              <span class="oc-dot" aria-hidden="true"></span>
+                            </span>
+                            <span class="oc-h" i18n="@@rm.split_no_h"
+                              >Each answer to the first question gets one amount.</span
+                            >
+                          </label>
+                          <label class="oc" [class.is-on]="splitOn()">
+                            <input
+                              type="radio"
+                              class="sr-only"
+                              name="rm-split"
+                              [checked]="splitOn()"
+                              (change)="setSplit(true)"
+                            />
+                            <span class="oc-top">
+                              <span class="oc-t" i18n="@@rm.split_yes"
+                                >Yes, it also depends on another answer</span
+                              >
+                              <span class="oc-dot" aria-hidden="true"></span>
+                            </span>
+                            <span class="oc-h" i18n="@@rm.split_yes_h"
+                              >You set a separate amount for each of its answers, for example for
+                              each city.</span
+                            >
+                          </label>
                         </div>
+
+                        @if (splitOn()) {
+                          <div class="fl" id="rm-q2">
+                            <span class="fl-l" i18n="@@rm.q2_label">Second question</span>
+                            <app-search-select
+                              [options]="columnOpts()"
+                              [value]="colFact()"
+                              [placeholder]="choosePh"
+                              [ariaLabel]="q2Aria"
+                              (changed)="pickQuestion('col', $event)"
+                            />
+                          </div>
+                          <ng-container *ngTemplateOutlet="valuesFrom; context: { axis: 'col' }" />
+
+                          @if (factOf(colFact()); as c) {
+                            @if (groupable(c)) {
+                              <div class="pick" role="radiogroup" aria-labelledby="rm-cols">
+                                <span id="rm-cols" class="pick-l" i18n="@@rm.cols_how"
+                                  >How do you want to set amounts for its answers?</span
+                                >
+                                <div class="cards">
+                                  <label class="oc" [class.is-on]="colMode() === 'answer'">
+                                    <input
+                                      type="radio"
+                                      class="sr-only"
+                                      name="rm-cols"
+                                      [checked]="colMode() === 'answer'"
+                                      (change)="setColMode('answer')"
+                                    />
+                                    <span class="oc-top">
+                                      @if (mapOf('col')) {
+                                        <span class="oc-t" i18n="@@rm.col_each_value"
+                                          >A separate amount for each list value</span
+                                        >
+                                      } @else {
+                                        <span class="oc-t" i18n="@@rm.col_each"
+                                          >A separate amount for each answer</span
+                                        >
+                                      }
+                                      <span class="oc-dot" aria-hidden="true"></span>
+                                    </span>
+                                    <span class="oc-h" i18n="@@rm.col_each_h"
+                                      >For example Cairo, Giza and Alexandria each get their own
+                                      amount.</span
+                                    >
+                                    <span class="oc-m">{{ answersLabel(answerCount('col')) }}</span>
+                                  </label>
+                                  <label class="oc" [class.is-on]="colMode() === 'groups'">
+                                    <input
+                                      type="radio"
+                                      class="sr-only"
+                                      name="rm-cols"
+                                      [checked]="colMode() === 'groups'"
+                                      (change)="setColMode('groups')"
+                                    />
+                                    <span class="oc-top">
+                                      <span class="oc-t" i18n="@@rm.col_group"
+                                        >Put answers into groups</span
+                                      >
+                                      <span class="oc-dot" aria-hidden="true"></span>
+                                    </span>
+                                    <span class="oc-h" i18n="@@rm.col_group_h"
+                                      >For example “Big cities” and “Other”. Answers in the same
+                                      group get the same amount.</span
+                                    >
+                                    @if (colMode() === 'groups') {
+                                      <span class="oc-m">{{
+                                        groupsLabel(groupsOf('col').length)
+                                      }}</span>
+                                    }
+                                  </label>
+                                </div>
+                              </div>
+                            }
+                          }
+                        }
                       </div>
-                      @if (colMode() === 'groups' && editorOpen() === 'col') {
-                        <ng-container *ngTemplateOutlet="groupsEd; context: { axis: 'col' }" />
-                      }
-                    }
+                      <ng-container *ngTemplateOutlet="preview" />
+                    </div>
+                  </div>
+                  @if (splitOn() && factOf(colFact()) && colMode() === 'groups') {
+                    <ng-container *ngTemplateOutlet="groupsPanel; context: { axis: 'col' }" />
                   }
                 </section>
               } @else {
@@ -358,8 +439,8 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
                     <div class="sec-t">
                       <h2 id="rm-s4" i18n="@@rm.s4_title">Default amounts</h2>
                       <p class="lede" i18n="@@rm.s4_lede">
-                        A product that picks this method starts from these, then sets its own. A box
-                        left empty is filled in by each bank.
+                        Products that use this method start with these amounts and can change them.
+                        Leave a box empty and each bank fills it in.
                       </p>
                     </div>
                   </header>
@@ -368,6 +449,14 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
                       <div class="sheet">
                         <table>
                           <thead>
+                            @if (factOf(colFact()); as cq) {
+                              <tr class="qrow">
+                                <td class="corner" aria-hidden="true"></td>
+                                <th scope="colgroup" [attr.colspan]="cols().length">
+                                  {{ cq.label }}
+                                </th>
+                              </tr>
+                            }
                             <tr>
                               <th scope="col" class="corner">{{ f.label }}</th>
                               @for (c of cols(); track c.code) {
@@ -414,6 +503,15 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
                       <div class="sheet">
                         <table>
                           <thead>
+                            @if (factOf(colFact()); as cq) {
+                              <tr class="qrow">
+                                <td class="corner" aria-hidden="true"></td>
+                                <th scope="colgroup" [attr.colspan]="cols().length">
+                                  {{ cq.label }}
+                                </th>
+                                <td class="x-col" aria-hidden="true"></td>
+                              </tr>
+                            }
                             <tr>
                               <th scope="col" class="corner">{{ f.label }}</th>
                               @for (c of cols(); track c.code) {
@@ -565,15 +663,15 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
         @if (f.type === 'choice') {
           <div class="fl">
             <span class="fl-h">
-              <span class="fl-l" i18n="@@rm.values_from">Values from</span>
+              <span class="fl-l" i18n="@@rm.answer_list">Answer list</span>
               @if (!f.derived) {
                 @if (axisList(axis); as t) {
                   <a
                     class="vlink"
                     [routerLink]="['/lookups']"
                     [queryParams]="{ type: t }"
-                    i18n="@@rm.open_list"
-                    >Open the list in Manage values</a
+                    i18n="@@rm.open_list2"
+                    >Open in Manage values</a
                   >
                 }
               }
@@ -663,11 +761,168 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
       </button>
     </ng-template>
 
+    <!-- The groups of one axis: who is in each, at a glance; the board opens to change them. -->
+    <ng-template #groupsPanel let-axis="axis">
+      <div class="gp">
+        <div class="gp-h">
+          <div class="gp-t">
+            <span class="pick-l" i18n="@@rm.groups_title">Groups</span>
+            <span class="hint" i18n="@@rm.groups_hint"
+              >Answers in the same group get the same amount.</span
+            >
+          </div>
+          <ng-container *ngTemplateOutlet="groupsToggle; context: { axis: axis }" />
+        </div>
+        @if (editorOpen() === axis) {
+          <ng-container *ngTemplateOutlet="groupsEd; context: { axis: axis }" />
+        } @else {
+          @let gs = groupSummary(axis);
+          @if (gs.groups.length > 0) {
+            <ul class="gchips" role="list">
+              @for (g of gs.groups; track g.key) {
+                <li>
+                  <span class="gname">{{ g.label }}</span>
+                  <span class="gnum">{{ g.count }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="hint" i18n="@@rm.groups_none">
+              No groups yet. Press Edit groups to make the first one.
+            </p>
+          }
+          @if (gs.unplaced > 0) {
+            <p class="callout warn sm" role="status">
+              <span
+                nz-icon
+                nzType="exclamation-circle"
+                nzTheme="outline"
+                class="callout-i"
+                aria-hidden="true"
+              ></span>
+              <span class="warn-b">
+                <span>{{ unplacedLabel(gs.unplaced) }}</span>
+                @if (gs.groups.length > 0) {
+                  <button
+                    type="button"
+                    class="link"
+                    (click)="groupRest(axis)"
+                    i18n="@@rm.group_rest"
+                  >
+                    Put them in one group
+                  </button>
+                }
+              </span>
+            </p>
+          }
+        }
+      </div>
+    </ng-template>
+
+    <!-- What the amounts table will look like: rows from step 2, columns from step 3. -->
+    <ng-template #preview>
+      <aside class="pv" aria-labelledby="rm-pv">
+        <p id="rm-pv" class="pv-h" i18n="@@rm.pv_title">Preview of the amounts you will set</p>
+        @if (factOf(fact()); as f) {
+          @let pv = previewTable();
+          @if (shape() === 'scalar') {
+            <div class="pv-tw">
+              <table
+                class="pv-t"
+                [class.hl-rows]="stepIdx() === 1"
+                [class.hl-cols]="stepIdx() === 2"
+              >
+                <tbody>
+                  @for (c of pv.cols; track c.code) {
+                    <tr>
+                      <th scope="row" class="pv-c">{{ pv.cols.length > 1 ? c.label : f.label }}</th>
+                      <td class="pv-op">
+                        {{ kind() === 'dividedBy' ? '÷' : kind() === 'shareOf' ? '%' : '×' }}
+                        <span class="pv-cell"></span>
+                      </td>
+                    </tr>
+                  }
+                  @if (pv.moreCols > 0) {
+                    <tr>
+                      <th scope="row" class="pv-c pv-more">{{ moreLabel(pv.moreCols) }}</th>
+                      <td></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="pv-tw">
+              <table
+                class="pv-t"
+                [class.hl-rows]="stepIdx() === 1"
+                [class.hl-cols]="stepIdx() === 2"
+              >
+                <thead>
+                  @if (factOf(colFact()); as cq) {
+                    <tr>
+                      <td class="pv-corner" aria-hidden="true"></td>
+                      <th
+                        scope="colgroup"
+                        class="pv-q"
+                        [attr.colspan]="pv.cols.length + (pv.moreCols > 0 ? 1 : 0)"
+                        [title]="cq.label"
+                      >
+                        {{ cq.label }}
+                      </th>
+                    </tr>
+                  }
+                  <tr>
+                    <th scope="col" class="pv-corner" [title]="f.label">{{ f.label }}</th>
+                    @for (c of pv.cols; track c.code) {
+                      <th scope="col" class="pv-c" [title]="c.label">{{ c.label }}</th>
+                    }
+                    @if (pv.moreCols > 0) {
+                      <th scope="col" class="pv-c pv-more">{{ moreLabel(pv.moreCols) }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of pv.rows; track $index) {
+                    <tr>
+                      <th scope="row" class="pv-r" [title]="r">{{ r }}</th>
+                      @for (c of pv.cols; track c.code) {
+                        <td><span class="pv-cell"></span></td>
+                      }
+                      @if (pv.moreCols > 0) {
+                        <td></td>
+                      }
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td
+                        class="pv-none"
+                        [attr.colspan]="pv.cols.length + 1"
+                        i18n="@@rm.pv_no_rows"
+                      >
+                        Nothing to show yet.
+                      </td>
+                    </tr>
+                  }
+                  @if (pv.moreRows > 0) {
+                    <tr>
+                      <th scope="row" class="pv-r pv-more">{{ moreLabel(pv.moreRows) }}</th>
+                      <td [attr.colspan]="pv.cols.length + (pv.moreCols > 0 ? 1 : 0)"></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <p class="pv-n">{{ amountsLabel(pv.total) }}</p>
+        } @else {
+          <p class="pv-empty" i18n="@@rm.pv_empty">Pick a question to see the table.</p>
+        }
+      </aside>
+    </ng-template>
+
     <ng-template #groupsEd let-axis="axis">
       <div class="groups">
-        <p class="hint" i18n="@@rm.groups_own">
-          These groups belong to this method, and are copied to every product that uses it.
-        </p>
         <app-group-board
           [groups]="groupsOf(axis)"
           [answers]="axisOptions(axis)"
@@ -735,6 +990,18 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
         border: 1px solid var(--color-border-default);
         border-radius: var(--radius-lg);
         background: var(--color-surface-default);
+        /* Each step settles in as it opens, so moving between steps reads as one motion. */
+        animation: step-in var(--motion-duration-base) var(--motion-easing-standard) both;
+      }
+      @keyframes step-in {
+        from {
+          opacity: 0;
+          transform: translateY(var(--space-1-5));
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
       }
       .sec-h {
         display: flex;
@@ -863,8 +1130,22 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
         margin-block-start: var(--space-0-5);
         color: var(--callout-ink, var(--color-brand-primary));
       }
+      /* Who a save reaches: the sentence and the product chips on one line when they fit. */
       .callout-b {
         min-inline-size: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+      }
+      .callout-b .chips {
+        margin: 0;
+      }
+      .warn-b {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-1);
       }
       .callout-b p {
         margin: 0;
@@ -907,74 +1188,279 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
         border-color: var(--color-brand-primary);
       }
 
-      /* "How" row: a label over one segmented control (+ the groups button). */
-      .how {
+      /* Steps 2 and 3: the choices on the start side, the table they make on the end side. */
+      .split-wrap {
+        container-type: inline-size;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+        gap: var(--space-6);
+        align-items: start;
+      }
+      @container (max-width: 46rem) {
+        .split {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .main {
         display: flex;
         flex-direction: column;
-        gap: var(--space-2);
-        padding-block-start: var(--space-4);
-        border-block-start: 1px solid var(--color-border-default);
+        gap: var(--space-5);
+        min-inline-size: 0;
       }
-      .how-l {
+      /* Fields run the column's full width, so a field's link lines up with its box. */
+      .main app-search-select {
+        max-inline-size: none;
+      }
+      .pick {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2-5);
+      }
+      .pick-l {
         font-size: var(--text-sm);
         font-weight: var(--font-weight-semibold);
         color: var(--color-text-primary);
       }
-      .how-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2) var(--space-3);
+
+      /* Option cards: a real radio each, the answer said in a line and an example under it. */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+        gap: var(--space-3);
       }
-      /* Segmented: an inset track, the live option raised on it (same pair as app-rail-tabs). */
-      .seg {
-        display: inline-flex;
-        flex-wrap: wrap;
+      .oc {
+        display: flex;
+        flex-direction: column;
         gap: var(--space-1);
-        max-inline-size: 100%;
-        padding: var(--space-1);
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
         border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface-default);
+        cursor: pointer;
+        transition:
+          border-color var(--motion-duration-fast) var(--motion-easing-standard),
+          background-color var(--motion-duration-fast) var(--motion-easing-standard),
+          box-shadow var(--motion-duration-fast) var(--motion-easing-standard);
+      }
+      .oc:hover {
+        border-color: var(--color-border-strong);
+      }
+      .oc.is-on {
+        border-color: var(--color-brand-primary);
+        background: color-mix(in srgb, var(--color-brand-primary) 6%, var(--color-surface-default));
+        box-shadow: inset 0 0 0 1px var(--color-brand-primary);
+      }
+      .oc:has(input:focus-visible) {
+        outline: var(--focus-ring-width) solid var(--focus-ring-color);
+        outline-offset: var(--focus-ring-offset);
+      }
+      .oc-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-3);
+      }
+      .oc-t {
+        font-size: var(--text-sm);
+        font-weight: var(--font-weight-semibold);
+        line-height: var(--line-height-tight);
+        color: var(--color-text-primary);
+      }
+      .oc.is-on .oc-t {
+        color: var(--color-text-link);
+      }
+      /* The radio's own dot: an empty ring, filled when this is the answer. */
+      .oc-dot {
+        flex: none;
+        inline-size: var(--space-4);
+        block-size: var(--space-4);
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-pill);
+        background: var(--color-surface-default);
+        transition:
+          border-color var(--motion-duration-fast) var(--motion-easing-standard),
+          box-shadow var(--motion-duration-fast) var(--motion-easing-standard);
+      }
+      .oc.is-on .oc-dot {
+        border-color: var(--color-brand-primary);
+        background: var(--color-brand-primary);
+        box-shadow: inset 0 0 0 var(--space-1) var(--color-surface-default);
+      }
+      .oc-h {
+        color: var(--color-text-secondary);
+        font-size: var(--text-sm);
+        line-height: var(--line-height-base);
+        text-wrap: pretty;
+      }
+      .oc-m {
+        align-self: flex-start;
+        margin-block-start: var(--space-1);
+        padding: var(--space-0-5) var(--space-2);
+        border-radius: var(--radius-pill);
+        background: var(--color-surface-muted);
+        color: var(--color-text-secondary);
+        font-size: var(--text-xs);
+        font-weight: var(--font-weight-semibold);
+        font-feature-settings: var(--font-feature-tabular);
+      }
+
+      /* The preview: the amounts table in small, the step's own part tinted. */
+      .pv {
+        position: sticky;
+        inset-block-start: var(--space-4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        min-inline-size: 0;
+        padding: var(--space-4);
         border-radius: var(--radius-lg);
         background: var(--color-surface-page);
       }
-      .seg button {
-        padding: var(--space-1-5) var(--space-3);
-        border: 1px solid transparent;
-        border-radius: var(--radius-md);
-        background: transparent;
-        color: var(--color-text-secondary);
-        font: inherit;
+      .pv-h {
+        margin: 0;
         font-size: var(--text-sm);
-        font-weight: var(--font-weight-medium);
-        cursor: pointer;
-        transition:
-          background var(--motion-duration-fast) var(--motion-easing-standard),
-          color var(--motion-duration-fast) var(--motion-easing-standard),
-          border-color var(--motion-duration-fast) var(--motion-easing-standard);
-      }
-      /* Shared labels come lower-case from the product page; on a control they start capital. */
-      .seg button::first-letter {
-        text-transform: uppercase;
-      }
-      .seg button:not([aria-checked='true']):active {
-        background: color-mix(in srgb, var(--color-text-primary) 12%, transparent);
-      }
-      .seg button:not([aria-checked='true']):hover {
-        background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+        font-weight: var(--font-weight-semibold);
         color: var(--color-text-primary);
       }
-      .seg button[aria-checked='true'] {
-        border-color: color-mix(
-          in srgb,
-          var(--color-brand-primary) 55%,
-          var(--color-border-strong)
-        );
+      .pv-tw {
+        overflow: hidden;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
         background: var(--color-surface-default);
+      }
+      table.pv-t {
+        table-layout: fixed;
+        font-size: var(--text-xs);
+      }
+      .pv-t th,
+      .pv-t td {
+        padding: var(--space-1-5) var(--space-2);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--text-xs);
+      }
+      .pv-t tbody tr:hover {
+        background: none;
+      }
+      .pv-t th {
+        transition:
+          background-color var(--motion-duration-base) var(--motion-easing-standard),
+          color var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      .pv-t thead th {
+        color: var(--color-text-secondary);
+      }
+      .pv-t .pv-corner {
+        inline-size: 40%;
+        background: var(--color-surface-muted);
+      }
+      .pv-t .pv-q {
+        text-align: center;
+        color: var(--color-text-primary);
+      }
+      .pv-t .pv-r,
+      .pv-t tbody .pv-c {
+        font-weight: var(--font-weight-medium);
+        color: var(--color-text-primary);
+      }
+      .pv-t .pv-more {
+        color: var(--color-text-tertiary);
+        font-weight: var(--font-weight-regular);
+      }
+      .pv-t.hl-rows .pv-r:not(.pv-more),
+      .pv-t.hl-cols thead .pv-c:not(.pv-more),
+      .pv-t.hl-cols .pv-q {
+        background: color-mix(
+          in srgb,
+          var(--color-brand-primary) 12%,
+          var(--color-surface-default)
+        );
         color: var(--color-text-link);
+      }
+      .pv-op {
+        color: var(--color-text-secondary);
+      }
+      .pv-op .pv-cell {
+        display: inline-block;
+        inline-size: 60%;
+        margin-inline-start: var(--space-1-5);
+        vertical-align: middle;
+      }
+      .pv-cell {
+        display: block;
+        block-size: var(--space-4);
+        border: 1px dashed var(--color-border-strong);
+        border-radius: var(--radius-sm);
+      }
+      .pv-none,
+      .pv-empty {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--text-sm);
+      }
+      .pv-n {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--text-xs);
         font-weight: var(--font-weight-semibold);
-        box-shadow:
-          var(--shadow-sm),
-          0 1px 2px color-mix(in srgb, var(--color-brand-primary) 22%, transparent);
+        font-feature-settings: var(--font-feature-tabular);
+      }
+
+      /* Groups: who is in each at a glance, the board one press away. */
+      .gp {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        padding-block-start: var(--space-4);
+        border-block-start: 1px solid var(--color-border-default);
+      }
+      .gp-h {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+      }
+      .gp-t {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-0-5);
+        min-inline-size: 0;
+      }
+      .gchips {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+      .gchips li {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding-block: var(--space-1);
+        padding-inline: var(--space-3) var(--space-1);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        background: var(--color-surface-default);
+        font-size: var(--text-sm);
+        color: var(--color-text-primary);
+      }
+      .gnum {
+        min-inline-size: var(--space-5);
+        padding: 0 var(--space-1-5);
+        border-radius: var(--radius-pill);
+        background: var(--color-surface-muted);
+        color: var(--color-text-secondary);
+        font-size: var(--text-xs);
+        font-weight: var(--font-weight-semibold);
+        text-align: center;
+        font-feature-settings: var(--font-feature-tabular);
       }
       /* Icon + label buttons: a logical gap, so the icon keeps its space in RTL too. */
       .ibtn {
@@ -1048,6 +1534,15 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
       }
       thead th.n {
         white-space: nowrap;
+      }
+      /* The second question, named once over the columns it makes. */
+      thead tr.qrow > * {
+        background: var(--color-surface-muted);
+        border-block-end: 1px solid var(--color-border-default);
+      }
+      thead tr.qrow th {
+        text-align: center;
+        color: var(--color-text-primary);
       }
       thead th.corner {
         min-inline-size: 12rem;
@@ -1189,24 +1684,22 @@ const NUMBER_KINDS: readonly TemplateMechanismKind[] = [
         outline-offset: var(--focus-ring-offset);
       }
       @media (prefers-reduced-motion: reduce) {
-        .seg button,
+        .oc,
+        .oc-dot,
+        .pv-t th,
         .chips a,
         .gbtn,
         tbody tr,
         input:not([nz-input]) {
           transition: none;
         }
+        .card {
+          animation: none;
+        }
       }
       @media (max-width: 600px) {
         .card {
           padding: var(--space-4);
-        }
-        .seg {
-          display: flex;
-        }
-        .seg button {
-          flex: 1 1 auto;
-          min-block-size: var(--size-field);
         }
         .gbtn {
           min-block-size: var(--size-field);
@@ -1277,8 +1770,149 @@ export class ReadyMethodEditPage {
   protected readonly fromAria = $localize`:@@spt.v2.from_col:From`;
   protected readonly toAria = $localize`:@@spt.v2.to_col:Up to`;
   protected readonly removeAria = $localize`:@@ps.remove:Remove`;
-  protected readonly howAria = $localize`:@@rm.how:How`;
-  protected readonly colAria = $localize`:@@spt.v2.col_mode_aria:A column per answer or per group`;
+
+  // --- plain words: the cards, the counts, the preview (v37.2.6) ------------------
+
+  /** Step 3's Yes / No. "Yes" before a question is picked keeps the picker on screen. */
+  private readonly secondOn = signal(false);
+  protected readonly splitOn = computed(() => this.colFact() !== '' || this.secondOn());
+
+  protected setSplit(on: boolean): void {
+    this.secondOn.set(on);
+    if (!on) this.setColumn('');
+    else if (this.colFact() === '') this.reveal('#rm-q2', true);
+  }
+
+  /** The line under each "how" card: what it does, with an example. */
+  protected kindHint(k: TemplateMechanismKind): string {
+    switch (k) {
+      case 'choiceTable':
+        return this.mapOf('row')
+          ? $localize`:@@rm.h_per_value:Each list value gets its own amount.`
+          : $localize`:@@rm.h_per_answer:Each answer gets its own amount.`;
+      case 'classTable':
+        return $localize`:@@rm.h_per_group:Put similar answers together. Each group gets one amount.`;
+      case 'numberBand':
+        return $localize`:@@rm.h_ranges:Set an amount for each range. Example: from 2 to 5 → 100,000.`;
+      case 'shareOf':
+        return $localize`:@@rm.h_share:The amount is a percentage of the answer. Example: 50% of it.`;
+      case 'multipleOf':
+        return $localize`:@@rm.h_times:The answer multiplied by a number. Example: × 12.`;
+      case 'dividedBy':
+        return $localize`:@@rm.h_divided:The answer divided by a number. Example: ÷ 3.`;
+      default:
+        return '';
+    }
+  }
+
+  /** The rows a per-answer / per-group card gives, said on the card. */
+  protected kindMeta(k: TemplateMechanismKind): string | null {
+    if (k === 'choiceTable') return this.answersLabel(this.answerCount('row'));
+    if (k === 'classTable' && this.kind() === 'classTable') {
+      return this.groupsLabel(this.groupsOf('row').length);
+    }
+    return null;
+  }
+
+  /** How many answers an axis has: the list values in use under a mapping, else the list's. */
+  protected answerCount(axis: 'row' | 'col'): number {
+    const m = this.mapOf(axis);
+    if (m) return valueGroups(this.valuesOf(m.listType), m).length;
+    return (this.axisValues(axis) ?? this.factOf(this.axisFact(axis))?.options ?? []).length;
+  }
+
+  protected answersLabel(n: number): string {
+    return $localize`:@@rm.n_answers:Answers: ${n}:N:`;
+  }
+  protected groupsLabel(n: number): string {
+    return $localize`:@@rm.n_groups:Groups: ${n}:N:`;
+  }
+  protected amountsLabel(n: number): string {
+    return $localize`:@@rm.pv_amounts:Amounts to fill in: ${n}:N:`;
+  }
+  protected moreLabel(n: number): string {
+    return $localize`:@@rm.pv_more:+${n}:N: more`;
+  }
+  protected unplacedLabel(n: number): string {
+    return $localize`:@@gb.unplaced:${n}:N: answer(s) are in no group, so they get no amount.`;
+  }
+
+  /** "Put the rest in one group": every answer in no group goes into a new group, "Other". */
+  protected groupRest(axis: 'row' | 'col'): void {
+    const placed = this.placementsOf(axis);
+    const keys = new Set(this.groupsOf(axis).map((g) => g.key));
+    const rest = this.axisOptions(axis).filter((o) => !keys.has(placed[o.code] ?? ''));
+    if (rest.length === 0) return;
+    this.addGroup(axis);
+    const added = this.groupsOf(axis).at(-1);
+    if (!added) return;
+    this.renameGroup(axis, added.key, 'Other', 'أخرى');
+    for (const o of rest) this.place(axis, o.code, added.key);
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly calm =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** After the next paint, bring a part of the page into view — and focus its field. */
+  private reveal(selector: string, focus = false): void {
+    afterNextRender(
+      () => {
+        const el = this.host.nativeElement.querySelector<HTMLElement>(selector);
+        if (!el) return;
+        el.scrollIntoView({ block: 'nearest', behavior: this.calm ? 'auto' : 'smooth' });
+        if (focus) el.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Each group with how many answers sit in it, and how many sit in none. */
+  protected groupSummary(axis: 'row' | 'col'): {
+    groups: Array<{ key: string; label: string; count: number }>;
+    unplaced: number;
+  } {
+    const placed = this.placementsOf(axis);
+    const groups = this.groupsOf(axis);
+    const keys = new Set(groups.map((g) => g.key));
+    const counts = new Map<string, number>();
+    for (const g of Object.values(placed)) counts.set(g, (counts.get(g) ?? 0) + 1);
+    return {
+      groups: groups.map((g) => ({
+        key: g.key,
+        label: this.groupLabel(g),
+        count: counts.get(g.key) ?? 0,
+      })),
+      unplaced: this.axisOptions(axis).filter((o) => !keys.has(placed[o.code] ?? '')).length,
+    };
+  }
+
+  private rangeLabel(b: IncomeBand): string {
+    const from = this.fmt(b.fromInclusive) || '0';
+    return b.toExclusive ? `${from} – ${this.fmt(b.toExclusive)}` : `${from} ${this.andUp}`;
+  }
+
+  /** The amounts table in small: its first rows and columns, and how many boxes it has. */
+  protected readonly previewTable = computed(() => {
+    const allCols = this.cols();
+    const shape = this.shape();
+    const allRows =
+      shape === 'ranges'
+        ? this.ranges().map((b) => this.rangeLabel(b))
+        : shape === 'table'
+          ? this.rows().map((r) => r.label)
+          : [];
+    const cols = allCols.slice(0, shape === 'scalar' ? 4 : 3);
+    const rows = allRows.slice(0, 4);
+    return {
+      cols,
+      rows,
+      moreCols: allCols.length - cols.length,
+      moreRows: allRows.length - rows.length,
+      total: shape === 'scalar' ? allCols.length : allRows.length * allCols.length,
+    };
+  });
 
   private readonly facts = computed(() =>
     methodFacts(registryFacts(this.enums.membersFor('surrogate_fact')(), this.isAr), this.isAr),
@@ -1376,11 +2010,15 @@ export class ReadyMethodEditPage {
   protected readonly rowsFromAria = $localize`:@@rm.rows_from:Rows: values from`;
   protected readonly colsFromAria = $localize`:@@rm.cols_from:Columns (optional): values from`;
   protected readonly askedAria = $localize`:@@rm.asked_as:Asked as`;
-  protected readonly noColumns = $localize`:@@rm.no_columns:No second question`;
 
   /** Every question a method can read, with where its values come from. */
   private readonly entries = computed(() => {
-    const out: { value: string; label: string; kind: 'number' | 'choice' | 'derived'; lists: string[] }[] = [];
+    const out: {
+      value: string;
+      label: string;
+      kind: 'number' | 'choice' | 'derived';
+      lists: string[];
+    }[] = [];
     const seen = new Set<string>();
     for (const f of this.facts()) {
       seen.add(f.key);
@@ -1433,7 +2071,9 @@ export class ReadyMethodEditPage {
       ...(axis === 'row' && kinds.has('number')
         ? [{ value: 'number', label: $localize`:@@rm.src_number:A number the customer types` }]
         : []),
-      ...(hasOwn ? [{ value: 'own', label: $localize`:@@rm.src_own_opt:A question's own answers` }] : []),
+      ...(hasOwn
+        ? [{ value: 'own', label: $localize`:@@rm.src_own_opt:A question's own answers` }]
+        : []),
       ...(axis === 'col' && kinds.has('derived')
         ? [{ value: 'derived', label: $localize`:@@rm.src_derived_opt:Worked out by the platform` }]
         : []),
@@ -1986,7 +2626,13 @@ export class ReadyMethodEditPage {
     const f = this.factOf(key);
     // Same kind of answer, same way of working it out: the amounts carry over.
     const sameShape = before !== undefined && f !== undefined && before.type === f.type;
-    this.kind.set(sameShape && wasKind !== 'classTable' ? wasKind : f?.type === 'number' ? 'numberBand' : 'choiceTable');
+    this.kind.set(
+      sameShape && wasKind !== 'classTable'
+        ? wasKind
+        : f?.type === 'number'
+          ? 'numberBand'
+          : 'choiceTable',
+    );
     if (this.colFact() === key) this.colFact.set('');
     this.editorOpen.set(null);
     if (this.recall()) return;
@@ -2026,8 +2672,10 @@ export class ReadyMethodEditPage {
     this.rowGroups.set(undefined);
     // One figure per column either way (% of it ↔ multiplied ↔ divided): it stays.
     this.figures.set(wasScalar && SCALAR_KINDS.includes(k) ? structuredClone(was) : {});
-    if (k === 'classTable') void this.seedGroups('row');
-    else this.editorOpen.set(null);
+    if (k === 'classTable') {
+      void this.seedGroups('row');
+      this.reveal('.gp');
+    } else this.editorOpen.set(null);
   }
 
   protected setColumn(key: string): void {
@@ -2065,8 +2713,10 @@ export class ReadyMethodEditPage {
     this.storedBranches.set(null);
     this.colGroups.set(undefined);
     this.figures.set({});
-    if (mode === 'groups') void this.seedGroups('col');
-    else if (this.editorOpen() === 'col') this.editorOpen.set(null);
+    if (mode === 'groups') {
+      void this.seedGroups('col');
+      this.reveal('.gp');
+    } else if (this.editorOpen() === 'col') this.editorOpen.set(null);
   }
 
   protected readonly shape = computed<'table' | 'ranges' | 'scalar'>(() => {
@@ -2086,16 +2736,17 @@ export class ReadyMethodEditPage {
     if (!c) return [{ code: '', label: amount }];
     const own = this.colMode() === 'groups' ? this.colGroups() : undefined;
     const vm = this.maps().col;
-    const list = vm && this.colMode() !== 'groups'
-      ? valueGroups(this.valuesOf(vm.listType), vm).map((g) => ({
-          code: g.key,
-          label: this.groupLabel(g),
-        }))
-      : own
-      ? own.map((g) => ({ code: g.key, label: this.groupLabel(g) }))
-      : this.colMode() === 'groups'
-        ? c.groups
-        : (this.axisValues('col') ?? c.options);
+    const list =
+      vm && this.colMode() !== 'groups'
+        ? valueGroups(this.valuesOf(vm.listType), vm).map((g) => ({
+            code: g.key,
+            label: this.groupLabel(g),
+          }))
+        : own
+          ? own.map((g) => ({ code: g.key, label: this.groupLabel(g) }))
+          : this.colMode() === 'groups'
+            ? c.groups
+            : (this.axisValues('col') ?? c.options);
     return this.branches().map((code, i) => ({
       code: i === 0 ? '' : code,
       label: list.find((o) => o.code === code)?.label ?? code,
@@ -2105,9 +2756,7 @@ export class ReadyMethodEditPage {
   private branches(): string[] {
     const m = this.maps().col;
     if (m && this.colMode() !== 'groups') {
-      return (
-        this.storedBranches() ?? valueGroups(this.valuesOf(m.listType), m).map((g) => g.key)
-      );
+      return this.storedBranches() ?? valueGroups(this.valuesOf(m.listType), m).map((g) => g.key);
     }
     const own = this.colMode() === 'groups' ? this.colGroups() : undefined;
     if (own) return own.map((g) => g.key);
@@ -2304,9 +2953,9 @@ export class ReadyMethodEditPage {
   protected readonly lastStep = 3;
   private readonly stepLabels = [
     $localize`:@@rm.step_name:Name`,
-    $localize`:@@rm.q1:Question`,
+    $localize`:@@rm.step_main:Main question`,
     $localize`:@@rm.q2_label:Second question`,
-    $localize`:@@rm.s4_title:Default amounts`,
+    $localize`:@@rm.step_amounts:Amounts`,
   ];
   protected readonly stepsAria = $localize`:@@rm.steps_aria:Setting up this method`;
   private readonly nextLabel = $localize`:@@pcn.next:Next`;
@@ -2341,6 +2990,8 @@ export class ReadyMethodEditPage {
   protected goToStep(i: number): void {
     if (i < 0 || i > this.lastStep) return;
     this.stepIdx.set(i);
+    // A step changed from the bar at the bottom opens at its top, not mid-page.
+    this.reveal('app-wizard-steps');
     if (i > this.furthest()) this.furthest.set(i);
     void this.router.navigate([], {
       relativeTo: this.route,

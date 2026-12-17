@@ -3,7 +3,7 @@
  * methods screens and the product page's "Use a ready method" picker, so both name a method
  * the same way.
  */
-import { DERIVED_FACTS, derivedFactByKey } from '@core/surrogate-facts';
+import { DERIVED_FACTS } from '@core/surrogate-facts';
 import type {
   MethodTemplate,
   RegistryFact,
@@ -81,20 +81,6 @@ export function howLabel(kind: TemplateMechanismKind): string {
     default:
       return '';
   }
-}
-
-/** "Which compound is your unit in? · One amount per group · columns: Topping up …". */
-export function methodSummary(m: MethodTemplate, facts: readonly MethodFact[]): string {
-  const name = (key: string) =>
-    facts.find((f) => f.key === key)?.label ?? derivedFactByKey(key)?.label ?? key;
-  const mech = m.mechanism;
-  const first = mech.kind === 'flatAmount' ? '' : name(mech.fact);
-  const parts = [first, howLabel(mech.kind)];
-  if (mech.column) {
-    const col = name(mech.column.fact);
-    parts.push($localize`:@@rm.columns_by:columns by ${col}:NAME:`);
-  }
-  return parts.filter((p) => p !== '').join(' · ');
 }
 
 /** Most recently added or changed first; ties keep the list's own order. */

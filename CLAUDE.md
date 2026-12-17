@@ -221,6 +221,12 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-17 v37.2.6 — a surrogate method's steps show a live preview of the amounts table (rows from the main question, columns from the second), choices are cards with an example, step 3 asks Yes / No first, groups show their counts with "Put them in one group".
+
+- 2026-12-17 v37.2.5 — `/surrogate-methods` is one table (Method + its question · Calculation · Second question · Used by), the row opens the method, Edit / Delete in a ⋯ menu; calmer type and a soft tint per calculation family (tables / ranges / arithmetic).
+
+- 2026-12-17 v37.2.4 — a program's step 2 is one flat list (no page titles; the app still pages by question group, and Change order refuses a move onto another screen); a question with 3+ follow-ups folds there too.
+
 - 2026-12-14 v37.2.3 — the car model is asked right after the brand, on the car step, on every car program (migration `20261214090000_car_model_after_brand`); a no-payslip product's Questions step lists what its program asks ("Program" tab, read-only, live).
 
 - 2026-12-14 v37.2.3 — the Questions library folds a question with 3+ follow-ups (an accordion: "› 9 follow-ups  Car loan · Credit cards · …", folded at first; fewer stay open, no toggle); a deep link, jump, create or move to a follow-up opens its fold; constitution v36.0.1.
