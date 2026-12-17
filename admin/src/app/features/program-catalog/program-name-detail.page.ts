@@ -281,8 +281,8 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
                     <div class="asks-bar">
                       @if (ordering()) {
                         <p class="order-lede" i18n="@@pnd.order_lede">
-                          Drag a question, or use its arrows, to move it on its page. Each move
-                          saves at once, for this program only.
+                          Drag a question, or use its arrows, to move it. Each move saves at once,
+                          for this program only.
                         </p>
                         <button nz-button nzType="primary" type="button" (click)="stopOrdering()">
                           <span i18n="@@pnd.add_sheet_done">Done</span>
@@ -1103,7 +1103,7 @@ export class ProgramNameDetailPage implements OnInit {
   private readonly addSheet = viewChild.required<TemplateRef<unknown>>('addSheet');
   private addSheetRef: NzDrawerRef | null = null;
 
-  protected readonly addSheetSub = $localize`:@@pnd.add_sheet_sub:Asked only of this program's applicants, on the page the question sits in.`;
+  protected readonly addSheetSub = $localize`:@@pnd.add_sheet_sub:Asked only of this program's applicants.`;
   protected readonly addSheetHint = $localize`:@@pnd.add_sheet_hint:Each question saves as soon as you add it.`;
   protected readonly doneLabel = $localize`:@@pnd.add_sheet_done:Done`;
 
@@ -1199,14 +1199,9 @@ export class ProgramNameDetailPage implements OnInit {
     if (category !== undefined) this.askTab.set(category);
   }
 
-  /** "23 questions on 3 pages · all required". */
+  /** "23 questions · all required" — one flat list, so no page count (see `app-served-pages`). */
   protected askSummary(sv: ServedCount): string {
-    const pages = (sv.pages ?? []).filter((p) => p.questions.length > 0).length;
-    const questions = this.questionsLabel(sv.servedTotal);
-    const head =
-      pages === 1
-        ? $localize`:@@pnd.asks_summary_one:${questions}:QUESTIONS: on 1 page`
-        : $localize`:@@pnd.asks_summary:${questions}:QUESTIONS: on ${pages}:PAGES: pages`;
+    const head = this.questionsLabel(sv.servedTotal);
     const required =
       sv.servedRequired === sv.servedTotal
         ? $localize`:@@pnd.asks_all_required:all required`
@@ -1342,8 +1337,9 @@ export class ProgramNameDetailPage implements OnInit {
       return;
     }
     const byCode = this.poolByCode();
+    const order = servedOrder(after.pages);
     const ids: string[] = [];
-    for (const code of servedOrder(after.pages)) {
+    for (const code of order) {
       const q = byCode.get(code);
       // A code the pool does not know (a question switched off since the read): save nothing
       // rather than an order that leaves it out.
@@ -1359,11 +1355,12 @@ export class ProgramNameDetailPage implements OnInit {
     try {
       await this.api.setProgramNameQuestionOrder(this.routeKey(), category, ids);
       const moved = rows.find((q) => q.code === after.movedCode);
-      if (moved !== undefined && page !== undefined) {
+      if (moved !== undefined) {
         const label = this.isAr ? moved.questionAr : moved.questionEn;
-        const title = this.isAr ? page.titleAr : page.titleEn;
+        // Its number in the one flat list the screen draws, not its place on a page.
+        const pos = order.indexOf(moved.code) + 1;
         this.orderStatus.set(
-          $localize`:@@pnd.order_status:“${label}:QUESTION:” is now ${move.to + 1}:POS: of ${rows.length}:TOTAL: on “${title}:PAGE:”`,
+          $localize`:@@pnd.order_status:“${label}:QUESTION:” is now ${pos}:POS: of ${order.length}:TOTAL:`,
         );
       }
     } catch (err) {

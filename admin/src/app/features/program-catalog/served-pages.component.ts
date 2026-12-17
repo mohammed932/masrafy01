@@ -5,24 +5,30 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
+  signal,
+  untracked,
 } from '@angular/core';
 import { DragDropModule, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import {
   ArrowDownOutline,
   ArrowUpOutline,
   BranchesOutline,
   CalculatorOutline,
   CloseOutline,
+  DownOutline,
   HolderOutline,
   LinkOutline,
   LockOutline,
 } from '@ant-design/icons-angular/icons';
 import { ruleCodes } from '@shared/questions/enabled-when';
+import { FOLD_FOLLOW_UPS_AT } from '@features/questionnaire/question-pool-view';
 import type { ServedPage, ServedQuestion } from '@shared/questions/asked-questions.rules';
 import type { PageMove } from '@shared/questions/question-order';
 import { questionTypeLabel } from './question-type-label';
@@ -47,17 +53,27 @@ export type QuestionBasis = 'both' | 'income_proof' | 'surrogate';
 /** Which rows the list draws: every one, only the fixed ones, or only the rest. */
 export type ServedFilter = 'all' | 'fixed' | 'other';
 
-/** One question, as the list draws it. */
-interface PageRow {
+/** A question at its place in the app's order. */
+interface Placed {
   readonly q: ServedQuestion;
-  /** Its place on the page as the app shows it — kept while a filter hides its neighbours. */
+  /** Its number in the whole list, 1-based — kept while a filter hides its neighbours. */
   readonly pos: number;
+  /** The app screen (question group) it is asked on. A move never takes it to another. */
+  readonly page: string;
+  /** Its index among that screen's questions, 0-based — what a `PageMove` counts in. */
+  readonly inPage: number;
+}
+
+/** One question, as the list draws it. */
+interface Row extends Placed {
   readonly label: string;
   /**
    * Hangs on the question right above it (or on the same question as the follow-ups between
    * them): drawn indented under it, so its rule needs only the answer.
    */
   readonly follow: boolean;
+  /** The question it is drawn indented under (`follow`), by code; null at the top level. */
+  readonly parent: string | null;
   /** The rule as drawn — the answer alone on a follow-up — or null when everyone sees it. */
   readonly gate: string | null;
   /** The whole rule, "Asked only when …", for the tooltip. */
@@ -68,31 +84,25 @@ interface PageRow {
   readonly removable: boolean;
 }
 
-interface PageView {
-  readonly code: string;
-  /** Its place in the app's order — a filter that empties an earlier page does not renumber it. */
-  readonly num: number;
-  readonly title: string;
-  readonly rows: readonly PageRow[];
-  /** Every question on the page, filter or not. */
-  readonly total: number;
-}
-
 /**
  * What the mobile app asks someone applying for one program name, in one loan type: every
- * page, every question, in order — and, when `editable`, a Remove on each question this program
- * may drop. A fixed question is drawn as is, with a lock: it is asked on every program and only
- * Questionnaire changes it.
+ * question, in order, as ONE numbered list — and, when `editable`, a Remove on each question
+ * this program may drop. A fixed question is drawn as is, with a lock: it is asked on every
+ * program and only Questionnaire changes it.
  *
- * `ordering` turns the list into the program's ORDER editor (v32.0.0): each page is its own drop
- * list — a question never changes page — with a drag handle on every row and up / down arrows as
- * the keyboard path. A move is emitted (`move`); the host checks it, saves it and hands the
- * pages back in the new order.
+ * Flat on purpose (operator's call, 2026-12-17). The app still asks the questions screen by
+ * screen, one per question group (`questionnaire_state.dart`), but the admin never picks a
+ * question's group — a new one lands in the first — so the group titles read as headings over
+ * questions that do not belong under them. The order is the app's: screen by screen, then
+ * within each.
+ *
+ * `ordering` turns the list into the program's ORDER editor (v32.0.0): a drag handle on every
+ * row and up / down arrows as the keyboard path. A move is emitted (`move`) as a move inside the
+ * question's screen; one that would cross into another screen is refused here with a line saying
+ * why. The host checks the rest, saves it and hands the pages back in the new order.
  *
  * Read off the server's served snapshot — the customer read itself — so it is what the app
- * shows, not a second opinion. The app renders one step per question group
- * (`questionnaire_state.dart`), in group order; a gated question is listed with the answer
- * that shows it.
+ * asks, not a second opinion. A gated question is listed with the answer that shows it.
  */
 @Component({
   selector: 'app-served-pages',
@@ -105,6 +115,7 @@ interface PageView {
       BranchesOutline,
       CalculatorOutline,
       CloseOutline,
+      DownOutline,
       HolderOutline,
       LinkOutline,
       LockOutline,
@@ -112,249 +123,249 @@ interface PageView {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (views().length === 0) {
+    @if (rows().length === 0) {
       <p class="empty" i18n="@@srvp.empty">The app asks nothing on this loan type.</p>
     } @else {
-      <ol class="pages">
-        @for (page of views(); track page.code) {
-          <li class="page">
-            <h3 class="page-title">
-              <span class="page-num">{{ page.num }}</span>
-              <span class="page-name">{{ page.title }}</span>
-              <span class="page-count">{{ countLabel(page.rows.length, page.total) }}</span>
-            </h3>
-            <ol
-              class="rows"
-              cdkDropList
-              [cdkDropListDisabled]="!ordering() || orderBusy()"
-              (cdkDropListDropped)="dropped(page.code, $event)"
+      <ol
+        class="rows"
+        cdkDropList
+        [cdkDropListDisabled]="!ordering() || orderBusy()"
+        (cdkDropListDropped)="dropped($event)"
+      >
+        @for (row of rows(); track row.q.code; let i = $index, first = $first, last = $last) {
+          @if (!hidden().has(row.q.code)) {
+            <li
+              class="row"
+              [class.is-follow]="row.follow"
+              [class.is-ordering]="ordering()"
+              cdkDrag
+              cdkDragLockAxis="y"
+              [cdkDragDisabled]="!ordering() || orderBusy()"
             >
-              @for (
-                row of page.rows;
-                track row.q.code;
-                let i = $index, first = $first, last = $last
-              ) {
-                <li
-                  class="row"
-                  [class.is-follow]="row.follow"
-                  [class.is-ordering]="ordering()"
-                  cdkDrag
-                  cdkDragLockAxis="y"
-                  [cdkDragDisabled]="!ordering() || orderBusy()"
+              @if (ordering()) {
+                <button
+                  type="button"
+                  class="handle"
+                  cdkDragHandle
+                  [disabled]="orderBusy()"
+                  aria-label="Drag to reorder"
+                  i18n-aria-label="@@qedit.reorder_aria"
                 >
-                  @if (ordering()) {
+                  <span nz-icon nzType="holder" nzTheme="outline" aria-hidden="true"></span>
+                </button>
+              }
+              <span class="num" aria-hidden="true">{{ row.pos }}</span>
+              <span class="text">
+                <span class="label">{{ row.label }}</span>
+                @if (row.gate) {
+                  <span class="gate" [attr.title]="row.gateFull"
+                    ><span nz-icon nzType="branches" nzTheme="outline" aria-hidden="true"></span
+                    >{{ row.gate }}</span
+                  >
+                }
+              </span>
+              <span class="tail">
+                @if (ordering()) {
+                  <span class="moves">
                     <button
+                      nz-button
+                      nzType="text"
+                      nzSize="small"
                       type="button"
-                      class="handle"
-                      cdkDragHandle
-                      [disabled]="orderBusy()"
-                      aria-label="Drag to reorder"
-                      i18n-aria-label="@@qedit.reorder_aria"
+                      class="move-btn"
+                      [id]="'srvp-up-' + row.q.code"
+                      [disabled]="first"
+                      [attr.aria-disabled]="orderBusy() ? 'true' : null"
+                      [attr.aria-label]="upLabel(row.label)"
+                      [attr.title]="upLabel(row.label)"
+                      (click)="step(i, -1, row.q.code)"
                     >
-                      <span nz-icon nzType="holder" nzTheme="outline" aria-hidden="true"></span>
+                      <span nz-icon nzType="arrow-up" nzTheme="outline" aria-hidden="true"></span>
                     </button>
+                    <button
+                      nz-button
+                      nzType="text"
+                      nzSize="small"
+                      type="button"
+                      class="move-btn"
+                      [id]="'srvp-down-' + row.q.code"
+                      [disabled]="last"
+                      [attr.aria-disabled]="orderBusy() ? 'true' : null"
+                      [attr.aria-label]="downLabel(row.label)"
+                      [attr.title]="downLabel(row.label)"
+                      (click)="step(i, 1, row.q.code)"
+                    >
+                      <span nz-icon nzType="arrow-down" nzTheme="outline" aria-hidden="true"></span>
+                    </button>
+                  </span>
+                } @else {
+                  @if (typeLabel(row.q.type); as kind) {
+                    <span class="tag is-type">{{ kind }}</span>
                   }
-                  <span class="num" aria-hidden="true">{{ row.pos }}</span>
-                  <span class="text">
-                    <span class="label">{{ row.label }}</span>
-                    @if (row.gate) {
-                      <span class="gate" [attr.title]="row.gateFull"
-                        ><span nz-icon nzType="branches" nzTheme="outline" aria-hidden="true"></span
-                        >{{ row.gate }}</span
+                  @switch (basis()?.get(row.q.code)) {
+                    @case ('both') {
+                      <span
+                        class="tag is-both"
+                        title="Asked on income-proof and no-payslip programs"
+                        i18n-title="@@srvp.basis_both_hint"
+                        i18n="@@srvp.basis_both"
+                        >Both</span
                       >
                     }
-                  </span>
-                  <span class="tail">
-                    @if (ordering()) {
-                      <span class="moves">
-                        <button
-                          nz-button
-                          nzType="text"
-                          nzSize="small"
-                          type="button"
-                          class="move-btn"
-                          [id]="'srvp-up-' + row.q.code"
-                          [disabled]="first"
-                          [attr.aria-disabled]="orderBusy() ? 'true' : null"
-                          [attr.aria-label]="upLabel(row.label)"
-                          [attr.title]="upLabel(row.label)"
-                          (click)="step(page.code, i, -1, row.q.code)"
+                    @case ('income_proof') {
+                      <span
+                        class="tag is-proof"
+                        title="Asked on income-proof programs"
+                        i18n-title="@@srvp.basis_proof_hint"
+                        i18n="@@srvp.basis_proof"
+                        >Income proof</span
+                      >
+                    }
+                    @case ('surrogate') {
+                      <span
+                        class="tag is-surrogate"
+                        title="Asked on no-payslip programs"
+                        i18n-title="@@srvp.basis_sur_hint"
+                        i18n="@@srvp.basis_sur"
+                        >Surrogate</span
+                      >
+                    }
+                  }
+                  @if (!row.q.isRequired) {
+                    <span class="tag" i18n="@@srvp.tag_optional">Optional</span>
+                  }
+                  @switch (row.state) {
+                    @case ('fixed') {
+                      @if (filter() !== 'fixed') {
+                        <span
+                          class="tag is-fixed"
+                          title="Asked on every program. Change it on Questionnaire."
+                          i18n-title="@@srvp.fixed_hint"
                         >
-                          <span
-                            nz-icon
-                            nzType="arrow-up"
-                            nzTheme="outline"
-                            aria-hidden="true"
-                          ></span>
-                        </button>
-                        <button
-                          nz-button
-                          nzType="text"
-                          nzSize="small"
-                          type="button"
-                          class="move-btn"
-                          [id]="'srvp-down-' + row.q.code"
-                          [disabled]="last"
-                          [attr.aria-disabled]="orderBusy() ? 'true' : null"
-                          [attr.aria-label]="downLabel(row.label)"
-                          [attr.title]="downLabel(row.label)"
-                          (click)="step(page.code, i, 1, row.q.code)"
-                        >
-                          <span
-                            nz-icon
-                            nzType="arrow-down"
-                            nzTheme="outline"
-                            aria-hidden="true"
-                          ></span>
-                        </button>
-                      </span>
-                    } @else {
-                      @if (typeLabel(row.q.type); as kind) {
-                        <span class="tag is-type">{{ kind }}</span>
-                      }
-                      @switch (basis()?.get(row.q.code)) {
-                        @case ('both') {
-                          <span
-                            class="tag is-both"
-                            title="Asked on income-proof and no-payslip programs"
-                            i18n-title="@@srvp.basis_both_hint"
-                            i18n="@@srvp.basis_both"
-                            >Both</span
-                          >
-                        }
-                        @case ('income_proof') {
-                          <span
-                            class="tag is-proof"
-                            title="Asked on income-proof programs"
-                            i18n-title="@@srvp.basis_proof_hint"
-                            i18n="@@srvp.basis_proof"
-                            >Income proof</span
-                          >
-                        }
-                        @case ('surrogate') {
-                          <span
-                            class="tag is-surrogate"
-                            title="Asked on no-payslip programs"
-                            i18n-title="@@srvp.basis_sur_hint"
-                            i18n="@@srvp.basis_sur"
-                            >Surrogate</span
-                          >
-                        }
-                      }
-                      @if (!row.q.isRequired) {
-                        <span class="tag" i18n="@@srvp.tag_optional">Optional</span>
-                      }
-                      @switch (row.state) {
-                        @case ('fixed') {
-                          @if (filter() !== 'fixed') {
-                            <span
-                              class="tag is-fixed"
-                              title="Asked on every program. Change it on Questionnaire."
-                              i18n-title="@@srvp.fixed_hint"
-                            >
-                              <span i18n="@@srvp.tag_fixed">Fixed</span>
-                            </span>
-                          }
-                        }
-                        @case ('engine') {
-                          <span class="tag is-priced">
-                            <span
-                              nz-icon
-                              nzType="calculator"
-                              nzTheme="outline"
-                              aria-hidden="true"
-                            ></span>
-                            <span i18n="@@srvp.tag_engine">Every quote reads it</span>
-                          </span>
-                        }
-                        @case ('calc') {
-                          <!-- A no-payslip product's own calculation reads it (v36.1.0). -->
-                          <span class="tag is-priced">
-                            <span
-                              nz-icon
-                              nzType="calculator"
-                              nzTheme="outline"
-                              aria-hidden="true"
-                            ></span>
-                            <span i18n="@@srvp.tag_calc">The calculation reads it</span>
-                          </span>
-                        }
-                        @case ('program') {
-                          <span class="tag is-priced">
-                            <span
-                              nz-icon
-                              nzType="calculator"
-                              nzTheme="outline"
-                              aria-hidden="true"
-                            ></span>
-                            <span i18n="@@srvp.tag_bank">A bank here needs it</span>
-                          </span>
-                        }
-                        @case ('gate') {
-                          @if (editable()) {
-                            <span class="tag is-lock">
-                              <span
-                                nz-icon
-                                nzType="lock"
-                                nzTheme="outline"
-                                aria-hidden="true"
-                              ></span>
-                              <span i18n="@@srvp.tag_gate">A question below follows it</span>
-                            </span>
-                          }
-                        }
-                        @case ('name') {
-                          <span
-                            class="tag is-priced"
-                            title="Asked by the program this product is sold as. Change it on that program's page."
-                            i18n-title="@@srvp.name_hint"
-                          >
-                            <span nz-icon nzType="link" nzTheme="outline" aria-hidden="true"></span>
-                            <span i18n="@@srvp.tag_name">Asked by the program</span>
-                          </span>
-                        }
-                        @case ('added') {
-                          @if (scope() === 'product') {
-                            <span class="tag is-added" i18n="@@srvp.tag_added_product"
-                              >Added for this product</span
-                            >
-                          } @else {
-                            <span class="tag is-added" i18n="@@srvp.tag_added"
-                              >Added for this program</span
-                            >
-                          }
-                        }
-                      }
-                      @if (editable() && row.removable) {
-                        <button
-                          nz-button
-                          nzType="text"
-                          nzSize="small"
-                          type="button"
-                          class="remove"
-                          [nzLoading]="busy().has(row.q.code)"
-                          [disabled]="busy().size > 0"
-                          [attr.aria-label]="removeLabel(row.label)"
-                          (click)="remove.emit(row.q.code)"
-                        >
-                          @if (!busy().has(row.q.code)) {
-                            <span
-                              nz-icon
-                              nzType="close"
-                              nzTheme="outline"
-                              aria-hidden="true"
-                            ></span>
-                          }
-                          <span i18n="@@srvp.remove">Remove</span>
-                        </button>
+                          <span i18n="@@srvp.tag_fixed">Fixed</span>
+                        </span>
                       }
                     }
-                  </span>
-                  <div class="drag-ghost" *cdkDragPlaceholder></div>
-                </li>
-              }
-            </ol>
-          </li>
+                    @case ('engine') {
+                      <span class="tag is-priced">
+                        <span
+                          nz-icon
+                          nzType="calculator"
+                          nzTheme="outline"
+                          aria-hidden="true"
+                        ></span>
+                        <span i18n="@@srvp.tag_engine">Every quote reads it</span>
+                      </span>
+                    }
+                    @case ('calc') {
+                      <!-- A no-payslip product's own calculation reads it (v36.1.0). -->
+                      <span class="tag is-priced">
+                        <span
+                          nz-icon
+                          nzType="calculator"
+                          nzTheme="outline"
+                          aria-hidden="true"
+                        ></span>
+                        <span i18n="@@srvp.tag_calc">The calculation reads it</span>
+                      </span>
+                    }
+                    @case ('program') {
+                      <span class="tag is-priced">
+                        <span
+                          nz-icon
+                          nzType="calculator"
+                          nzTheme="outline"
+                          aria-hidden="true"
+                        ></span>
+                        <span i18n="@@srvp.tag_bank">A bank here needs it</span>
+                      </span>
+                    }
+                    @case ('gate') {
+                      @if (editable()) {
+                        <span class="tag is-lock">
+                          <span nz-icon nzType="lock" nzTheme="outline" aria-hidden="true"></span>
+                          <span i18n="@@srvp.tag_gate">A question below follows it</span>
+                        </span>
+                      }
+                    }
+                    @case ('name') {
+                      <span
+                        class="tag is-priced"
+                        title="Asked by the program this product is sold as. Change it on that program's page."
+                        i18n-title="@@srvp.name_hint"
+                      >
+                        <span nz-icon nzType="link" nzTheme="outline" aria-hidden="true"></span>
+                        <span i18n="@@srvp.tag_name">Asked by the program</span>
+                      </span>
+                    }
+                    @case ('added') {
+                      @if (scope() === 'product') {
+                        <span class="tag is-added" i18n="@@srvp.tag_added_product"
+                          >Added for this product</span
+                        >
+                      } @else {
+                        <span class="tag is-added" i18n="@@srvp.tag_added"
+                          >Added for this program</span
+                        >
+                      }
+                    }
+                  }
+                  @if (editable() && row.removable) {
+                    <button
+                      nz-button
+                      nzType="text"
+                      nzSize="small"
+                      type="button"
+                      class="remove"
+                      [nzLoading]="busy().has(row.q.code)"
+                      [disabled]="busy().size > 0"
+                      [attr.aria-label]="removeLabel(row.label)"
+                      (click)="remove.emit(row.q.code)"
+                    >
+                      @if (!busy().has(row.q.code)) {
+                        <span nz-icon nzType="close" nzTheme="outline" aria-hidden="true"></span>
+                      }
+                      <span i18n="@@srvp.remove">Remove</span>
+                    </button>
+                  }
+                }
+              </span>
+              <div class="drag-ghost" *cdkDragPlaceholder></div>
+            </li>
+            <!-- A question with many follow-ups (FOLD_FOLLOW_UPS_AT, at every depth) is an
+               accordion, as in the Questions library: they start folded behind this toggle,
+               which says how many there are and, folded, which answers open them. -->
+            @if (canFold(row.q.code)) {
+              <li class="fold-row">
+                <button
+                  type="button"
+                  class="fold"
+                  [attr.aria-expanded]="followUpsShown(row.q.code)"
+                  (click)="toggleFollowUps(row.q.code)"
+                >
+                  <span
+                    class="fold-chev"
+                    [class.closed]="!followUpsShown(row.q.code)"
+                    nz-icon
+                    nzType="down"
+                    nzTheme="outline"
+                    aria-hidden="true"
+                  ></span>
+                  <span
+                    class="fold-count"
+                    i18n="@@qedit.fold_count"
+                    >{followUpsUnder(row.q.code), plural,
+                      =1 {1 follow-up}
+                      other {{{ followUpsUnder(row.q.code) }} follow-ups}
+                    }</span
+                  >
+                  @if (!followUpsShown(row.q.code)) {
+                    <span class="fold-answers">{{ foldAnswers(row.q.code) }}</span>
+                  }
+                </button>
+              </li>
+            }
+          }
         }
       </ol>
     }
@@ -369,55 +380,10 @@ interface PageView {
         font-size: var(--text-sm);
         color: var(--text-secondary);
       }
-      .pages,
       .rows {
         margin: 0;
         padding: 0;
         list-style: none;
-      }
-      .pages {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-5);
-      }
-      .page {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-2);
-      }
-      .page-title {
-        display: flex;
-        align-items: center;
-        gap: var(--space-2);
-        margin: 0;
-        font-size: var(--text-sm);
-        font-weight: var(--font-semibold);
-        color: var(--text-primary);
-      }
-      .page-num {
-        display: inline-grid;
-        place-items: center;
-        flex: none;
-        inline-size: 1.5rem;
-        block-size: 1.5rem;
-        border-radius: var(--radius-pill);
-        background: var(--primary-subtle);
-        color: var(--primary-visible);
-        font-size: var(--text-xs);
-        font-variant-numeric: tabular-nums;
-      }
-      .page-name {
-        flex: 1 1 auto;
-        min-inline-size: 0;
-      }
-      .page-count {
-        flex: none;
-        font-size: var(--text-xs);
-        font-weight: var(--font-weight-regular);
-        color: var(--text-tertiary);
-        font-variant-numeric: tabular-nums;
-      }
-      .rows {
         overflow: hidden;
         border: 1px solid var(--border-subtle);
         border-radius: var(--radius-md);
@@ -443,6 +409,9 @@ interface PageView {
         color: var(--text-tertiary);
         font-size: var(--text-xs);
         font-variant-numeric: tabular-nums;
+      }
+      .fold-row + .row {
+        border-block-start: 1px solid var(--border-subtle);
       }
       /* A follow-up sits under the question it hangs on: the text steps in, and a short rule
          ties it to the row above. */
@@ -630,9 +599,71 @@ interface PageView {
           grid-column: 3;
         }
       }
+      /* The accordion toggle under a question with many follow-ups: on the follow-ups' guide,
+         where they start — chevron, how many, and (folded) which answers open them. Part of the
+         question above it, so no rule between them. */
+      .fold-row {
+        padding-block: 0 var(--space-1);
+        padding-inline: calc(var(--space-4) + 1.75rem + var(--space-3)) var(--space-4);
+      }
+      .fold {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        inline-size: 100%;
+        min-block-size: 2.25rem;
+        margin: 0;
+        padding-block: var(--space-1);
+        padding-inline: var(--space-4) var(--space-2);
+        border: 0;
+        border-inline-start: 2px solid var(--border-default);
+        border-start-end-radius: var(--radius-sm);
+        border-end-end-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: var(--text-sm);
+        text-align: start;
+        cursor: pointer;
+        transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
+      }
+      .fold:hover {
+        background: var(--color-surface-row-hover);
+        color: var(--text-primary);
+      }
+      .fold:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: -2px;
+      }
+      .fold-chev {
+        flex: none;
+        font-size: var(--text-xs);
+        transition: transform var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      /* Folded, the chevron points along the line (inline-end): right in LTR, left in RTL. */
+      .fold-chev.closed {
+        transform: rotate(-90deg);
+      }
+      :host-context([dir='rtl']) .fold-chev.closed {
+        transform: rotate(90deg);
+      }
+      .fold-count {
+        flex: none;
+        font-weight: var(--font-semibold);
+        font-variant-numeric: tabular-nums;
+      }
+      .fold-answers {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text-tertiary);
+      }
       @media (prefers-reduced-motion: reduce) {
         .row,
-        .cdk-drop-list-dragging .row {
+        .cdk-drop-list-dragging .row,
+        .fold,
+        .fold-chev {
           transition: none;
         }
       }
@@ -668,6 +699,7 @@ export class ServedPagesComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly message = inject(NzMessageService);
 
   /** Every served question by code — a gate's source may sit on an earlier page. */
   private readonly byCode = computed(() => {
@@ -676,7 +708,17 @@ export class ServedPagesComponent {
     return map;
   });
 
-  protected readonly views = computed<PageView[]>(() => {
+  /** Every question in the app's order — screen by screen, then within each — numbered 1..n. */
+  private readonly ordered = computed<Placed[]>(() => {
+    const out: Placed[] = [];
+    for (const page of [...this.pages()].sort((a, b) => a.displayOrder - b.displayOrder)) {
+      const sorted = [...page.questions].sort((a, b) => a.displayOrder - b.displayOrder);
+      sorted.forEach((q, inPage) => out.push({ q, pos: out.length + 1, page: page.code, inPage }));
+    }
+    return out;
+  });
+
+  protected readonly rows = computed<Row[]>(() => {
     const filter = this.filter();
     const states = this.states();
     const keep = (q: ServedQuestion): boolean => {
@@ -684,31 +726,10 @@ export class ServedPagesComponent {
       const fixed = states?.get(q.code) === 'fixed';
       return filter === 'fixed' ? fixed : !fixed;
     };
-    return [...this.pages()]
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .filter((page) => page.questions.length > 0)
-      .map((page, i) => {
-        const sorted = [...page.questions].sort((a, b) => a.displayOrder - b.displayOrder);
-        const pos = new Map(sorted.map((q, i) => [q.code, i + 1] as const));
-        return {
-          code: page.code,
-          num: i + 1,
-          title: this.isAr() ? page.titleAr : page.titleEn,
-          // Filtered BEFORE the rows are built: a follow-up is indented only under a parent
-          // that is actually drawn above it.
-          rows: this.toRows(sorted.filter(keep), pos),
-          total: sorted.length,
-        };
-      })
-      .filter((page) => page.rows.length > 0);
+    // Filtered BEFORE the rows are built: a follow-up is indented only under a parent that is
+    // actually drawn above it.
+    return this.toRows(this.ordered().filter((p) => keep(p.q)));
   });
-
-  protected countLabel(shown: number, total: number): string {
-    if (shown !== total) return $localize`:@@srvp.count_of:${shown}:SHOWN: of ${total}:TOTAL:`;
-    return total === 1
-      ? $localize`:@@srvp.count_one:1 question`
-      : $localize`:@@srvp.count_many:${total}:N: questions`;
-  }
 
   protected removeLabel(label: string): string {
     return this.scope() === 'product'
@@ -724,10 +745,117 @@ export class ServedPagesComponent {
     return $localize`:@@srvp.down_aria:Move “${label}:QUESTION:” down`;
   }
 
-  /** A drop inside one page. Drop lists are not connected, so a question never changes page. */
-  protected dropped(page: string, event: CdkDragDrop<unknown>): void {
+  // ---- Folded follow-ups ----------------------------------------------------
+  //
+  // The Questions library's fold rule (constitution v36.0.1): a question with many follow-ups
+  // (`FOLD_FOLLOW_UPS_AT`, counted at every depth) starts folded behind one toggle; fewer stay
+  // open with no toggle. A filtered list and the order editor draw every row — a hidden row
+  // could not be dragged past, and a filter already says which rows are drawn.
+
+  private readonly folds = computed(() => this.filter() === 'all' && !this.ordering());
+
+  /** The question each drawn follow-up hangs under, by code. Always an earlier row. */
+  private readonly parentOf = computed(() => {
+    const out = new Map<string, string>();
+    for (const r of this.rows()) if (r.parent !== null) out.set(r.q.code, r.parent);
+    return out;
+  });
+
+  /** How many follow-ups hang under each question, at every depth. None → no entry. */
+  private readonly followUpTotals = computed(() => {
+    const totals = new Map<string, number>();
+    const parentOf = this.parentOf();
+    for (const code of parentOf.keys())
+      for (let p = parentOf.get(code); p !== undefined; p = parentOf.get(p))
+        totals.set(p, (totals.get(p) ?? 0) + 1);
+    return totals;
+  });
+
+  /**
+   * Follow-ups the admin opened (true) or folded (false) by hand, by question code, over the
+   * default — folded where there are many. For this visit only: never stored.
+   */
+  private readonly foldState = signal<ReadonlyMap<string, boolean>>(new Map());
+
+  /** Follow-ups inside a shut fold: not drawn. */
+  protected readonly hidden = computed(() => {
+    const out = new Set<string>();
+    if (!this.folds()) return out;
+    const parentOf = this.parentOf();
+    for (const code of parentOf.keys())
+      for (let p = parentOf.get(code); p !== undefined; p = parentOf.get(p))
+        if (!this.followUpsShown(p)) {
+          out.add(code);
+          break;
+        }
+    return out;
+  });
+
+  /**
+   * A question that appears inside a shut fold — just added from the side sheet — opens the
+   * folds around it, so the admin sees what they added. Only a pure ADDITION to the served list
+   * counts: the first draw, another loan type's list and a filter only record (a filter is read
+   * off `ordered`, which it does not change).
+   */
+  private drawn: ReadonlySet<string> | null = null;
+  private readonly openAroundNew = effect(
+    () => {
+      const codes = new Set(this.ordered().map((p) => p.q.code));
+      const before = this.drawn;
+      this.drawn = codes;
+      if (before === null || before.size === 0) return;
+      for (const code of before) if (!codes.has(code)) return;
+      const parentOf = untracked(() => this.parentOf());
+      const open: string[] = [];
+      for (const code of codes) {
+        if (before.has(code)) continue;
+        for (let p = parentOf.get(code); p !== undefined; p = parentOf.get(p)) open.push(p);
+      }
+      if (open.length === 0) return;
+      untracked(() =>
+        this.foldState.update((state) => {
+          const next = new Map(state);
+          for (const p of open) next.set(p, true);
+          return next;
+        }),
+      );
+    },
+    { allowSignalWrites: true },
+  );
+
+  /** How many follow-ups hang under `code`, at every depth. */
+  protected followUpsUnder(code: string): number {
+    return this.followUpTotals().get(code) ?? 0;
+  }
+
+  /** A question with many follow-ups is an accordion; with fewer, they are always drawn. */
+  protected canFold(code: string): boolean {
+    return this.folds() && this.followUpsUnder(code) >= FOLD_FOLLOW_UPS_AT;
+  }
+
+  /** Whether `code`'s follow-ups are drawn: folded until opened, where there are many. */
+  protected followUpsShown(code: string): boolean {
+    return !this.canFold(code) || (this.foldState().get(code) ?? false);
+  }
+
+  protected toggleFollowUps(code: string): void {
+    const shown = this.followUpsShown(code);
+    this.foldState.update((state) => new Map(state).set(code, !shown));
+  }
+
+  /**
+   * What a folded toggle says after its count: the answers that open the follow-ups right
+   * under it, each once, in the order they are asked — "Car loan · Credit cards".
+   */
+  protected foldAnswers(code: string): string {
+    const answers = new Set<string>();
+    for (const r of this.rows()) if (r.parent === code && r.gate !== null) answers.add(r.gate);
+    return [...answers].join(' · ');
+  }
+
+  protected dropped(event: CdkDragDrop<unknown>): void {
     if (event.previousIndex === event.currentIndex) return;
-    this.move.emit({ page, from: event.previousIndex, to: event.currentIndex });
+    this.request(event.previousIndex, event.currentIndex);
   }
 
   /**
@@ -735,10 +863,10 @@ export class ServedPagesComponent {
    * drops focus, so the same arrow is focused again once the new order is drawn — or the other
    * arrow, when the row has reached the end this one points at.
    */
-  protected step(page: string, index: number, delta: -1 | 1, code: string): void {
+  protected step(index: number, delta: -1 | 1, code: string): void {
     // Not `disabled` while a save is in flight — focus would fall to the page — so refused here.
     if (this.orderBusy()) return;
-    this.move.emit({ page, from: index, to: index + delta });
+    if (!this.request(index, index + delta)) return;
     afterNextRender(
       () => {
         const id = (dir: 'up' | 'down'): HTMLButtonElement | null =>
@@ -754,16 +882,35 @@ export class ServedPagesComponent {
   }
 
   /**
+   * A move in the drawn list, from one row's index to another's, sent on as a move inside the
+   * moved question's screen. The app still asks the questions screen by screen and a question
+   * never changes screen, so a move past the end of its screen is refused with a line saying so.
+   * Ordering draws every row (`filter` is `all`), so a screen's rows are one unbroken run here.
+   */
+  private request(from: number, to: number): boolean {
+    const rows = this.rows();
+    const row = rows[from];
+    const target = rows[to];
+    if (row === undefined || target === undefined) return false;
+    if (target.page !== row.page) {
+      this.message.warning(
+        $localize`:@@srvp.move_other_screen:“${row.label}:QUESTION:” can't move past “${target.label}:OTHER:”: the app asks them on different screens.`,
+      );
+      return false;
+    }
+    this.move.emit({ page: row.page, from: row.inPage, to: target.inPage });
+    return true;
+  }
+
+  /**
    * A gated question is a follow-up when the question it hangs on is right above it, or above
    * an unbroken run of other follow-ups of that same question. Anywhere else the indent would
    * point at the wrong parent, so the whole sentence is drawn.
    */
-  private toRows(
-    questions: readonly ServedQuestion[],
-    pos: ReadonlyMap<string, number>,
-  ): PageRow[] {
+  private toRows(placed: readonly Placed[]): Row[] {
     const states = this.states();
-    return questions.map((q, i) => {
+    const questions = placed.map((p) => p.q);
+    return placed.map(({ q, pos, page, inPage }, i) => {
       const gateFull = this.gateText(q);
       const source = q.enabledWhen?.questionCode;
       let k = i - 1;
@@ -772,7 +919,10 @@ export class ServedPagesComponent {
       const state = states?.get(q.code) ?? null;
       return {
         q,
-        pos: pos.get(q.code) ?? i + 1,
+        pos,
+        page,
+        inPage,
+        parent: follow && source ? source : null,
         label: this.isAr() ? q.questionAr : q.questionEn,
         follow,
         gate: follow ? this.gateShort(q) : gateFull,
