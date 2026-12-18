@@ -2359,40 +2359,30 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                       }
                     </nz-form-control>
                   </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.accepted_employment"
-                      >Accepted employment types</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-select
-                        formControlName="acceptedEmploymentTypes"
-                        nzMode="multiple"
-                        nzPlaceHolder="Pick one or more"
-                        [nzDropdownStyle]="dropdownStyle"
+                  <!-- No "Accepted employment types": nobody is asked the job (v30.18.0) and
+                   match-gate.ts does not enforce it, so the list changed nothing. The stored
+                   value is kept and sent back as it is. -->
+                  <!-- Asked of payslip applicants only, and enforced on payslip programs only
+                   (match-gate.ts); on a no-payslip program it changed nothing. -->
+                  @if (!incomeSurrogateActive()) {
+                    <nz-form-item class="span-2">
+                      <nz-form-label nzRequired i18n="@@bank_programs.field.accepted_transfer"
+                        >Accepted transfer types</nz-form-label
                       >
-                        @for (o of employmentOptions(); track o.value) {
-                          <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
-                        }
-                      </nz-select>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.accepted_transfer"
-                      >Accepted transfer types</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-select
-                        formControlName="acceptedTransferTypes"
-                        nzMode="multiple"
-                        nzPlaceHolder="Pick one or more"
-                        [nzDropdownStyle]="dropdownStyle"
-                      >
-                        @for (o of transferOptions(); track o.value) {
-                          <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
-                        }
-                      </nz-select>
-                    </nz-form-control>
-                  </nz-form-item>
+                      <nz-form-control [nzErrorTip]="fieldErrorTpl">
+                        <nz-select
+                          formControlName="acceptedTransferTypes"
+                          nzMode="multiple"
+                          nzPlaceHolder="Pick one or more"
+                          [nzDropdownStyle]="dropdownStyle"
+                        >
+                          @for (o of transferOptions(); track o.value) {
+                            <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
+                          }
+                        </nz-select>
+                      </nz-form-control>
+                    </nz-form-item>
+                  }
                 </div>
               </section>
 
@@ -4950,11 +4940,6 @@ export class BankProgramFormPage implements OnInit {
   private readonly loadedProgramCode = signal<string | null>(null);
 
   // Enum-driven option signals
-  readonly employmentOptions = computed(() =>
-    this.enums
-      .membersFor('employment_type')()
-      .map((m) => ({ value: m.key, label: m.labelEn })),
-  );
   readonly transferOptions = computed(() =>
     this.enums
       .membersFor('transfer_type')()
@@ -5132,10 +5117,9 @@ export class BankProgramFormPage implements OnInit {
       }),
     }),
     eligibility: this.fb.nonNullable.group({
-      acceptedEmploymentTypes: new FormControl<string[]>(['salaried'], {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
+      // Not on the form (nobody is asked the job, match-gate.ts does not enforce it): kept so
+      // a save sends back what is stored. No validator — a hidden field must not block a step.
+      acceptedEmploymentTypes: new FormControl<string[]>(['salaried'], { nonNullable: true }),
       // Defaults to the transfer types an applicant can actually answer. The old
       // default was the three bank-internal payroll grades, which no applicant
       // can ever produce — every new program rejected everyone on this check.
@@ -6220,14 +6204,15 @@ export class BankProgramFormPage implements OnInit {
             label: $localize`:@@bank_programs.review.min_job:Minimum months in job`,
             value: String(v.eligibility.minMonthsInJob),
           },
-          {
-            label: $localize`:@@bank_programs.review.employment:Employment types`,
-            value: this.labelsFor('employment_type', v.eligibility.acceptedEmploymentTypes),
-          },
-          {
-            label: $localize`:@@bank_programs.review.transfer:Transfer types`,
-            value: this.labelsFor('transfer_type', v.eligibility.acceptedTransferTypes),
-          },
+          // Read back only where the editor shows it (payslip programs).
+          ...(this.incomeSurrogateActive()
+            ? []
+            : [
+                {
+                  label: $localize`:@@bank_programs.review.transfer:Transfer types`,
+                  value: this.labelsFor('transfer_type', v.eligibility.acceptedTransferTypes),
+                },
+              ]),
           {
             label: $localize`:@@bank_programs.review.dbr:DBR cap`,
             value: v.eligibility.skipDbrCheck
@@ -8930,7 +8915,10 @@ export class BankProgramFormPage implements OnInit {
           : {}),
       },
       eligibility: {
-        acceptedEmploymentTypes: el.acceptedEmploymentTypes,
+        // Off the form; the API still wants one (ArrayMinSize 1), so an empty stored list
+        // goes back as the default rather than failing a save on a field nobody can see.
+        acceptedEmploymentTypes:
+          el.acceptedEmploymentTypes.length > 0 ? el.acceptedEmploymentTypes : ['salaried'],
         ageMin: el.ageMin,
         ageMax: el.ageMax,
         minMonthlyIncomeEGP: el.minMonthlyIncomeEGP,
