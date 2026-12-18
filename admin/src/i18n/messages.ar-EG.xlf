@@ -1181,6 +1181,7 @@
       <trans-unit id="bank_programs.review.group.pricing" datatype="html"><source>Pricing &amp; fees</source><target>التسعير والرسوم</target></trans-unit>
       <trans-unit id="bank_programs.review.group.eligibility" datatype="html"><source>Eligibility</source><target>الأهلية</target></trans-unit>
       <trans-unit id="bank_programs.review.group.documents" datatype="html"><source>Documents</source><target>المستندات</target></trans-unit>
+      <trans-unit id="bank_programs.form.documents.sub_v2" datatype="html"><source>What the customer uploads before the application is sent.</source><target>ما يرفعه العميل قبل إرسال الطلب.</target></trans-unit>
       <trans-unit id="bank_programs.income.aria" datatype="html"><source>How the bank reads the income</source><target>كيف يقرأ البنك الدخل</target></trans-unit>
       <trans-unit id="bank_programs.form.income_step.title" datatype="html"><source>Income</source><target>الدخل</target></trans-unit>
       <trans-unit id="bank_programs.step.issue_income" datatype="html"><source>Choose how the bank reads the income before you continue.</source><target>اختر كيف يقرأ البنك الدخل قبل المتابعة.</target></trans-unit>

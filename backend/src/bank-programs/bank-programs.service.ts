@@ -717,7 +717,14 @@ export class BankProgramsService {
     // Feature 008 — 'none' transfer-type safety: an applicant with no salary
     // transfer is higher-risk. Allow only when explicitly priced (rate band
     // for 'none' present) OR backed by collateral.
-    if (dto.eligibility.acceptedTransferTypes?.includes('none')) {
+    //
+    // Payslip programs only: a no-payslip applicant is never asked about a transfer and
+    // match-gate.ts never applies the list there, so the admin form no longer shows it on
+    // one — refusing a save over it would name a field the operator cannot see.
+    if (
+      dto.programType !== 'income_surrogate' &&
+      dto.eligibility.acceptedTransferTypes?.includes('none')
+    ) {
       const hasNoneRate =
         dto.pricing.rateByTransferType != null &&
         Object.prototype.hasOwnProperty.call(dto.pricing.rateByTransferType, 'none');

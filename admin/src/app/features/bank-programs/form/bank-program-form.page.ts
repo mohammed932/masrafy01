@@ -924,56 +924,9 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                     </nz-form-control>
                   </nz-form-item>
 
-                  <!-- THE BANK'S OWN NAME for the catalog program picked above. The catalog
-                   entry is what this programme inherits (the calculation, the defaults, the
-                   questions the customer is asked); this is what the customer reads on the
-                   offer card. Filled in from the catalog on the pick, and a re-pick only
-                   overwrites it while it still reads the catalog's words
-                   (followsCatalogName), so an edit here survives. -->
-                  @if (programNameKeySignal()) {
-                    <nz-form-item>
-                      <nz-form-label
-                        [nzFor]="'friendlyName'"
-                        nzRequired
-                        i18n="@@bank_programs.field.bank_name_en"
-                        >Name at this bank (English)</nz-form-label
-                      >
-                      <nz-form-control [nzErrorTip]="bankNameErrorTpl">
-                        <input nz-input id="friendlyName" formControlName="friendlyName" />
-                        <ng-template #bankNameErrorTpl let-control>
-                          @if (control.hasError('required')) {
-                            <span i18n="@@bank_programs.err.bank_name_required"
-                              >Give this program the name the bank uses.</span
-                            >
-                          } @else if (control.hasError('maxlength')) {
-                            <span i18n="@@bank_programs.err.bank_name_long"
-                              >Keep the name to 120 characters.</span
-                            >
-                          }
-                        </ng-template>
-                      </nz-form-control>
-                    </nz-form-item>
-                    <nz-form-item>
-                      <nz-form-label
-                        [nzFor]="'friendlyNameAr'"
-                        i18n="@@bank_programs.field.bank_name_ar"
-                        >Name at this bank (Arabic)</nz-form-label
-                      >
-                      <nz-form-control [nzErrorTip]="bankNameErrorTpl">
-                        <input
-                          nz-input
-                          id="friendlyNameAr"
-                          formControlName="friendlyNameAr"
-                          dir="rtl"
-                          lang="ar"
-                        />
-                      </nz-form-control>
-                    </nz-form-item>
-                    <p class="field-hint span-2" i18n="@@bank_programs.field.bank_name_hint">
-                      Filled in from the catalog. Change it to what this bank calls the program;
-                      customers see it on their offers.
-                    </p>
-                  }
+                  <!-- No "Name at this bank" inputs: the offer screens name the bank "Partner
+                   bank A", so the name never reached a customer. It follows the catalog name
+                   (seedFriendlyName) and an existing program keeps the one it has. -->
                 </div>
               </section>
             }
@@ -1669,19 +1622,6 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                             </nz-input-group>
                           </nz-form-control>
                         </nz-form-item>
-                        <nz-form-item class="span-2">
-                          <nz-form-label i18n="@@bank_programs.field.variable_rate_note"
-                            >Disclosure note</nz-form-label
-                          >
-                          <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                            <textarea
-                              nz-input
-                              formControlName="variableRateNote"
-                              rows="2"
-                              placeholder="CBE policy rate + 3%, reviewed quarterly"
-                            ></textarea>
-                          </nz-form-control>
-                        </nz-form-item>
                       }
                     </div>
                   }
@@ -2136,59 +2076,9 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                       </nz-input-group>
                     </nz-form-control>
                   </nz-form-item>
-                  <nz-form-item>
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.late_fee"
-                      >Late payment fee</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-input-group nzAddOnAfter="%" class="rate-group">
-                        <input
-                          nz-input
-                          formControlName="latePaymentFeePercent"
-                          inputmode="decimal"
-                          placeholder="4.0000"
-                        />
-                      </nz-input-group>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item>
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.payoff_cash"
-                      >Payoff (cash)</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-input-group nzAddOnAfter="%" class="rate-group">
-                        <input
-                          nz-input
-                          formControlName="payoffCashPercent"
-                          inputmode="decimal"
-                          placeholder="12.0000"
-                        />
-                      </nz-input-group>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item>
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.payoff_buyout"
-                      >Payoff (buyout)</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-input-group nzAddOnAfter="%" class="rate-group">
-                        <input
-                          nz-input
-                          formControlName="payoffBuyoutPercent"
-                          inputmode="decimal"
-                          placeholder="15.0000"
-                        />
-                      </nz-input-group>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <label
-                      nz-checkbox
-                      formControlName="lifeInsuranceMandatory"
-                      i18n="@@bank_programs.field.life_insurance_mandatory"
-                      >Life insurance mandatory</label
-                    >
-                  </nz-form-item>
+                  <!-- Late payment, the two payoff figures and "life insurance mandatory" are
+                   not on the form: no quote, offer or app screen reads them. Stored values are
+                   kept and sent back as they are. -->
                 </div>
 
                 <!-- COVER ON THE CAR, and the deposit is what decides it. A car or mortgage
@@ -2654,17 +2544,15 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                   }
                 </div>
               </section>
-              <!-- Documents & notes closes the step, and it is the only card here with no
-                   validator on either field — it can never be what the step banner is talking
-                   about. Two optional boxes are the right thing to land on before Review. -->
+              <!-- Documents closes the step, and it has no validator — it can never be what
+                   the step banner is talking about. The operator-notes box is gone: no quote,
+                   offer or app screen read it (a stored note is kept and sent back). -->
               <section id="card-documents" class="card" formGroupName="documents">
                 <header class="card-head">
                   <div>
-                    <h2 class="card-title" i18n="@@bank_programs.form.documents.title">
-                      Documents &amp; notes
-                    </h2>
-                    <p class="card-sub" i18n="@@bank_programs.form.documents.sub">
-                      Required uploads and free-form operator notes.
+                    <h2 class="card-title" i18n="@@bank_programs.review.group.documents">Documents</h2>
+                    <p class="card-sub" i18n="@@bank_programs.form.documents.sub_v2">
+                      What the customer uploads before the application is sent.
                     </p>
                   </div>
                 </header>
@@ -2683,20 +2571,6 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                           <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
                         }
                       </nz-select>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <nz-form-label [nzFor]="'operatorNotes'" i18n="@@bank_programs.field.notes"
-                      >Notes</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <textarea
-                        nz-input
-                        id="operatorNotes"
-                        formControlName="operatorNotes"
-                        rows="3"
-                        placeholder="Operator-facing notes (optional)"
-                      ></textarea>
                     </nz-form-control>
                   </nz-form-item>
                 </div>
@@ -5010,10 +4884,9 @@ export class BankProgramFormPage implements OnInit {
         nonNullable: true,
         validators: [Validators.required, Validators.maxLength(64)],
       }),
-      friendlyName: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.maxLength(120)],
-      }),
+      // Not on the form (the offer screens never show it): follows the catalog name, see
+      // seedFriendlyName. No validator — a hidden field must not block a step.
+      friendlyName: new FormControl('', { nonNullable: true }),
       friendlyNameAr: new FormControl<string | null>(null, {
         validators: [Validators.maxLength(120)],
       }),
@@ -6173,17 +6046,7 @@ export class BankProgramFormPage implements OnInit {
           },
           {
             label: $localize`:@@bank_programs.review.life_insurance:Life insurance`,
-            value: v.fees.lifeInsuranceMandatory
-              ? $localize`:@@bank_programs.review.life_insurance_mandatory:${pct(v.fees.lifeInsurancePercent)}:rate: · mandatory`
-              : pct(v.fees.lifeInsurancePercent),
-          },
-          {
-            label: $localize`:@@bank_programs.review.late_fee:Late payment fee`,
-            value: pct(v.fees.latePaymentFeePercent),
-          },
-          {
-            label: $localize`:@@bank_programs.review.payoff:Payoff (cash / buyout)`,
-            value: `${pct(v.fees.payoffCashPercent)} / ${pct(v.fees.payoffBuyoutPercent)}`,
+            value: pct(v.fees.lifeInsurancePercent),
           },
         ],
       },
@@ -6253,10 +6116,6 @@ export class BankProgramFormPage implements OnInit {
           {
             label: $localize`:@@bank_programs.review.documents:Required documents`,
             value: this.labelsFor('required_document', v.documents.requiredDocuments),
-          },
-          {
-            label: $localize`:@@bank_programs.review.notes:Notes`,
-            value: v.documents.operatorNotes ?? '',
           },
         ],
       },
@@ -6395,7 +6254,9 @@ export class BankProgramFormPage implements OnInit {
    * outside this list are refused by the DTO, because a cap the engine never looks up reads
    * as configured on this screen and is dead at quote time.
    */
-  readonly employmentBuckets = ['salaried', 'self_employed', 'retired'] as const;
+  // No 'retired' row: nobody is asked the job, so no applicant reaches the engine as retired
+  // (the app sends `salaried`, a business loan `business_owner`). A stored figure is kept.
+  readonly employmentBuckets = ['salaried', 'self_employed'] as const;
   readonly dbrByEmployment = signal<Record<string, string>>({});
 
   protected employmentBucketLabel(bucket: string): string {
@@ -7696,6 +7557,12 @@ export class BankProgramFormPage implements OnInit {
     return m ? { labelEn: m.labelEn, labelAr: m.labelAr } : null;
   }
 
+  /** The picked catalog name's English label — what a program with no name of its own saves. */
+  private catalogLabelEn(id: { programNameKey: string | null }): string {
+    const key = id.programNameKey;
+    return this.programNameMembers().find((m) => m.key === key)?.labelEn ?? key ?? '';
+  }
+
   /** Fill a display name from the catalog, unless the bank has made it its own. */
   private seedFriendlyName(control: FormControl<string | null>, label: string): void {
     if (followsCatalogName(control.value, this.lastPickedNameLabels())) {
@@ -8806,7 +8673,8 @@ export class BankProgramFormPage implements OnInit {
     return {
       bankName: id.bankName,
       ...(this.selectedBankId() ? { bankId: this.selectedBankId()! } : {}),
-      friendlyName: id.friendlyName,
+      // Off the form: the catalog name, unless the program already carries one of its own.
+      friendlyName: id.friendlyName.trim() !== '' ? id.friendlyName : this.catalogLabelEn(id),
       friendlyNameAr: id.friendlyNameAr ?? undefined,
       programNameKey: id.programNameKey,
       programType: id.programType,
