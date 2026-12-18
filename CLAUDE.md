@@ -221,6 +221,10 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-18 v37.3.1 — the app's dark mode reads well (new `text.accentLabel` token, dark text / primary / error tones lifted, navy sheet backdrop) and Arabic draws in the bundled IBM Plex Sans Arabic instead of iOS's Geeza Pro fallback.
+
+- 2026-12-17 v37.3.0 — the app follows the dashboard end to end: category → income type → program → its questions (nested answers filtered, e.g. brand → model) → the top 3 offers → the bank's documents uploaded per offer (new documents screen, Send only when all are in) → sent; animated transitions; test products / methods / fixed questions removed.
+
 - 2026-12-17 v37.2.6 — a surrogate method's steps show a live preview of the amounts table (rows from the main question, columns from the second), choices are cards with an example, step 3 asks Yes / No first, groups show their counts with "Put them in one group".
 
 - 2026-12-17 v37.2.5 — `/surrogate-methods` is one table (Method + its question · Calculation · Second question · Used by), the row opens the method, Edit / Delete in a ⋯ menu; calmer type and a soft tint per calculation family (tables / ranges / arithmetic).

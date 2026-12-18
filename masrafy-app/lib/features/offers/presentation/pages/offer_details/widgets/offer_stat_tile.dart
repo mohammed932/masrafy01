@@ -41,7 +41,7 @@ class OfferStatTile extends StatelessWidget {
           Text(
             label.toUpperCase(),
             style: text.caption.copyWith(
-              color: colors.primary.border,
+              color: colors.text.accentLabel,
               fontWeight: FontWeight.w700,
               fontSize: 10.sp,
               letterSpacing: 0.7,
@@ -59,7 +59,7 @@ class OfferStatTile extends StatelessWidget {
           Text(
             caption,
             style: text.caption.copyWith(
-              color: colors.primary.border,
+              color: colors.text.accentLabel,
               fontSize: 11.sp,
             ),
           ),

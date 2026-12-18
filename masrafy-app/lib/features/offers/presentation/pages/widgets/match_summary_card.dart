@@ -47,7 +47,7 @@ class MatchSummaryCard extends StatelessWidget {
                   Text(
                     rows[i].label,
                     style: text.bodySmall.semiBold().copyWith(
-                          color: colors.primary.border,
+                          color: colors.text.accentLabel,
                         ),
                   ),
                   // Values used to be short money strings; a bank program name

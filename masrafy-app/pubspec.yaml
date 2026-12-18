@@ -128,3 +128,17 @@ flutter:
     - resources/images/home/
     - resources/icons/nav/
     - resources/icons/social/
+
+  # Arabic face (SIL OFL 1.1 — resources/fonts/ibm_plex_sans_arabic/OFL.txt).
+  # Without a bundled Arabic font iOS fell back to Geeza Pro.
+  fonts:
+    - family: IBM Plex Sans Arabic
+      fonts:
+        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf
+          weight: 700

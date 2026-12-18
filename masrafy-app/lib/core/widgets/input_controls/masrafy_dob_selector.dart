@@ -54,7 +54,7 @@ class MasrafyDobSelector extends StatelessWidget {
         Text(
           label.toUpperCase(),
           style: text.caption.semiBold().copyWith(
-                color: colors.primary.main,
+                color: colors.primary.text,
                 letterSpacing: 0.66,
               ),
         ),

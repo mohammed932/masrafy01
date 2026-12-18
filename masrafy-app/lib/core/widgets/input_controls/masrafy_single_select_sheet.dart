@@ -55,7 +55,11 @@ Future<T?> showMasrafySingleSelectSheet<T>({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x80333333),
+    // A grey wash lifts a dark page instead of dimming it: dark uses the
+    // theme's black mask, light keeps its grey.
+    barrierColor: theme.brightness == Brightness.dark
+        ? theme.bg.mask
+        : const Color(0x80333333),
     builder: (_) => MasrafyColorThemeProvider(
       theme: theme,
       child: _SingleSelectSheet<T>(
@@ -344,6 +348,11 @@ class _RadioDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
+    // On navy the border token is ~1.5:1 — an empty ring has to be findable,
+    // so dark draws it in the icon tone (light keeps its hairline).
+    final ring = colors.brightness == Brightness.dark
+        ? colors.icon.main
+        : colors.border.main;
     return Container(
       width: 16.r,
       height: 16.r,
@@ -351,7 +360,7 @@ class _RadioDot extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: isSelected ? colors.primary.main : colors.border.main,
+          color: isSelected ? colors.primary.text : ring,
           width: isSelected ? 1.5 : 1,
         ),
       ),
@@ -361,7 +370,7 @@ class _RadioDot extends StatelessWidget {
               height: 8.r,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: colors.primary.main,
+                color: colors.primary.text,
               ),
             )
           : const SizedBox.shrink(),

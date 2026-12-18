@@ -4567,6 +4567,78 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هذا البنك لا يقدم هذا البرنامج حاليًا.'**
   String get results_unavailable_product_retired;
+
+  /// No description provided for @offer_docs_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'ارفع مستنداتك'**
+  String get offer_docs_title;
+
+  /// No description provided for @offer_docs_subtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج البنك هذه الأوراق لمراجعة طلبك.'**
+  String get offer_docs_subtitle;
+
+  /// No description provided for @offer_docs_section.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستندات {bank}'**
+  String offer_docs_section(String bank);
+
+  /// No description provided for @offer_docs_progress.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم رفع {done} من {total}'**
+  String offer_docs_progress(int done, int total);
+
+  /// No description provided for @offer_docs_tap_to_upload.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط لالتقاط صورة أو اختيار واحدة'**
+  String get offer_docs_tap_to_upload;
+
+  /// No description provided for @offer_docs_uploading.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ الرفع…'**
+  String get offer_docs_uploading;
+
+  /// No description provided for @offer_docs_uploaded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم الرفع — اضغط للاستبدال'**
+  String get offer_docs_uploaded;
+
+  /// No description provided for @offer_docs_national_id_on_file.
+  ///
+  /// In ar, this message translates to:
+  /// **'موجودة في ملفك الشخصي'**
+  String get offer_docs_national_id_on_file;
+
+  /// No description provided for @offer_docs_source_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف مستندًا'**
+  String get offer_docs_source_title;
+
+  /// No description provided for @offer_docs_submit.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسل طلبي'**
+  String get offer_docs_submit;
+
+  /// No description provided for @offer_docs_pending_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ارفع كل المستندات لإرسال طلبك.'**
+  String get offer_docs_pending_hint;
+
+  /// No description provided for @offer_top_matches_note.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =1{أفضل عرض يناسب ما طلبته.} =2{أفضل عرضين لك، بالترتيب الذي اخترته.} other{أفضل {count} عروض لك، بالترتيب الذي اخترته.}}'**
+  String offer_top_matches_note(int count);
 }
 
 class _AppLocalizationsDelegate

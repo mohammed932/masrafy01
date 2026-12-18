@@ -169,7 +169,7 @@ class _OtpView extends StatelessWidget {
                               Text(
                                 l.otp_enter_code,
                                 style: text.caption.semiBold().copyWith(
-                                      color: colors.primary.main,
+                                      color: colors.primary.text,
                                       letterSpacing: 0.9,
                                     ),
                               ),
@@ -200,7 +200,7 @@ class _OtpView extends StatelessWidget {
                                         text: _formatCountdown(
                                             state.secondsRemaining),
                                         style: text.bodySmall.bold().copyWith(
-                                            color: colors.primary.main),
+                                            color: colors.primary.text),
                                       ),
                                     ]),
                                   )
@@ -236,7 +236,7 @@ class _OtpView extends StatelessWidget {
                                 child: Text(
                                   l.otp_didnt_receive,
                                   style: text.caption.semiBold().copyWith(
-                                        color: colors.primary.main,
+                                        color: colors.primary.text,
                                         letterSpacing: 0.8,
                                       ),
                                 ),

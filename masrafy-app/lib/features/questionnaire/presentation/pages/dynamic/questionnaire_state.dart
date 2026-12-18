@@ -115,6 +115,46 @@ class QuestionnaireState with _$QuestionnaireState {
     return true;
   }
 
+  /// [answers] minus any pick no longer offered because the answer it follows
+  /// changed — a car model left behind when the brand moves, and the brand when
+  /// the car category does. Repeated to a fixpoint so a cleared brand clears its
+  /// model too — so a model is never sent beside a brand it does not belong to,
+  /// and the field asks again instead of keeping a pick it no longer lists.
+  Map<String, QuestionAnswer> withoutStaleDependentPicks(
+    Map<String, QuestionAnswer> answers,
+  ) {
+    final dependents = [
+      for (final group in groups)
+        for (final question in group.questions)
+          if (question.optionsDependOn != null) question,
+    ];
+    if (dependents.isEmpty) return answers;
+    final out = {...answers};
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final question in dependents) {
+        final answer = out[question.code];
+        if (answer == null) continue;
+        final offered = {
+          for (final option in question.optionsFor(out)) option.code,
+        };
+        final kept = [
+          for (final code in answer.pickedOptionCodes)
+            if (offered.contains(code)) code,
+        ];
+        if (kept.length == answer.pickedOptionCodes.length) continue;
+        changed = true;
+        if (answer is MultiChoiceAnswer && kept.isNotEmpty) {
+          out[question.code] = MultiChoiceAnswer(List.unmodifiable(kept));
+        } else {
+          out.remove(question.code);
+        }
+      }
+    }
+    return out;
+  }
+
   /// Answers restricted to currently-visible questions across all groups, so a
   /// stale answer for a now-hidden question is never submitted to the backend.
   Map<String, QuestionAnswer> get visibleAnswers {

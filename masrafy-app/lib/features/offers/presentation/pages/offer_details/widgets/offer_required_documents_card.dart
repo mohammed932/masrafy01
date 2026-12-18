@@ -29,7 +29,7 @@ class OfferRequiredDocumentsCard extends StatelessWidget {
         Text(
           l.match_preview_required_documents.toUpperCase(),
           style: text.bodySmall.copyWith(
-            color: colors.primary.border,
+            color: colors.text.accentLabel,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.9,
           ),
@@ -59,7 +59,7 @@ class OfferRequiredDocumentsCard extends StatelessWidget {
                           Icon(
                             Icons.description_outlined,
                             size: 18.r,
-                            color: colors.primary.main,
+                            color: colors.primary.text,
                           ),
                           Gap(10.w),
                           Expanded(

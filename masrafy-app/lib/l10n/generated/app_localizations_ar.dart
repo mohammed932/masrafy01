@@ -2460,4 +2460,53 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get results_unavailable_product_retired =>
       'هذا البنك لا يقدم هذا البرنامج حاليًا.';
+
+  @override
+  String get offer_docs_title => 'ارفع مستنداتك';
+
+  @override
+  String get offer_docs_subtitle => 'يحتاج البنك هذه الأوراق لمراجعة طلبك.';
+
+  @override
+  String offer_docs_section(String bank) {
+    return 'مستندات $bank';
+  }
+
+  @override
+  String offer_docs_progress(int done, int total) {
+    return 'تم رفع $done من $total';
+  }
+
+  @override
+  String get offer_docs_tap_to_upload => 'اضغط لالتقاط صورة أو اختيار واحدة';
+
+  @override
+  String get offer_docs_uploading => 'جارٍ الرفع…';
+
+  @override
+  String get offer_docs_uploaded => 'تم الرفع — اضغط للاستبدال';
+
+  @override
+  String get offer_docs_national_id_on_file => 'موجودة في ملفك الشخصي';
+
+  @override
+  String get offer_docs_source_title => 'أضف مستندًا';
+
+  @override
+  String get offer_docs_submit => 'أرسل طلبي';
+
+  @override
+  String get offer_docs_pending_hint => 'ارفع كل المستندات لإرسال طلبك.';
+
+  @override
+  String offer_top_matches_note(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أفضل $count عروض لك، بالترتيب الذي اخترته.',
+      two: 'أفضل عرضين لك، بالترتيب الذي اخترته.',
+      one: 'أفضل عرض يناسب ما طلبته.',
+    );
+    return '$_temp0';
+  }
 }

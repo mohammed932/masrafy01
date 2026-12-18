@@ -22,6 +22,8 @@ import 'package:app/core/widgets/slivers/masrafy_sliver_gradient_header_delegate
 import 'package:app/l10n/generated/app_localizations.dart';
 
 import '../../models/match_results_args.dart';
+import '../offer_documents/cubit/offer_documents/offer_documents_cubit.dart'
+    show kProfileHeldDocumentKeys;
 import '../widgets/match_summary_card.dart';
 import 'cubit/application_offer/application_offer_cubit.dart';
 import 'cubit/national_id_status/national_id_status_cubit.dart';

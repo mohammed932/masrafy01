@@ -139,7 +139,7 @@ class _PhoneVerificationView extends StatelessWidget {
                             Text(
                               l.phone_verification_title,
                               style: text.caption.semiBold().copyWith(
-                                    color: colors.primary.main,
+                                    color: colors.primary.text,
                                     letterSpacing: 0.9,
                                   ),
                             ),

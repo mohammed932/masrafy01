@@ -293,7 +293,7 @@ class _OtpStep extends StatelessWidget {
             Text(
               l.otp_enter_code,
               style: text.caption.semiBold().copyWith(
-                    color: colors.primary.main,
+                    color: colors.primary.text,
                     letterSpacing: 0.9,
                   ),
             ),
@@ -324,7 +324,7 @@ class _OtpStep extends StatelessWidget {
                       text: formatCountdown(state.secondsRemaining),
                       style: text.bodySmall
                           .bold()
-                          .copyWith(color: colors.primary.main),
+                          .copyWith(color: colors.primary.text),
                     ),
                   ]),
                 )

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -45,8 +46,14 @@ class MasrafyApp extends StatelessWidget {
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
                 locale: localeState.locale,
-                theme: _buildTheme(const MasrafyLightTheme()),
-                darkTheme: _buildTheme(const MasrafyDarkTheme()),
+                theme: _buildTheme(
+                  const MasrafyLightTheme(),
+                  localeState.languageCode,
+                ),
+                darkTheme: _buildTheme(
+                  const MasrafyDarkTheme(),
+                  localeState.languageCode,
+                ),
                 themeMode: _materialThemeMode(state.mode),
                 routerConfig: router.config(
                   navigatorObservers: () => [BiometricColdStartObserver()],
@@ -85,7 +92,13 @@ ThemeMode _materialThemeMode(ColorThemes mode) => switch (mode) {
 /// Builds Material's [ThemeData] from a [MasrafyColorTheme] so framework
 /// widgets (text fields, dialogs, ripples) stay on-brand, and registers the
 /// [MasrafyTextTheme] extension consumed via `MasrafyTextTheme.of(context)`.
-ThemeData _buildTheme(MasrafyColorTheme colors) {
+///
+/// [languageCode] picks the face: Arabic gets the bundled IBM Plex Sans
+/// Arabic, on the extension AND on Material's text themes so a bare `Text`
+/// or a `TextField` draws in it too. English is left as it was.
+ThemeData _buildTheme(MasrafyColorTheme colors, String languageCode) {
+  final family = MasrafyFontFamily.forLanguage(languageCode);
+  final isArabic = identical(family, MasrafyFontFamily.arabic);
   final scheme = ColorScheme.fromSeed(
     seedColor: colors.primary.main,
     brightness: colors.brightness,
@@ -99,6 +112,7 @@ ThemeData _buildTheme(MasrafyColorTheme colors) {
   return ThemeData(
     useMaterial3: true,
     brightness: colors.brightness,
+    fontFamily: isArabic ? family.main : null,
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.bg.layout,
     appBarTheme: AppBarTheme(
@@ -111,6 +125,16 @@ ThemeData _buildTheme(MasrafyColorTheme colors) {
     ),
     iconTheme: IconThemeData(color: colors.icon.main),
     dividerColor: colors.border.split,
-    extensions: const [MasrafyTextTheme.standard],
+    // One motion language for every pushed screen: the native slide (with its
+    // swipe-back) on iOS, a fade-through-forwards on Android. Applies to every
+    // plain `AutoRoute`; the gate routes keep their own cross-fade.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    extensions: [MasrafyTextTheme.standard.copyWith(fontFamily: family)],
   );
 }

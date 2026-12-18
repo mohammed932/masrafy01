@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// Fades + lifts one choice card into place, [index] slots after the one above.
+/// Fades + lifts one item into place, [index] slots after the one above —
+/// the shared entrance for wizard choices, questions, offer cards and document
+/// rows (promoted from loan setup on its second use, Principle XXXIII).
 ///
 /// A controller-free stagger: each child owns a [TweenAnimationBuilder] whose
 /// duration is the shared travel time plus its own offset, so the list resolves
@@ -14,8 +16,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 /// [TweenAnimationBuilder] is built when the step changes and the existing one is
 /// reused (already at 1.0) when a tap rebuilds the same step. Without that key
 /// every selection would re-run the entrance under the customer's finger.
-class LoanSetupStagger extends StatelessWidget {
-  const LoanSetupStagger({
+class MasrafyStaggerIn extends StatelessWidget {
+  const MasrafyStaggerIn({
     super.key,
     required this.index,
     required this.child,

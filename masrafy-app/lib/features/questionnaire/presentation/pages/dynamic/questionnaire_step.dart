@@ -7,6 +7,7 @@ import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/utils/grouped_number_input_formatter.dart';
+import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_metrics.dart';
 import 'package:app/core/widgets/input_controls/masrafy_multi_select_field.dart';
 import 'package:app/core/widgets/input_controls/masrafy_select_field.dart';
@@ -53,22 +54,38 @@ class QuestionnaireStep extends StatelessWidget {
       stepIndex: stepIndex,
       totalSteps: state.totalSteps,
       onBack: onBack,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < questions.length; i++) ...[
-            if (i > 0) Gap(20.h),
-            _QuestionField(
+      // Grows and shrinks smoothly as an answer opens or closes follow-ups,
+      // instead of the fields below jumping.
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: AlignmentDirectional.topStart,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < questions.length; i++) ...[
+              if (i > 0) Gap(20.h),
               // Keyed by code so a branch rule that swaps the visible set never
-              // hands one question's text controller to another.
-              key: ValueKey(questions[i].code),
-              question: questions[i],
-              answer: state.answers[questions[i].code],
-              isAr: isAr,
-              isDerived: state.isDerivedObligationsTotal(questions[i]),
-            ),
+              // hands one question's text controller (or its finished entrance)
+              // to another; a follow-up that appears gets its own entrance.
+              MasrafyStaggerIn(
+                key: ValueKey('in-${questions[i].code}'),
+                // A follow-up opened by an answer comes in at once; the step's
+                // own questions cascade on arrival, capped so a long page
+                // never waits on its last field.
+                index: questions[i].enabledWhen != null ? 0 : (i < 8 ? i : 8),
+                child: _QuestionField(
+                  key: ValueKey(questions[i].code),
+                  question: questions[i],
+                  answer: state.answers[questions[i].code],
+                  answers: state.answers,
+                  isAr: isAr,
+                  isDerived: state.isDerivedObligationsTotal(questions[i]),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -81,12 +98,17 @@ class _QuestionField extends StatelessWidget {
     super.key,
     required this.question,
     required this.answer,
+    required this.answers,
     required this.isAr,
     this.isDerived = false,
   });
 
   final QuestionEntity question;
   final QuestionAnswer? answer;
+
+  /// Every answer so far — a question whose options follow an earlier answer
+  /// (car brand ← car category, model ← brand) offers only those filed under it.
+  final Map<String, QuestionAnswer> answers;
   final bool isAr;
 
   /// Computed for the applicant rather than typed by him — currently only the
@@ -98,6 +120,7 @@ class _QuestionField extends StatelessWidget {
     return switch (question.type) {
       QuestionType.singleSelect => _SingleChoiceField(
           question: question,
+          options: question.optionsFor(answers),
           value: answer is SingleChoiceAnswer
               ? (answer! as SingleChoiceAnswer).optionCode
               : null,
@@ -105,6 +128,7 @@ class _QuestionField extends StatelessWidget {
         ),
       QuestionType.multiSelect => _MultiChoiceField(
           question: question,
+          options: question.optionsFor(answers),
           values: answer is MultiChoiceAnswer
               ? (answer! as MultiChoiceAnswer).optionCodes
               : const [],
@@ -139,11 +163,16 @@ class _QuestionField extends StatelessWidget {
 class _SingleChoiceField extends StatelessWidget {
   const _SingleChoiceField({
     required this.question,
+    required this.options,
     required this.value,
     required this.isAr,
   });
 
   final QuestionEntity question;
+
+  /// [QuestionEntity.optionsFor] the current answers — narrowed by an earlier
+  /// answer where the question follows one.
+  final List<QuestionOptionEntity> options;
   final String? value;
   final bool isAr;
 
@@ -152,8 +181,8 @@ class _SingleChoiceField extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final cubit = context.read<QuestionnaireCubit>();
     final label = question.label(isAr);
-    final options = [
-      for (final option in question.options)
+    final items = [
+      for (final option in options)
         MasrafySelectOption<String>(
           value: option.code,
           label: option.label(isAr),
@@ -165,9 +194,9 @@ class _SingleChoiceField extends StatelessWidget {
       helper: question.helper(isAr),
       hint: l.q_dyn_select_hint,
       sheetTitle: label,
-      options: options,
+      options: items,
       value: value,
-      showSearch: options.length > 12,
+      showSearch: items.length > 12,
       searchHint: l.q_common_search_hint,
       onSelected: (code) => cubit.selectOne(question.code, code),
     );
@@ -178,11 +207,13 @@ class _SingleChoiceField extends StatelessWidget {
 class _MultiChoiceField extends StatelessWidget {
   const _MultiChoiceField({
     required this.question,
+    required this.options,
     required this.values,
     required this.isAr,
   });
 
   final QuestionEntity question;
+  final List<QuestionOptionEntity> options;
   final List<String> values;
   final bool isAr;
 
@@ -191,8 +222,8 @@ class _MultiChoiceField extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final cubit = context.read<QuestionnaireCubit>();
     final label = question.label(isAr);
-    final options = [
-      for (final option in question.options)
+    final items = [
+      for (final option in options)
         MasrafyMultiSelectOption<String>(
           value: option.code,
           label: option.label(isAr),
@@ -204,9 +235,9 @@ class _MultiChoiceField extends StatelessWidget {
       helper: question.helper(isAr),
       hint: l.q_dyn_select_many_hint,
       sheetTitle: label,
-      options: options,
+      options: items,
       values: values,
-      showSearch: options.length > 12,
+      showSearch: items.length > 12,
       searchHint: l.q_common_search_hint,
       applyLabel: l.q_common_save,
       cancelLabel: l.q_common_cancel,

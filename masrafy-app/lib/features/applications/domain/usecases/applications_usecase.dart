@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 
 import 'package:app/core/architecture/base_usecase.dart';
 import 'package:app/core/result/failure.dart';
+import 'package:app/features/applications/data/models/request/application_document_upload_request.dart';
 import 'package:app/features/applications/domain/entities/application_summary_entity.dart';
 import 'package:app/features/applications/domain/repositories/applications_repository.dart';
 
@@ -16,4 +17,9 @@ class ApplicationsUseCase extends BaseUseCase<ApplicationsRepository> {
 
   Future<Either<Failure, ApplicationSummaryEntity>> get(String applicationId) =>
       repository.get(applicationId);
+
+  Future<Either<Failure, String>> uploadDocument(
+    UploadApplicationDocumentRequest request,
+  ) =>
+      repository.uploadDocument(request);
 }

@@ -131,7 +131,9 @@ const masrafyPrimaryDark = MasrafyBrandTone(
   borderHover: Color(0xFF2B3872),
   hover: Color(0xFF7A81BE),
   active: Color(0xFF283382),
-  text: Color(0xFF4D57A8),
+  // Lifted from main (#4D57A8, ≈ 2.6:1 on its own bg) so a primary label
+  // (chip, badge) reads on navy: ≈ 6:1.
+  text: Color(0xFF8E9BCF),
   textHover: Color(0xFF7A81BE),
   textActive: Color(0xFF283382),
   outline: Color(0x264D57A8),
@@ -247,7 +249,9 @@ const masrafyErrorDark = MasrafyBrandTone(
   borderHover: Color(0xFF651415),
   hover: Color(0xFFE16C6E),
   active: Color(0xFFD3292C),
-  text: Color(0xFFD84345),
+  // Lifted from main (≈ 4.2:1 on navy) to the hover tone (≈ 5.4:1): an error
+  // message has to read.
+  text: Color(0xFFE16C6E),
   textHover: Color(0xFFE16C6E),
   textActive: Color(0xFFD3292C),
   outline: Color(0x26D3292C),

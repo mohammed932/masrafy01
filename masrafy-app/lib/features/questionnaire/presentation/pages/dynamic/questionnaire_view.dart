@@ -126,8 +126,8 @@ class _QuestionnaireBodyState extends State<_QuestionnaireBody> {
         if (_controller.hasClients) {
           _controller.animateToPage(
             state.stepIndex,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
           );
         }
       },

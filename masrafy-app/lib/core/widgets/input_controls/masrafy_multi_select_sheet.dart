@@ -40,7 +40,11 @@ Future<List<T>?> showMasrafyMultiSelectSheet<T>({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    barrierColor: const Color(0x80333333),
+    // A grey wash lifts a dark page instead of dimming it: dark uses the
+    // theme's black mask, light keeps its grey.
+    barrierColor: theme.brightness == Brightness.dark
+        ? theme.bg.mask
+        : const Color(0x80333333),
     builder: (_) => MasrafyColorThemeProvider(
       theme: theme,
       child: _MultiSelectSheet<T>(
@@ -395,7 +399,12 @@ class _Checkbox extends StatelessWidget {
             ? colors.primary.main.withValues(alpha: 0.4)
             : colors.primary.main)
         : Colors.transparent;
-    final borderColor = isSelected ? fill : colors.border.main;
+    // Same reason as the single-select ring: dark's hairline vanishes on navy.
+    final borderColor = isSelected
+        ? fill
+        : (colors.brightness == Brightness.dark
+            ? colors.icon.main
+            : colors.border.main);
 
     return Container(
       width: 16.r,

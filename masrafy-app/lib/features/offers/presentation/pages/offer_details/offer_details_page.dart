@@ -365,7 +365,7 @@ class _OfferDetailsView extends StatelessWidget {
                     Text(
                       l.offer_fees_title.toUpperCase(),
                       style: text.bodySmall.copyWith(
-                        color: colors.primary.border,
+                        color: colors.text.accentLabel,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.9,
                       ),
@@ -422,8 +422,9 @@ class _OfferDetailsView extends StatelessWidget {
                         // reached only when the local pre-check
                         // couldn't answer (status still loading, or
                         // the read failed). Same warning, same
-                        // destination, so the two can't drift.
-                        _promptForNationalId(ctx);
+                        // destination, so the two can't drift. The
+                        // documents were collected before this select.
+                        _promptForNationalId(ctx, thenDocuments: false);
                       } else if (state.needsProfile) {
                         ctx.router.push(CompleteProfileRoute());
                       } else if (state.isError) {
@@ -496,7 +497,10 @@ class _OfferDetailsView extends StatelessWidget {
   /// Warns before the National ID gate takes the user off this screen, then —
   /// on confirm — collects the missing sides and resumes the apply. Both the
   /// local pre-check and the server's `NATIONAL_ID_REQUIRED` land here.
-  Future<void> _promptForNationalId(BuildContext context) async {
+  Future<void> _promptForNationalId(
+    BuildContext context, {
+    bool thenDocuments = true,
+  }) async {
     final l = AppLocalizations.of(context);
     final id = context.read<NationalIdStatusCubit>().state;
     final confirmed = await MasrafyDocumentsRequiredDialog.show(
@@ -520,7 +524,10 @@ class _OfferDetailsView extends StatelessWidget {
     // Re-read either way: the user may have uploaded one side and backed out,
     // and the tile must not keep claiming otherwise.
     context.read<NationalIdStatusCubit>().load();
-    if (done == true) {
+    if (done != true) return;
+    if (thenDocuments) {
+      await _collectDocumentsThenSelect(context);
+    } else {
       context
           .read<SelectOfferCubit>()
           .select(offer.applicationId, offer.bankOfferId);
@@ -535,6 +542,31 @@ class _OfferDetailsView extends StatelessWidget {
     if (context.read<NationalIdStatusCubit>().state.blocksApply) {
       _promptForNationalId(context);
       return;
+    }
+    _collectDocumentsThenSelect(context);
+  }
+
+  /// The bank's own papers come next: every document the offer lists (the
+  /// National ID aside — it lives on the profile) is uploaded against the
+  /// application before it is sent. Backing out of that screen sends nothing;
+  /// an offer that lists no other paper goes straight on.
+  Future<void> _collectDocumentsThenSelect(BuildContext context) async {
+    final needsUpload = offer.requiredDocuments
+        .any((key) => !kProfileHeldDocumentKeys.contains(key));
+    if (needsUpload) {
+      final done = await context.router.push<bool>(
+        OfferDocumentsRoute(
+          applicationId: offer.applicationId,
+          // Masked like every offer screen (MasrafyPartnerBankHeading): the
+          // real bank is not named before the application goes through us.
+          bankLabel: MasrafyPartnerBankHeading.labelFor(
+            AppLocalizations.of(context),
+            offer.rank,
+          ),
+          requiredDocuments: offer.requiredDocuments,
+        ),
+      );
+      if (done != true || !context.mounted) return;
     }
     context
         .read<SelectOfferCubit>()

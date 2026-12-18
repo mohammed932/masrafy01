@@ -44,6 +44,8 @@ import 'package:app/features/offers/presentation/models/match_results_args.dart'
     as _i30;
 import 'package:app/features/offers/presentation/pages/offer_details/offer_details.imports.dart'
     as _i14;
+import 'package:app/features/offers/presentation/pages/offer_documents/offer_documents.imports.dart'
+    as _i34;
 import 'package:app/features/offers/presentation/pages/results/results.imports.dart'
     as _i12;
 import 'package:app/features/onboarding/presentation/pages/onboarding/onboarding.imports.dart'
@@ -565,6 +567,64 @@ class OfferDetailsRouteArgs {
   @override
   String toString() {
     return 'OfferDetailsRouteArgs{key: $key, applicationId: $applicationId, offer: $offer, summary: $summary}';
+  }
+}
+
+/// generated route for
+/// [_i34.OfferDocumentsPage]
+class OfferDocumentsRoute extends _i25.PageRouteInfo<OfferDocumentsRouteArgs> {
+  OfferDocumentsRoute({
+    _i26.Key? key,
+    required String applicationId,
+    required String bankLabel,
+    required List<String> requiredDocuments,
+    List<_i25.PageRouteInfo>? children,
+  }) : super(
+         OfferDocumentsRoute.name,
+         args: OfferDocumentsRouteArgs(
+           key: key,
+           applicationId: applicationId,
+           bankLabel: bankLabel,
+           requiredDocuments: requiredDocuments,
+         ),
+         initialChildren: children,
+       );
+
+  static const String name = 'OfferDocumentsRoute';
+
+  static _i25.PageInfo page = _i25.PageInfo(
+    name,
+    builder: (data) {
+      final args = data.argsAs<OfferDocumentsRouteArgs>();
+      return _i34.OfferDocumentsPage(
+        key: args.key,
+        applicationId: args.applicationId,
+        bankLabel: args.bankLabel,
+        requiredDocuments: args.requiredDocuments,
+      );
+    },
+  );
+}
+
+class OfferDocumentsRouteArgs {
+  const OfferDocumentsRouteArgs({
+    this.key,
+    required this.applicationId,
+    required this.bankLabel,
+    required this.requiredDocuments,
+  });
+
+  final _i26.Key? key;
+
+  final String applicationId;
+
+  final String bankLabel;
+
+  final List<String> requiredDocuments;
+
+  @override
+  String toString() {
+    return 'OfferDocumentsRouteArgs{key: $key, applicationId: $applicationId, bankLabel: $bankLabel, requiredDocuments: $requiredDocuments}';
   }
 }
 

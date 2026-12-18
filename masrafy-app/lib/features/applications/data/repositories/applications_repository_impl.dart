@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 
 import 'package:app/core/result/failure.dart';
 import 'package:app/core/utils/api_handler.dart';
+import 'package:app/features/applications/data/models/request/application_document_upload_request.dart';
 import 'package:app/features/applications/domain/entities/application_summary_entity.dart';
 import 'package:app/features/applications/domain/repositories/applications_repository.dart';
 
@@ -28,5 +29,32 @@ class ApplicationsRepositoryImpl extends ApplicationsRepository {
       () => remoteDataSource.getApplication(applicationId),
     );
     return result.map((m) => m.toEntity());
+  }
+
+  @override
+  Future<Either<Failure, String>> uploadDocument(
+    UploadApplicationDocumentRequest request,
+  ) {
+    return ApiHandler.callApi(() async {
+      final ticket = await remoteDataSource.requestDocumentUploadUrl(
+        request.applicationId,
+        ApplicationDocUploadUrlRequest(
+          documentType: request.documentType,
+          mimeType: request.contentType,
+          sizeBytes: request.bytes.length,
+          originalFilename: request.filename,
+        ),
+      );
+      await remoteDataSource.uploadDocumentBytes(
+        ticket.uploadUrl,
+        request.bytes,
+        contentType: request.contentType,
+      );
+      await remoteDataSource.confirmDocumentUpload(
+        request.applicationId,
+        ticket.documentId,
+      );
+      return ticket.documentId;
+    });
   }
 }

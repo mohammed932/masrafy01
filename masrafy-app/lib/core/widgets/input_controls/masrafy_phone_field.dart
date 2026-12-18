@@ -257,7 +257,7 @@ class _Label extends StatelessWidget {
         uppercase ? text.toUpperCase() : text,
         style: uppercase
             ? texts.caption.semiBold().copyWith(
-                  color: colors.primary.main,
+                  color: colors.primary.text,
                   letterSpacing: 0.66,
                 )
             : texts.body.regular().copyWith(color: colors.text.primary),

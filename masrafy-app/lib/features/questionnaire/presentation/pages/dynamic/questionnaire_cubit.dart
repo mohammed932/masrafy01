@@ -81,7 +81,7 @@ class QuestionnaireCubit extends Cubit<QuestionnaireState> {
       next[questionCode] = answer;
     }
     _syncObligationsTotal(next);
-    emit(state.copyWith(answers: next));
+    emit(state.copyWith(answers: state.withoutStaleDependentPicks(next)));
   }
 
   /// Keep the derived obligations total in step with the per-debt answers.

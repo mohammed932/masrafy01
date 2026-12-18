@@ -95,6 +95,7 @@ class QuestionModel {
     this.enabledWhen,
     this.numeric,
     this.text,
+    this.optionsDependOn,
   });
 
   factory QuestionModel.fromJson(Map<String, dynamic> json) {
@@ -122,6 +123,12 @@ class QuestionModel {
       text: rawText is Map<String, dynamic>
           ? TextRulesModel.fromJson(rawText)
           : null,
+      // v36.4.0 — present only on a question whose answers follow an earlier
+      // answer; an empty string reads as absent.
+      optionsDependOn: switch (json['optionsDependOn']) {
+        final String code when code.isNotEmpty => code,
+        _ => null,
+      },
       options: rawOptions is List
           ? rawOptions
               .whereType<Map<String, dynamic>>()
@@ -145,6 +152,7 @@ class QuestionModel {
   final QuestionEnabledWhenModel? enabledWhen;
   final NumericRulesModel? numeric;
   final TextRulesModel? text;
+  final String? optionsDependOn;
   final List<QuestionOptionModel> options;
 
   QuestionEntity toEntity() => QuestionEntity(
@@ -159,6 +167,7 @@ class QuestionModel {
         enabledWhen: enabledWhen?.toEntity(),
         numeric: numeric?.toEntity(),
         text: text?.toEntity(),
+        optionsDependOn: optionsDependOn,
         options: options.map((o) => o.toEntity()).toList()
           ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)),
       );
@@ -225,6 +234,7 @@ class QuestionOptionModel {
     required this.labelAr,
     required this.labelEn,
     required this.displayOrder,
+    this.parentCode,
   });
 
   factory QuestionOptionModel.fromJson(Map<String, dynamic> json) {
@@ -233,6 +243,10 @@ class QuestionOptionModel {
       labelAr: json['labelAr'] as String? ?? '',
       labelEn: json['labelEn'] as String? ?? '',
       displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+      parentCode: switch (json['parentCode']) {
+        final String code when code.isNotEmpty => code,
+        _ => null,
+      },
     );
   }
 
@@ -240,12 +254,14 @@ class QuestionOptionModel {
   final String labelAr;
   final String labelEn;
   final int displayOrder;
+  final String? parentCode;
 
   QuestionOptionEntity toEntity() => QuestionOptionEntity(
         code: code,
         labelAr: labelAr,
         labelEn: labelEn,
         displayOrder: displayOrder,
+        parentCode: parentCode,
       );
 }
 

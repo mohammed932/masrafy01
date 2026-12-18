@@ -31,8 +31,13 @@ class MatchingResultsCubit extends Cubit<MatchingResultsState> {
     result.fold(
       (err) => emit(state.copyWith(status: RequestState.error, error: err)),
       (entity) {
+        // The applicant sees their TOP [kMaxOffersShown] — the engine's own order
+        // (`rankIndex`, their priority answer first), cut, never re-sorted here.
+        final shown = entity.offers.length > kMaxOffersShown
+            ? kMaxOffersShown
+            : entity.offers.length;
         final offers = <MatchOffer>[
-          for (var i = 0; i < entity.offers.length; i++)
+          for (var i = 0; i < shown; i++)
             MatchOffer.fromEntity(
               entity.offers[i],
               applicationId: entity.applicationId,

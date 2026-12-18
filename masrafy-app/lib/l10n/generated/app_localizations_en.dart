@@ -2507,4 +2507,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get results_unavailable_product_retired =>
       'This bank is not offering this program right now.';
+
+  @override
+  String get offer_docs_title => 'Upload your documents';
+
+  @override
+  String get offer_docs_subtitle =>
+      'The bank needs these papers to review your application.';
+
+  @override
+  String offer_docs_section(String bank) {
+    return 'Documents for $bank';
+  }
+
+  @override
+  String offer_docs_progress(int done, int total) {
+    return '$done of $total uploaded';
+  }
+
+  @override
+  String get offer_docs_tap_to_upload => 'Tap to take a photo or choose one';
+
+  @override
+  String get offer_docs_uploading => 'Uploading…';
+
+  @override
+  String get offer_docs_uploaded => 'Uploaded — tap to replace';
+
+  @override
+  String get offer_docs_national_id_on_file => 'On file from your profile';
+
+  @override
+  String get offer_docs_source_title => 'Add a document';
+
+  @override
+  String get offer_docs_submit => 'Send my application';
+
+  @override
+  String get offer_docs_pending_hint =>
+      'Upload every document to send your application.';
+
+  @override
+  String offer_top_matches_note(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your best $count matches, in the order you asked for.',
+      one: 'Your best match for what you asked.',
+    );
+    return '$_temp0';
+  }
 }

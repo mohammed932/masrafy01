@@ -7,7 +7,7 @@ import 'package:app/core/widgets/cards/masrafy_choice_card.dart';
 import 'package:app/features/loan_setup/domain/enums/income_type.dart';
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/cubit/loan_setup/loan_setup_cubit.dart';
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/loan_setup_labels.dart';
-import 'package:app/features/loan_setup/presentation/pages/loan_setup/widgets/loan_setup_stagger.dart';
+import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/widgets/loan_setup_step_scaffold.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 
@@ -47,7 +47,7 @@ class LoanSetupIncomeStep extends StatelessWidget {
         children: [
           for (var i = 0; i < options.length; i++) ...[
             if (i > 0) Gap(12.h),
-            LoanSetupStagger(
+            MasrafyStaggerIn(
               index: i,
               child: MasrafyChoiceCard(
                 title: incomeTypeLabel(l, options[i].programType),

@@ -76,7 +76,7 @@ class PastApplicationCard extends StatelessWidget {
                 child: _KpiCell(
                   label: l.results_monthly,
                   value: NumberFormat.decimalPattern().format(offer.monthly),
-                  valueColor: colors.primary.border,
+                  valueColor: colors.text.accentLabel,
                 ),
               ),
               Gap(8.w),
@@ -84,7 +84,7 @@ class PastApplicationCard extends StatelessWidget {
                 child: _KpiCell(
                   label: l.results_total,
                   value: offer.totalLabel,
-                  valueColor: colors.primary.border,
+                  valueColor: colors.text.accentLabel,
                 ),
               ),
             ],
@@ -178,7 +178,7 @@ class _KpiCell extends StatelessWidget {
           Text(
             label,
             style: text.caption.copyWith(
-              color: colors.primary.border,
+              color: colors.text.accentLabel,
               fontSize: 10.sp,
             ),
           ),

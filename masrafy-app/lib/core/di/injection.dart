@@ -76,6 +76,7 @@ import 'package:app/features/offers/presentation/pages/offer_details/cubit/appli
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/national_id_status/national_id_status_cubit.dart';
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/save_offer/save_offer_cubit.dart';
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/select_offer/select_offer_cubit.dart';
+import 'package:app/features/offers/presentation/pages/offer_documents/cubit/offer_documents/offer_documents_cubit.dart';
 import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit_contact/profile_edit_contact_cubit.dart';
 import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit_personal/profile_edit_personal_cubit.dart';
 import 'package:app/features/splash/presentation/pages/splash/cubit/splash/splash_cubit.dart';
@@ -349,6 +350,14 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
   );
   getIt.registerFactory(() => MatchingResultsCubit(getIt<MatchingUseCase>()));
   getIt.registerFactory(() => SelectOfferCubit(getIt<MatchingUseCase>()));
+  // The bank's documents for a chosen offer, uploaded against the application
+  // before select-offer sends it; labels from the required-document registry.
+  getIt.registerFactory(
+    () => OfferDocumentsCubit(
+      getIt<ApplicationsUseCase>(),
+      getIt<PlatformEnumerationsUseCase>(),
+    ),
+  );
   // Offer-details pre-check for the select-offer document gate (v9.1.0) —
   // reads the customer's own document status, hence the auth usecase.
   getIt.registerFactory(

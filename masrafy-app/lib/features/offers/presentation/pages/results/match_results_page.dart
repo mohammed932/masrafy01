@@ -157,6 +157,7 @@ class _ResultsContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final typeLabel = loanTypeLabel(l, args.loanTypeKey);
+    var slot = 0;
     return Column(
       children: [
         // Labelled as the REQUEST, not as the deal: each card below carries its
@@ -164,7 +165,9 @@ class _ResultsContent extends StatelessWidget {
         // program ceiling or the debt-burden cap bites. Unlabelled, this card
         // read as "your loan is 1,000,000 over 6 months" while every card under
         // it said 12 months.
-        MatchSummaryCard(
+        MasrafyStaggerIn(
+          index: slot++,
+          child: MatchSummaryCard(
           rows: [
             (label: l.results_loan_type, value: typeLabel),
             (
@@ -182,14 +185,32 @@ class _ResultsContent extends StatelessWidget {
                 value: l.results_months(args.durationMonths),
               ),
           ],
+          ),
         ),
+        // Only on a live run: a static summary (saved / past) shows its own set.
+        if (args.request != null && offers.isNotEmpty) ...[
+          Gap(18.h),
+          MasrafyStaggerIn(
+            index: slot++,
+            child: Text(
+              l.offer_top_matches_note(offers.length),
+              textAlign: TextAlign.center,
+              style: MasrafyTextTheme.of(context).bodySmall.copyWith(
+                    color: MasrafyColorTheme.of(context).text.secondary,
+                  ),
+            ),
+          ),
+        ],
         for (final offer in offers) ...[
           Gap(25.h),
-          MatchOfferCard(
-            offer: offer,
-            productLabel: typeLabel,
-            onViewOffer: () => context.router.push(
-              OfferDetailsRoute(offer: offer, summary: args),
+          MasrafyStaggerIn(
+            index: slot++,
+            child: MatchOfferCard(
+              offer: offer,
+              productLabel: typeLabel,
+              onViewOffer: () => context.router.push(
+                OfferDetailsRoute(offer: offer, summary: args),
+              ),
             ),
           ),
         ],

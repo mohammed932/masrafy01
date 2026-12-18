@@ -109,7 +109,7 @@ class _BiometricLockView extends StatelessWidget {
                     Icon(
                       Icons.fingerprint,
                       size: 72.r,
-                      color: colors.primary.main,
+                      color: colors.primary.text,
                     ),
                     Gap(24.h),
                     Text(

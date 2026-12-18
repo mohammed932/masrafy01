@@ -44,7 +44,7 @@ class MatchOfferCard extends StatelessWidget {
     // KPI cells: near-white on the top pick, layout grey on the rest.
     final cellColor = topPick ? colors.bg.container : colors.bg.layout;
     // Monthly/Total values read muted on the rest, solid on the top pick.
-    final valueColor = topPick ? colors.textBase : colors.primary.border;
+    final valueColor = topPick ? colors.textBase : colors.text.accentLabel;
 
     // A MASKED bank leads (see MasrafyPartnerBankHeading): neither the bank nor
     // the program name — which often carries the bank's — is shown.
@@ -117,7 +117,7 @@ class MatchOfferCard extends StatelessWidget {
                 NumberFormat.decimalPattern().format(offer.collateralCeiling),
               ),
               style: text.caption.copyWith(
-                color: colors.primary.border,
+                color: colors.text.accentLabel,
                 fontSize: 10.sp,
               ),
             ),
@@ -133,7 +133,7 @@ class MatchOfferCard extends StatelessWidget {
                 NumberFormat.decimalPattern().format(offer.requiredDownPayment),
               ),
               style: text.caption.copyWith(
-                color: colors.primary.border,
+                color: colors.text.accentLabel,
                 fontSize: 10.sp,
               ),
             ),
@@ -143,7 +143,7 @@ class MatchOfferCard extends StatelessWidget {
             Text(
               limit,
               style: text.caption.copyWith(
-                color: colors.primary.border,
+                color: colors.text.accentLabel,
                 fontSize: 10.sp,
               ),
             ),
@@ -204,7 +204,7 @@ class _MaxBorrowBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
-    final accent = emphasised ? colors.success.main : colors.primary.border;
+    final accent = emphasised ? colors.success.main : colors.text.accentLabel;
 
     return Container(
       width: double.infinity,
@@ -219,7 +219,7 @@ class _MaxBorrowBand extends StatelessWidget {
             child: Text(
               label,
               style: text.caption.copyWith(
-                color: colors.primary.border,
+                color: colors.text.accentLabel,
                 fontSize: 10.sp,
               ),
             ),
@@ -266,7 +266,7 @@ class _KpiCell extends StatelessWidget {
           Text(
             label,
             style: text.caption.copyWith(
-              color: colors.primary.border,
+              color: colors.text.accentLabel,
               fontSize: 10.sp,
             ),
           ),

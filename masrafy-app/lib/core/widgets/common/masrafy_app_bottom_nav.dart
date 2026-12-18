@@ -187,7 +187,7 @@ class _NavTabState extends State<_NavTab> {
                           maxLines: 1,
                           style: text.caption.copyWith(
                             fontSize: 10.sp,
-                            color: colors.primary.main,
+                            color: colors.primary.text,
                           ),
                         ),
                       ),

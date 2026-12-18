@@ -13,6 +13,7 @@ class MasrafyTextColors {
     required this.disabled,
     required this.placeholder,
     required this.solid,
+    required this.accentLabel,
   });
 
   final Color primary;
@@ -27,6 +28,12 @@ class MasrafyTextColors {
   final Color placeholder;
   final Color solid;
 
+  /// The brand-tinted eyebrow / caption over a figure ("RATE", "MONTHLY",
+  /// "Requested"). Light keeps the muted azure it always had; dark lifts it to
+  /// a soft periwinkle that reads on navy (≈ 6.8:1) — the border token these
+  /// labels used to borrow is a near-black blue in dark (≈ 1.4:1).
+  final Color accentLabel;
+
   // Light: alpha steps over Midnight Navy (#021331) instead of pure black.
   static const light = MasrafyTextColors(
     primary: Color(0xE6021331),
@@ -40,20 +47,26 @@ class MasrafyTextColors {
     disabled: Color(0x40021331),
     placeholder: Color(0x40021331),
     solid: Color(0xFFFFFFFF),
+    accentLabel: Color(0xFF8099CB),
   );
 
+  // Dark steps are a notch above the light ones' alphas: white on navy loses
+  // more than navy on white, and 45% white sat just under 4.5:1.
   static const dark = MasrafyTextColors(
     primary: Color(0xD9FFFFFF),
     secondary: Color(0xA6FFFFFF),
-    tertiary: Color(0x73FFFFFF),
+    tertiary: Color(0x80FFFFFF),
     quaternary: Color(0x40FFFFFF),
     lightSolid: Color(0xFFFFFFFF),
     heading: Color(0xD9FFFFFF),
     label: Color(0xA6FFFFFF),
-    description: Color(0x73FFFFFF),
-    disabled: Color(0x40FFFFFF),
-    placeholder: Color(0x40FFFFFF),
+    description: Color(0x80FFFFFF),
+    // 35%: still reads as switched off, but the reason under it can be read.
+    disabled: Color(0x59FFFFFF),
+    // 40%, not 25%: a hint must still read on navy (≈ 3.7:1).
+    placeholder: Color(0x66FFFFFF),
     solid: Color(0xFF021331),
+    accentLabel: Color(0xFF8E9BCF),
   );
 
   MasrafyTextColors lerp(MasrafyTextColors other, double t) {
@@ -69,6 +82,8 @@ class MasrafyTextColors {
       disabled: Color.lerp(disabled, other.disabled, t) ?? disabled,
       placeholder: Color.lerp(placeholder, other.placeholder, t) ?? placeholder,
       solid: Color.lerp(solid, other.solid, t) ?? solid,
+      accentLabel:
+          Color.lerp(accentLabel, other.accentLabel, t) ?? accentLabel,
     );
   }
 }

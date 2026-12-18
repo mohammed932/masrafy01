@@ -10,6 +10,21 @@ class MasrafyFontFamily {
     main: 'Inter',
     code: 'Courier Prime',
   );
+
+  /// The bundled Arabic face (pubspec `fonts:`). Its Latin glyphs are IBM
+  /// Plex Sans, so digits, "EGP" and bank codes inside an Arabic line share
+  /// its weight and baseline instead of mixing two faces.
+  static const arabicFace = 'IBM Plex Sans Arabic';
+
+  /// Arabic UI. Before this the Arabic text had no font of its own and iOS
+  /// drew it in Geeza Pro: uneven strokes, cramped joins at body sizes.
+  static const arabic = MasrafyFontFamily(
+    main: arabicFace,
+    code: 'Courier Prime',
+  );
+
+  static MasrafyFontFamily forLanguage(String languageCode) =>
+      languageCode == 'ar' ? arabic : standard;
 }
 
 class MasrafyFontSizes {

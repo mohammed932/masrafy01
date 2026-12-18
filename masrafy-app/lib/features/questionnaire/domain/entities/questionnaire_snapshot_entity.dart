@@ -59,6 +59,7 @@ class QuestionEntity {
     this.enabledWhen,
     this.numeric,
     this.text,
+    this.optionsDependOn,
   });
 
   final String code;
@@ -80,8 +81,30 @@ class QuestionEntity {
   /// Length cap, present only on [QuestionType.text] questions.
   final TextRulesEntity? text;
 
+  /// The earlier question whose answer this one's options are filed under
+  /// (v36.4.0 — car brand ← car category, car model ← brand). Null when every
+  /// option is always offered.
+  final String? optionsDependOn;
+
   String label(bool isAr) => isAr ? questionAr : questionEn;
   String? helper(bool isAr) => isAr ? helperTextAr : helperTextEn;
+
+  /// The options to offer given [answers] — the server's rule, also what the
+  /// admin's matching simulator shows: those whose [QuestionOptionEntity.parentCode]
+  /// is what was picked on [optionsDependOn]; ALL of them while that question is
+  /// unanswered or has nothing filed under its pick.
+  List<QuestionOptionEntity> optionsFor(Map<String, QuestionAnswer> answers) {
+    final parent = optionsDependOn;
+    if (parent == null) return options;
+    final picked = answers[parent]?.pickedOptionCodes ?? const <String>[];
+    if (picked.isEmpty) return options;
+    final under = [
+      for (final option in options)
+        if (option.parentCode != null && picked.contains(option.parentCode))
+          option,
+    ];
+    return under.isEmpty ? options : under;
+  }
 }
 
 /// CONTENT rules for a NUMERIC question — the admin-set bounds mirrored from
@@ -204,12 +227,17 @@ class QuestionOptionEntity {
     required this.labelAr,
     required this.labelEn,
     required this.displayOrder,
+    this.parentCode,
   });
 
   final String code;
   final String labelAr;
   final String labelEn;
   final int displayOrder;
+
+  /// The answer of the question's `optionsDependOn` this option is filed under
+  /// (a model's brand, a brand's car category). Null on an ordinary question.
+  final String? parentCode;
 
   String label(bool isAr) => isAr ? labelAr : labelEn;
 }

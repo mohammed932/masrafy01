@@ -1426,5 +1426,20 @@
   "@offer_collateral_ceiling": {
     "description": "On a priced offer card: the ceiling the customer's collateral supports",
     "placeholders": { "amount": { "type": "String" } }
-  }
+  },
+  "offer_docs_title": "ارفع مستنداتك",
+  "offer_docs_subtitle": "يحتاج البنك هذه الأوراق لمراجعة طلبك.",
+  "offer_docs_section": "مستندات {bank}",
+  "@offer_docs_section": { "placeholders": { "bank": { "type": "String" } } },
+  "offer_docs_progress": "تم رفع {done} من {total}",
+  "@offer_docs_progress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "offer_docs_tap_to_upload": "اضغط لالتقاط صورة أو اختيار واحدة",
+  "offer_docs_uploading": "جارٍ الرفع…",
+  "offer_docs_uploaded": "تم الرفع — اضغط للاستبدال",
+  "offer_docs_national_id_on_file": "موجودة في ملفك الشخصي",
+  "offer_docs_source_title": "أضف مستندًا",
+  "offer_docs_submit": "أرسل طلبي",
+  "offer_docs_pending_hint": "ارفع كل المستندات لإرسال طلبك.",
+  "offer_top_matches_note": "{count, plural, =1{أفضل عرض يناسب ما طلبته.} =2{أفضل عرضين لك، بالترتيب الذي اخترته.} other{أفضل {count} عروض لك، بالترتيب الذي اخترته.}}",
+  "@offer_top_matches_note": { "placeholders": { "count": { "type": "int" } } }
 }

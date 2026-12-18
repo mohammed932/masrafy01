@@ -993,5 +993,20 @@
   "results_unavailable_no_max_for_answer": "This bank sets no limit for the answers you gave.",
   "results_unavailable_no_rate_for_answer": "This bank sets no rate for the down payment, term and insurance you chose.",
   "results_unavailable_vehicle_not_eligible": "This bank does not finance a car of this model year, origin, or at this down payment.",
-  "results_unavailable_product_retired": "This bank is not offering this program right now."
+  "results_unavailable_product_retired": "This bank is not offering this program right now.",
+  "offer_docs_title": "Upload your documents",
+  "offer_docs_subtitle": "The bank needs these papers to review your application.",
+  "offer_docs_section": "Documents for {bank}",
+  "@offer_docs_section": { "placeholders": { "bank": { "type": "String" } } },
+  "offer_docs_progress": "{done} of {total} uploaded",
+  "@offer_docs_progress": { "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "offer_docs_tap_to_upload": "Tap to take a photo or choose one",
+  "offer_docs_uploading": "Uploading…",
+  "offer_docs_uploaded": "Uploaded — tap to replace",
+  "offer_docs_national_id_on_file": "On file from your profile",
+  "offer_docs_source_title": "Add a document",
+  "offer_docs_submit": "Send my application",
+  "offer_docs_pending_hint": "Upload every document to send your application.",
+  "offer_top_matches_note": "{count, plural, =1{Your best match for what you asked.} other{Your best {count} matches, in the order you asked for.}}",
+  "@offer_top_matches_note": { "placeholders": { "count": { "type": "int" } } }
 }
