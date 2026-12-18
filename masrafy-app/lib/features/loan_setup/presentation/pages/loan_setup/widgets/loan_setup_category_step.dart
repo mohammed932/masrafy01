@@ -36,16 +36,15 @@ class LoanSetupCategoryStep extends StatelessWidget {
     ];
 
     return LoanSetupStepScaffold(
-      title: l.loan_setup_step_category_title,
-      subtitle: l.loan_setup_step_category_subtitle,
+      title: l.loan_setup_step_category_heading,
+      subtitle: '',
       stepIndex: state.stepIndex,
       totalSteps: state.totalSteps,
       onBack: () => Navigator.of(context).maybePop(),
-      heading: l.loan_setup_step_category_heading,
       // Said here rather than on a full-screen message: a category no bank
       // currently sells must stay a choice the customer can change, not a wall
       // whose only exit is back to Home. Next stays dead until they pick another.
-      helper: state.options != null && !state.hasAnyProgram
+      note: state.options != null && !state.hasAnyProgram
           ? l.loan_setup_no_options
           : null,
       child: Column(

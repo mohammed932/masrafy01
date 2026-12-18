@@ -463,10 +463,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboarding_lang_toggle => 'العربية';
 
   @override
-  String get login_title => 'Sign in to your Account';
+  String get login_title => 'Sign in to your account';
 
   @override
-  String get login_subtitle => 'Sign in to explore your best loan offers';
+  String get login_subtitle => 'Explore the best loan offers for you.';
 
   @override
   String get login_identifier_label => 'Email';
@@ -487,10 +487,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get login_cta => 'Sign in';
 
   @override
-  String get login_or_continue => 'or continue with';
+  String get login_or_continue => 'or';
 
   @override
-  String get login_google => 'Google';
+  String get login_google => 'Continue with Google';
 
   @override
   String get login_no_account => 'Don\'t have an account?';
@@ -499,19 +499,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get login_create_account => 'Create account';
 
   @override
-  String get login_terms => 'By signing up, you agree to the Terms of Service';
+  String get login_terms => 'By signing in, you agree to the Terms of Service.';
 
   @override
-  String get signup_title => 'Create your Account';
+  String get signup_title => 'Create your account';
 
   @override
-  String get signup_subtitle => 'Sign up to explore your best loan offers';
+  String get signup_subtitle =>
+      'Sign up to explore the best loan offers for you.';
 
   @override
-  String get signup_photo_upload => 'Upload';
+  String get signup_photo_upload => 'Add photo';
 
   @override
   String get signup_photo_optional => 'Optional';
+
+  @override
+  String get signup_photo_caption => 'Profile photo (optional)';
+
+  @override
+  String get signup_section_about => 'About you';
+
+  @override
+  String get signup_section_security => 'Security';
+
+  @override
+  String get signup_national_id_note =>
+      'Optional now · needed when you pick an offer';
 
   @override
   String get signup_first_name_label => 'First name';
@@ -603,7 +617,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'I agree to Masrafy\'s Terms of Service and Privacy Policy, and consent to processing my financial data.';
 
   @override
-  String get signup_cta => 'Create Account';
+  String get signup_cta => 'Create account';
 
   @override
   String get signup_have_account => 'Already have an account?';
@@ -2263,11 +2277,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgot_password_phone_subtitle =>
-      'Enter your phone number and we\'ll send you a verification code.';
+      'Enter your phone number and we\'ll send you a 6-digit verification code to confirm it\'s you.';
 
   @override
   String get forgot_password_phone_hint =>
-      'We\'ll send a 6-digit code to your phone to confirm it\'s you.';
+      'Use the number linked to your Masrafy account.';
+
+  @override
+  String get forgot_password_remembered => 'Remembered it?';
 
   @override
   String get forgot_password_send_cta => 'Send code';
@@ -2557,4 +2574,146 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get common_back => 'Back';
+
+  @override
+  String common_step_of(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get home_brand => 'Masrafy';
+
+  @override
+  String get home_cat_personal_hint => 'Cash for what you need';
+
+  @override
+  String get home_cat_mortgage_hint => 'Buy or finish a home';
+
+  @override
+  String get home_cat_car_hint => 'A new or used car';
+
+  @override
+  String get home_cat_business_hint => 'Grow your business';
+
+  @override
+  String saved_offers_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offers you\'re keeping an eye on',
+      one: '1 offer you\'re keeping an eye on',
+      zero: 'Nothing saved yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get saved_offers_hint => 'Tap the heart on any offer to keep it here.';
+
+  @override
+  String get saved_offers_unsave => 'Unsave offer';
+
+  @override
+  String get account_profile_hint => 'View and edit your profile';
+
+  @override
+  String get offer_monthly_payment => 'Monthly payment';
+
+  @override
+  String offer_apr_pill(String pct) {
+    return '$pct% fixed APR';
+  }
+
+  @override
+  String offer_principal_legend(String amount) {
+    return 'Principal EGP $amount';
+  }
+
+  @override
+  String offer_interest_legend(String amount) {
+    return 'Interest $amount';
+  }
+
+  @override
+  String get offer_egp_repaid => 'EGP repaid';
+
+  @override
+  String get offer_national_id_waiting => 'Waiting for your personal ID';
+
+  @override
+  String get offer_national_id_ready => 'Both sides are on file';
+
+  @override
+  String get offer_your_request => 'Your request';
+
+  @override
+  String get offer_currency => 'EGP';
+
+  @override
+  String get offer_more_figures => 'More figures';
+
+  @override
+  String get offer_save => 'Save offer';
+
+  @override
+  String get offer_docs_for => 'Documents for';
+
+  @override
+  String get offer_docs_take_photo => 'Take a photo or choose a file';
+
+  @override
+  String offer_docs_left(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count documents left before you can send',
+      one: '1 document left before you can send',
+      zero: 'Everything is in — you can send it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String offer_docs_count(int done, int total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get profile_edit_title => 'Edit profile';
+
+  @override
+  String get profile_save_changes => 'Save changes';
+
+  @override
+  String get profile_cant_change => 'Can\'t be changed';
+
+  @override
+  String get profile_id_required => 'Required for loan eligibility';
+
+  @override
+  String get profile_id_replace => 'Replace';
+
+  @override
+  String get profile_id_add => 'Add';
+
+  @override
+  String get profile_id_on_file => 'National ID uploaded';
+
+  @override
+  String get profile_id_missing => 'Add your National ID';
+
+  @override
+  String get profile_change_photo => 'Change photo';
+
+  @override
+  String get login_show_password => 'Show password';
+
+  @override
+  String get login_hide_password => 'Hide password';
+
+  @override
+  String get profile_email_invalid => 'Enter a valid email address';
 }

@@ -12,6 +12,7 @@ import 'package:app/core/features/customer_photo/customer_photo_store.dart';
 import 'package:app/core/features/id_capture/id_thumbnail.dart';
 import 'package:app/core/result/failure.dart';
 import 'package:app/core/utils/image_pick.dart';
+import 'package:app/core/utils/validators.dart';
 import 'package:app/core/widgets/bottom_sheets/masrafy_photo_source_sheet.dart';
 import 'package:app/features/auth/data/models/request/profile/complete_profile_request.dart';
 import 'package:app/features/auth/domain/usecases/customer_auth_usecase.dart';
@@ -19,51 +20,54 @@ import 'package:app/features/profile/data/models/request/update_profile_request.
 import 'package:app/features/profile/domain/usecases/profile_usecase.dart';
 import 'package:app/features/profile/presentation/models/profile_data.dart';
 
-part 'profile_edit_personal_cubit.freezed.dart';
-part 'profile_edit_personal_state.dart';
+part 'profile_edit_cubit.freezed.dart';
+part 'profile_edit_state.dart';
 
-/// Scalar fields editable on the Edit Personal Info screen.
-enum ProfileEditPersonalField { firstName, lastName }
+/// Text fields editable on the Edit profile screen. Phone and birthday are
+/// shown but never edited here (both immutable), so neither is in this enum.
+enum ProfileEditField { firstName, lastName, email }
 
-/// Drives the Edit Personal Info form (Figma `4028:4573`). Seeded once from the
-/// route's [ProfilePersonalDraft]; on save the page pops [toDraft]. The avatar
+/// Drives the one Edit profile screen (Fresh): names, email, photo and the
+/// National ID, saved by one "Save changes". Seeded once from the route's
+/// [ProfileData]; on save the page pops [ProfileEditState.applyTo]. The avatar
 /// picks + uploads a new photo through the shared customer-photo pipeline
-/// (presign → S3 PUT → confirm). Pure orchestration — `canSave` + draft mapping
-/// live on the state (Principle XXXI).
+/// (presign → S3 PUT → confirm). Pure orchestration — `canSave` + the merged
+/// profile live on the state (Principle XXXI).
 @injectable
-class ProfileEditPersonalCubit extends Cubit<ProfileEditPersonalState> {
-  ProfileEditPersonalCubit(this._customerAuth, this._profile, this._photos)
-      : super(const ProfileEditPersonalState());
+class ProfileEditCubit extends Cubit<ProfileEditState> {
+  ProfileEditCubit(this._customerAuth, this._profile, this._photos)
+      : super(const ProfileEditState());
 
   final CustomerAuthUseCase _customerAuth;
   final ProfileUseCase _profile;
   final CustomerPhotoStore _photos;
   final MasrafyImagePicker _picker = MasrafyImagePicker();
 
-  /// Seed from the current profile slice (called once in the page's provider).
-  void seed(ProfilePersonalDraft d) => emit(state.copyWith(
+  /// Seed from the current profile (called once in the page's provider).
+  ///
+  /// National-ID flags are deliberately NOT seeded: the server is the only
+  /// thing that knows, so they start `false` and [loadDocumentsStatus] fills
+  /// them in.
+  void seed(ProfileData d) => emit(state.copyWith(
         firstName: d.firstName,
         lastName: d.lastName,
+        email: d.email,
         birthday: d.birthday,
         photoUrl: d.photoUrl,
-        frontUploaded: d.frontUploaded,
-        backUploaded: d.backUploaded,
       ));
 
-  /// Text-field edits. Exhaustive over [ProfileEditPersonalField] — no
+  /// Text-field edits. Exhaustive over [ProfileEditField] — no
   /// `default:` (the cast target is explicit per case).
-  void updateField(ProfileEditPersonalField field, Object value) {
+  void updateField(ProfileEditField field, Object value) {
     switch (field) {
-      case ProfileEditPersonalField.firstName:
+      case ProfileEditField.firstName:
         emit(state.copyWith(firstName: value as String));
-      case ProfileEditPersonalField.lastName:
+      case ProfileEditField.lastName:
         emit(state.copyWith(lastName: value as String));
+      case ProfileEditField.email:
+        emit(state.copyWith(email: value as String));
     }
   }
-
-  /// Birthday pick — kept off [updateField] so the cubit takes a typed
-  /// `DateTime` rather than casting an `Object`.
-  void setBirthday(DateTime value) => emit(state.copyWith(birthday: value));
 
   /// Picks an image from [source] and uploads it as the profile photo. The
   /// picked bytes are kept for instant preview and carried back to the Profile
@@ -152,16 +156,20 @@ class ProfileEditPersonalCubit extends Cubit<ProfileEditPersonalState> {
     );
   }
 
-  /// Persists first/last name via `PATCH /auth/profile` (partial scalar edit;
-  /// birthday is locked/never sent — immutable once set, Principle XXXVII). On
-  /// success flips [saved] so the page pops the draft back.
+  /// Persists names + email in ONE `PATCH /auth/profile` (partial scalar
+  /// edit; phone and birthday are never sent — both immutable, Principles XIII
+  /// and XXXVII). A blank email is omitted rather than sent: the backend
+  /// rejects blank optional scalars, so blank means "leave unchanged". On
+  /// success flips [saved] so the page pops the merged profile back.
   Future<void> save() async {
     if (!state.canSave) return;
     emit(state.copyWith(saving: true, saveError: null));
+    final email = state.email.trim();
     final res = await _profile.updateProfile(
       UpdateProfileRequest(
         firstName: state.firstName.trim(),
         lastName: state.lastName.trim(),
+        email: email.isEmpty ? null : email,
       ),
     );
     res.fold(

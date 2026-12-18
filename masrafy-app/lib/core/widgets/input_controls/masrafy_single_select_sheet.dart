@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/widgets/input_controls/masrafy_sheet_search_field.dart';
 
@@ -55,11 +56,8 @@ Future<T?> showMasrafySingleSelectSheet<T>({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    // A grey wash lifts a dark page instead of dimming it: dark uses the
-    // theme's black mask, light keeps its grey.
-    barrierColor: theme.brightness == Brightness.dark
-        ? theme.bg.mask
-        : const Color(0x80333333),
+    // Fresh scrim: navy at 35% over the page (black in dark).
+    barrierColor: theme.bg.mask,
     builder: (_) => MasrafyColorThemeProvider(
       theme: theme,
       child: _SingleSelectSheet<T>(
@@ -113,6 +111,11 @@ class _SingleSelectSheetState<T> extends State<_SingleSelectSheet<T>> {
   final _searchCtrl = TextEditingController();
   String _query = '';
 
+  /// The row just tapped — painted selected for a beat before the sheet
+  /// closes, so the choice visibly lands instead of the sheet just vanishing.
+  T? _tapped;
+  bool _hasTapped = false;
+
   @override
   void initState() {
     super.initState();
@@ -138,7 +141,18 @@ class _SingleSelectSheetState<T> extends State<_SingleSelectSheet<T>> {
         .toList();
   }
 
-  void _commit(T? value) => Navigator.of(context).pop(_Result<T>(value));
+  Future<void> _commit(T? value) async {
+    if (_hasTapped) return;
+    setState(() {
+      _tapped = value;
+      _hasTapped = true;
+    });
+    await Future<void>.delayed(MasrafyFresh.fast);
+    if (mounted) Navigator.of(context).pop(_Result<T>(value));
+  }
+
+  bool _isSelected(T? value) =>
+      _hasTapped ? _tapped == value : widget.initialValue == value;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +174,9 @@ class _SingleSelectSheetState<T> extends State<_SingleSelectSheet<T>> {
         constraints: BoxConstraints(maxHeight: mediaQuery.size.height * 0.85),
         decoration: BoxDecoration(
           color: colors.bg.container,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(MasrafyFresh.radiusSheet),
+          ),
         ),
         child: SafeArea(
           top: false,
@@ -173,7 +189,7 @@ class _SingleSelectSheetState<T> extends State<_SingleSelectSheet<T>> {
               _Header(title: widget.title),
               if (widget.showSearch)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 0),
+                  padding: EdgeInsets.fromLTRB(20.w, 2.h, 20.w, 8.h),
                   child: MasrafySheetSearchField(
                     controller: _searchCtrl,
                     hint: widget.searchHint,
@@ -193,36 +209,33 @@ class _SingleSelectSheetState<T> extends State<_SingleSelectSheet<T>> {
                 )
               else
                 Flexible(
-                  child: ListView.separated(
+                  child: ListView.builder(
                     shrinkWrap: true,
-                    // Row spacing lives INSIDE _OptionRow (px16/py19) so the
-                    // whole band — label, radio and the gap around them — is
-                    // tappable. Padding here (or on the separator) would be
-                    // dead space between rows.
-                    padding: EdgeInsets.zero,
+                    // Fresh rows are 50-tall pills on the white sheet with no
+                    // hairlines between them; the selected one is washed blue.
+                    padding: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 16.h),
                     itemCount: totalCount,
-                    separatorBuilder: (_, __) => Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16.w),
-                      child: SizedBox(
-                        height: 0.75,
-                        child: ColoredBox(color: colors.border.main),
-                      ),
-                    ),
                     itemBuilder: (_, i) {
+                      final Widget row;
                       if (hasNullRow && i == 0) {
-                        return _OptionRow<T>.nullValue(
+                        row = _OptionRow<T>.nullValue(
                           label: widget.nullOptionLabel!,
-                          isSelected: widget.initialValue == null,
+                          isSelected: _isSelected(null),
                           onTap: () => _commit(null),
                         );
+                      } else {
+                        final option = rows[hasNullRow ? i - 1 : i];
+                        row = _OptionRow<T>(
+                          option: option,
+                          isSelected: _isSelected(option.value),
+                          onTap: () => _commit(option.value),
+                        );
                       }
-                      final option = rows[hasNullRow ? i - 1 : i];
-                      return _OptionRow<T>(
-                        option: option,
-                        isSelected: widget.initialValue != null &&
-                            option.value == widget.initialValue,
-                        onTap: () => _commit(option.value),
-                      );
+                      // The first rows rise in after the sheet; a long list
+                      // does not make its tail wait.
+                      return i < 10
+                          ? _RowEntrance(index: i, child: row)
+                          : row;
                     },
                   ),
                 ),
@@ -246,33 +259,29 @@ class _Header extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Gap(8.h),
+        Gap(12.h),
         Container(
-          width: 44.w,
-          height: 4.h,
+          width: 40.w,
+          height: 5.h,
           decoration: BoxDecoration(
-            color: colors.border.main,
-            borderRadius: BorderRadius.circular(4.r),
+            color: colors.fill.handleBg,
+            borderRadius: BorderRadius.circular(5.r),
           ),
         ),
-        Gap(20.h),
+        Gap(16.h),
         Padding(
           padding: EdgeInsetsDirectional.symmetric(horizontal: 20.w),
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: texts.body.semiBold().copyWith(
+            style: texts.bodyLarge.extraBold().copyWith(
+                  fontSize: 18.sp,
                   color: colors.text.heading,
-                  height: 1.25,
+                  height: 1.3,
                 ),
           ),
         ),
-        Gap(16.h),
-        SizedBox(
-          height: 0.75,
-          width: double.infinity,
-          child: ColoredBox(color: colors.border.main),
-        ),
+        Gap(14.h),
       ],
     );
   }
@@ -311,29 +320,39 @@ class _OptionRow<T> extends StatelessWidget {
       label = nullLabel!;
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        // Owns the full row inset (list + separator contribute none) so the
-        // entire band is a hit target: 19 = the old 16 gap + 3 row padding.
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 19.h),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _RadioDot(isSelected: isSelected),
-            Gap(8.w),
-            Expanded(
-              child: Text(
-                label,
-                style: texts.body.regular().copyWith(
-                      color: colors.text.heading,
-                    ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: MasrafyFresh.fast,
+          curve: MasrafyFresh.ease,
+          constraints: BoxConstraints(minHeight: 50.h),
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
+          decoration: BoxDecoration(
+            color: isSelected ? colors.primary.bg : colors.bg.container,
+            borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _RadioDot(isSelected: isSelected),
+              Gap(14.w),
+              Expanded(
+                child: Text(
+                  label,
+                  style: texts.bodyLarge.semiBold().copyWith(
+                        color: colors.text.heading,
+                        height: 1.3,
+                      ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -348,32 +367,59 @@ class _RadioDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
-    // On navy the border token is ~1.5:1 — an empty ring has to be findable,
-    // so dark draws it in the icon tone (light keeps its hairline).
-    final ring = colors.brightness == Brightness.dark
-        ? colors.icon.main
-        : colors.border.main;
-    return Container(
-      width: 16.r,
-      height: 16.r,
+    // An empty ring has to be findable on both pages: the icon tone, softened.
+    final ring = colors.icon.main.withValues(alpha: 0.5);
+    return AnimatedContainer(
+      duration: MasrafyFresh.fast,
+      curve: MasrafyFresh.ease,
+      width: 22.r,
+      height: 22.r,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: isSelected ? colors.primary.text : ring,
-          width: isSelected ? 1.5 : 1,
+          color: isSelected ? colors.primary.main : ring,
+          width: 2,
         ),
       ),
-      child: isSelected
-          ? Container(
-              width: 8.r,
-              height: 8.r,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.primary.text,
-              ),
-            )
-          : const SizedBox.shrink(),
+      child: AnimatedScale(
+        scale: isSelected ? 1 : 0,
+        duration: MasrafyFresh.medium,
+        curve: MasrafyFresh.emphasized,
+        child: Container(
+          width: 10.r,
+          height: 10.r,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.primary.main,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A sheet row rising in [index] beats after the sheet opens.
+class _RowEntrance extends StatelessWidget {
+  const _RowEntrance({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MasrafyFresh.reduceMotion(context)) return child;
+    final delay = 30 * index;
+    final total = 240 + delay;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      curve: Interval(delay / total, 1, curve: MasrafyFresh.ease),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 10.h), child: child),
+      ),
+      child: child,
     );
   }
 }

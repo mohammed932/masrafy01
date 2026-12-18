@@ -221,6 +221,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-18 v37.4.0 — the app wears the "Fresh" design system (Mist page, navy text, Bank-blue actions, Manrope + IBM Plex Sans Arabic, flat headers, glass cards) and moves (staggered entrances, press-scale, count-ups, sweeping bars); constitution Principle VIII still names `#0869C3`.
+
 - 2026-12-18 v37.3.1 — the app's dark mode reads well (new `text.accentLabel` token, dark text / primary / error tones lifted, navy sheet backdrop) and Arabic draws in the bundled IBM Plex Sans Arabic instead of iOS's Geeza Pro fallback.
 
 - 2026-12-17 v37.3.0 — the app follows the dashboard end to end: category → income type → program → its questions (nested answers filtered, e.g. brand → model) → the top 3 offers → the bank's documents uploaded per offer (new documents screen, Send only when all are in) → sent; animated transitions; test products / methods / fixed questions removed.

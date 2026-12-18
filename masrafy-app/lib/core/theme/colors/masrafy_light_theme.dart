@@ -64,12 +64,12 @@ class MasrafyLightTheme extends MasrafyColorTheme {
   @override
   Color get white => const Color(0xFFFFFFFF);
 
-  // Ghost White (Light) base; text on Midnight Navy (Neutral).
+  // Fresh light: white base; text in Navy #0F1B3D.
   @override
   Color get bgBase => const Color(0xFFFFFFFF);
 
   @override
-  Color get textBase => const Color(0xFF021331);
+  Color get textBase => const Color(0xFF0F1B3D);
 
   @override
   MasrafyLightTheme copyWith() => const MasrafyLightTheme();

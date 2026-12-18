@@ -24,55 +24,60 @@ class OfferRequiredDocumentsCard extends StatelessWidget {
     final isArabic = l.localeName.startsWith('ar');
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           l.match_preview_required_documents.toUpperCase(),
-          style: text.bodySmall.copyWith(
-            color: colors.text.accentLabel,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.9,
-          ),
+          style: text.eyebrow.copyWith(color: colors.text.tertiary),
         ),
-        Gap(12.h),
+        Gap(10.h),
         Container(
-          width: double.infinity,
-          padding: EdgeInsetsDirectional.fromSTEB(16.w, 14.h, 16.w, 14.h),
-          decoration: BoxDecoration(
-            color: colors.bg.container,
-            borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(color: colors.border.split),
-          ),
+          padding: EdgeInsetsDirectional.symmetric(horizontal: 14.w, vertical: 4.h),
+          decoration: MasrafyFresh.card(colors, radius: 20.r),
           child: FutureBuilder<Map<String, String>>(
             future: _labels(isArabic: isArabic),
             builder: (context, snapshot) {
               final labels = snapshot.data ?? const <String, String>{};
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final key in documentKeys) ...[
-                    Padding(
-                      padding: EdgeInsetsDirectional.only(bottom: 10.h),
+                  for (var i = 0; i < documentKeys.length; i++)
+                    Container(
+                      padding: EdgeInsetsDirectional.symmetric(vertical: 10.h),
+                      decoration: BoxDecoration(
+                        border: i == documentKeys.length - 1
+                            ? null
+                            : Border(
+                                bottom: BorderSide(color: colors.border.split),
+                              ),
+                      ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.description_outlined,
-                            size: 18.r,
-                            color: colors.primary.text,
+                          Container(
+                            width: 36.r,
+                            height: 36.r,
+                            decoration: BoxDecoration(
+                              color: MasrafyFresh.tint(colors.primary.main),
+                              borderRadius: BorderRadius.circular(11.r),
+                            ),
+                            child: Icon(
+                              Icons.description_outlined,
+                              size: 18.r,
+                              color: colors.primary.text,
+                            ),
                           ),
-                          Gap(10.w),
+                          Gap(12.w),
                           Expanded(
                             child: Text(
-                              labels[key] ?? _humanize(key),
-                              style:
-                                  text.body.copyWith(color: colors.textBase),
+                              labels[documentKeys[i]] ?? _humanize(documentKeys[i]),
+                              style: text.body.semiBold().copyWith(
+                                    fontSize: 15.sp,
+                                    color: colors.text.heading,
+                                  ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
                 ],
               );
             },

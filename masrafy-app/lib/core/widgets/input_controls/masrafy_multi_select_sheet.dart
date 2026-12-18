@@ -40,11 +40,8 @@ Future<List<T>?> showMasrafyMultiSelectSheet<T>({
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    // A grey wash lifts a dark page instead of dimming it: dark uses the
-    // theme's black mask, light keeps its grey.
-    barrierColor: theme.brightness == Brightness.dark
-        ? theme.bg.mask
-        : const Color(0x80333333),
+    // Fresh scrim: navy at 35% over the page (black in dark).
+    barrierColor: theme.bg.mask,
     builder: (_) => MasrafyColorThemeProvider(
       theme: theme,
       child: _MultiSelectSheet<T>(
@@ -166,7 +163,7 @@ class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
         constraints: BoxConstraints(maxHeight: mediaQuery.size.height * 0.85),
         decoration: BoxDecoration(
           color: colors.bg.container,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(30.r)),
         ),
         child: SafeArea(
           top: false,
@@ -210,46 +207,34 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final texts = MasrafyTextTheme.of(context);
     final colors = MasrafyColorTheme.of(context);
-    return SizedBox(
-      height: 76.h,
-      child: Stack(
-        children: [
-          Positioned(
-            top: 8.h,
-            left: 0,
-            right: 0,
-            child: Column(
-              children: [
-                Container(
-                  width: 44.w,
-                  height: 4.h,
-                  decoration: BoxDecoration(
-                    color: colors.border.main,
-                    borderRadius: BorderRadius.circular(4.r),
-                  ),
-                ),
-                Gap(24.h),
-                Text(
-                  title,
-                  style: texts.body.semiBold().copyWith(
-                        color: colors.text.heading,
-                        height: 1.0,
-                      ),
-                ),
-              ],
-            ),
+    // Fresh sheet head: 40×5 handle, centred 18/800 title, no hairline.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Gap(12.h),
+        Container(
+          width: 40.w,
+          height: 5.h,
+          decoration: BoxDecoration(
+            color: colors.fill.handleBg,
+            borderRadius: BorderRadius.circular(5.r),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SizedBox(
-              height: 0.75,
-              child: ColoredBox(color: colors.border.main),
-            ),
+        ),
+        Gap(16.h),
+        Padding(
+          padding: EdgeInsetsDirectional.symmetric(horizontal: 20.w),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: texts.bodyLarge.extraBold().copyWith(
+                  fontSize: 18.sp,
+                  color: colors.text.heading,
+                  height: 1.3,
+                ),
           ),
-        ],
-      ),
+        ),
+        Gap(10.h),
+      ],
     );
   }
 }
@@ -281,7 +266,7 @@ class _Content<T> extends StatelessWidget {
     // Outer container px-16 py-24, gap-24 between search and list
     // (Figma `3391:127893`).
     return Padding(
-      padding: EdgeInsets.fromLTRB(16.w, showSearch ? 16.h : 24.h, 16.w, 24.h),
+      padding: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 8.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -304,20 +289,11 @@ class _Content<T> extends StatelessWidget {
                       ),
                     ),
                   )
-                : ListView.separated(
-                    // List wrapper: p-10 + gap-16 between flex children, all
-                    // pushed into _OptionRow so no gap is dead to taps.
-                    // Hairline inset stays 10 per Figma `3391:127895`.
+                : ListView.builder(
+                    // Fresh rows: tinted pills, no hairlines between them.
                     shrinkWrap: true,
-                    padding: EdgeInsets.zero,
+                    padding: EdgeInsets.symmetric(vertical: 4.h),
                     itemCount: rows.length,
-                    separatorBuilder: (_, __) => Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10.r),
-                      child: SizedBox(
-                        height: 0.75,
-                        child: ColoredBox(color: colors.border.main),
-                      ),
-                    ),
                     itemBuilder: (_, i) {
                       final option = rows[i];
                       return _OptionRow<T>(
@@ -362,18 +338,28 @@ class _OptionRow<T> extends StatelessWidget {
       // Row owns the full inset (list + separator contribute none) so the
       // whole band is a hit target: 19 = the old 16 gap + the py-3 checkbox
       // wrapper per Figma `I3391:127896;1810:45573`.
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10.r, vertical: 19.h),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        constraints: BoxConstraints(minHeight: 50.h),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: isSelected ? colors.primary.bg : colors.bg.container,
+          borderRadius: BorderRadius.circular(14.r),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _Checkbox(isSelected: isSelected, isLocked: option.isLocked),
-            Gap(8.w),
+            Gap(14.w),
             if (option.leadingIcon != null) ...[option.leadingIcon!, Gap(8.w)],
             Expanded(
               child: Text(
                 label,
-                style: texts.body.regular().copyWith(color: textColor),
+                style: texts.bodyLarge.semiBold().copyWith(
+                      color: textColor,
+                      height: 1.3,
+                    ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -399,25 +385,27 @@ class _Checkbox extends StatelessWidget {
             ? colors.primary.main.withValues(alpha: 0.4)
             : colors.primary.main)
         : Colors.transparent;
-    // Same reason as the single-select ring: dark's hairline vanishes on navy.
-    final borderColor = isSelected
-        ? fill
-        : (colors.brightness == Brightness.dark
-            ? colors.icon.main
-            : colors.border.main);
+    // Same ring tone as the single-select radio, so both sheets match.
+    final borderColor =
+        isSelected ? fill : colors.icon.main.withValues(alpha: 0.5);
 
-    return Container(
-      width: 16.r,
-      height: 16.r,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      width: 22.r,
+      height: 22.r,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: fill,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(2.r),
+        border: Border.all(color: borderColor, width: 2),
+        borderRadius: BorderRadius.circular(7.r),
       ),
-      child: isSelected
-          ? Icon(Icons.check_rounded, size: 12.r, color: Colors.white)
-          : const SizedBox.shrink(),
+      child: AnimatedScale(
+        scale: isSelected ? 1 : 0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        child: Icon(Icons.check_rounded, size: 15.r, color: colors.white),
+      ),
     );
   }
 }
@@ -441,10 +429,7 @@ class _Footer extends StatelessWidget {
     final texts = MasrafyTextTheme.of(context);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 22.h),
-      decoration: BoxDecoration(
-        color: colors.bg.container,
-        border: Border(top: BorderSide(color: colors.border.main, width: 0.75)),
-      ),
+      decoration: BoxDecoration(color: colors.bg.container),
       child: Row(
         children: [
           Expanded(

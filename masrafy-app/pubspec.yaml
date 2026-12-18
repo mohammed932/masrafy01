@@ -131,7 +131,21 @@ flutter:
 
   # Arabic face (SIL OFL 1.1 — resources/fonts/ibm_plex_sans_arabic/OFL.txt).
   # Without a bundled Arabic font iOS fell back to Geeza Pro.
+  # Latin face of the "Fresh" design system (SIL OFL 1.1 —
+  # resources/fonts/manrope/OFL.txt); static instances of Manrope[wght].
   fonts:
+    - family: Manrope
+      fonts:
+        - asset: resources/fonts/manrope/Manrope-Regular.ttf
+          weight: 400
+        - asset: resources/fonts/manrope/Manrope-Medium.ttf
+          weight: 500
+        - asset: resources/fonts/manrope/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: resources/fonts/manrope/Manrope-Bold.ttf
+          weight: 700
+        - asset: resources/fonts/manrope/Manrope-ExtraBold.ttf
+          weight: 800
     - family: IBM Plex Sans Arabic
       fonts:
         - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf

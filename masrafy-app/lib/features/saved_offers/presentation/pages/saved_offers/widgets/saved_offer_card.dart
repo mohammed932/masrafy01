@@ -4,15 +4,19 @@ import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
-import 'package:app/core/theme/typography/masrafy_text_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
+import 'package:app/core/widgets/buttons/masrafy_gradient_button.dart';
+import 'package:app/core/widgets/buttons/masrafy_secondary_button.dart';
+import 'package:app/core/widgets/buttons/masrafy_square_icon_button.dart';
+import 'package:app/core/widgets/cards/masrafy_kpi_cell.dart';
 import 'package:app/core/widgets/cards/masrafy_partner_bank_heading.dart';
 import 'package:app/features/saved_offers/domain/entities/saved_offer_entity.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 
-/// A single saved-offer card (Figma `4088:189`). Bank heading + program /
-/// loan-type subtitle with a filled heart (tap = unsave), the Rate/Monthly/Total
-/// KPI row, and a **View offer** (primary) + **Remove** (outlined) button pair.
-/// Flow-local (Principle XXXII); UI-only.
+/// A single saved-offer card (Fresh): the masked bank heading with the
+/// loan type · term under it and a red "saved" heart (tap = unsave), the
+/// Rate / Monthly / Total figures in three soft tiles, and a **View offer**
+/// (primary) + **Remove** (quiet) pair. Flow-local (Principle XXXII); UI-only.
 class SavedOfferCard extends StatelessWidget {
   const SavedOfferCard({
     super.key,
@@ -41,12 +45,8 @@ class SavedOfferCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsetsDirectional.all(17.w),
-      decoration: BoxDecoration(
-        color: colors.bg.container,
-        borderRadius: BorderRadius.circular(15.r),
-        border: Border.all(color: colors.border.secondary),
-      ),
+      padding: EdgeInsetsDirectional.all(18.r),
+      decoration: MasrafyFresh.card(colors, radius: 24.r),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -59,56 +59,60 @@ class SavedOfferCard extends StatelessWidget {
                   subline: subline,
                 ),
               ),
-              Gap(8.w),
-              _HeartButton(onTap: onRemove, color: colors.error.main),
+              Gap(12.w),
+              MasrafySquareIconButton(
+                icon: Icons.favorite_rounded,
+                color: colors.error.main,
+                tinted: true,
+                semanticLabel: l.saved_offers_unsave,
+                onTap: onRemove,
+              ),
             ],
           ),
-          Gap(12.h),
+          Gap(16.h),
           Row(
             children: [
               Expanded(
-                child: _KpiCell(
+                child: MasrafyKpiCell(
                   label: l.results_rate,
                   value: '${_trimRate(offer.ratePct)}%',
-                  valueColor: colors.secondary.main,
+                  valueColor: colors.primary.text,
                 ),
               ),
               Gap(8.w),
               Expanded(
-                child: _KpiCell(
+                child: MasrafyKpiCell(
                   label: l.results_monthly,
                   value: NumberFormat.decimalPattern().format(offer.monthly),
-                  valueColor: colors.text.accentLabel,
+                  valueColor: colors.text.heading,
                 ),
               ),
               Gap(8.w),
               Expanded(
-                child: _KpiCell(
+                child: MasrafyKpiCell(
                   label: l.results_total,
                   value: offer.totalLabel,
-                  valueColor: colors.text.accentLabel,
+                  valueColor: colors.success.text,
                 ),
               ),
             ],
           ),
-          Gap(12.h),
+          Gap(16.h),
           Row(
             children: [
               Expanded(
-                flex: 2,
-                child: _CardButton(
+                child: MasrafyGradientButton(
                   label: l.results_view_offer,
-                  filled: true,
-                  onTap: onView,
+                  onPressed: onView,
+                  height: 48,
+                  fontSize: 15,
+                  showChevron: false,
                 ),
               ),
-              Gap(8.w),
-              Expanded(
-                child: _CardButton(
-                  label: l.saved_offers_remove,
-                  filled: false,
-                  onTap: onRemove,
-                ),
+              Gap(10.w),
+              MasrafySecondaryButton(
+                label: l.saved_offers_remove,
+                onPressed: onRemove,
               ),
             ],
           ),
@@ -121,106 +125,4 @@ class SavedOfferCard extends StatelessWidget {
   static String _trimRate(double rate) => rate == rate.truncateToDouble()
       ? rate.truncate().toString()
       : rate.toString();
-}
-
-class _HeartButton extends StatelessWidget {
-  const _HeartButton({required this.onTap, required this.color});
-
-  final VoidCallback onTap;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Icon(Icons.favorite, size: 24.r, color: color),
-    );
-  }
-}
-
-class _KpiCell extends StatelessWidget {
-  const _KpiCell({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
-    final text = MasrafyTextTheme.of(context);
-    return Container(
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 8.w, vertical: 9.h),
-      decoration: BoxDecoration(
-        color: colors.bg.layout,
-        borderRadius: BorderRadius.circular(10.r),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: text.caption.copyWith(
-              color: colors.text.accentLabel,
-              fontSize: 10.sp,
-            ),
-          ),
-          Gap(3.h),
-          Text(
-            value,
-            style: text.body.copyWith(
-              color: valueColor,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CardButton extends StatelessWidget {
-  const _CardButton({
-    required this.label,
-    required this.filled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool filled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
-    final text = MasrafyTextTheme.of(context);
-    return Material(
-      color: filled ? colors.primary.main : colors.bg.container,
-      borderRadius: BorderRadius.circular(10.r),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10.r),
-        child: Container(
-          padding: EdgeInsets.symmetric(vertical: 12.h),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10.r),
-            border: filled ? null : Border.all(color: colors.secondary.border),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: text.bodySmall.copyWith(
-              color: filled ? colors.white : colors.textBase,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

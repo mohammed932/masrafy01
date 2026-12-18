@@ -1,10 +1,12 @@
 part of 'offer_details.imports.dart';
 
-/// Offer details — full breakdown for a single match (Figma `2040:1402`). A
-/// collapsing gradient sliver hero ("{type} Loan" + "{pct}% Approval", per
-/// Principle XXXIII / A35) over a rounded sheet: loan-summary card, a 2×3 stat
-/// grid, a fees table, and the Apply CTA, plus a save/unsave heart toggle in the
-/// app bar (filled = saved). The single route-level widget for this file
+/// Offer details — full breakdown for a single match (Fresh). A flat header
+/// (back, "{type} Loan", the masked bank, and a save/unsave heart), then the
+/// monthly payment as the hero card (count-up figure, fixed-APR pill, and a
+/// principal / interest split bar that sweeps in), three key figures, the
+/// National ID status row, "Your request", any further figures, the fees list
+/// and the bank's documents — each rising in turn — and the Apply CTA pinned
+/// at the bottom. The single route-level widget for this file
 /// (Principle XXXVI). Apply proceeds with the offer and lands on Applications;
 /// the heart bookmarks/removes it in place (POST/DELETE saved-offers) with a
 /// toast and no navigation — both backend-wired for real offers
@@ -91,9 +93,7 @@ class _OfferDetailsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
-    final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
-    final topInset = MediaQuery.of(context).viewPadding.top;
     final typeLabel = loanTypeLabel(l, summary.loanTypeKey);
     final title = l.offer_title(typeLabel);
     // The MASKED bank, the same letter the results card showed (see
@@ -158,12 +158,12 @@ class _OfferDetailsView extends StatelessWidget {
       (
         label: l.offer_admin_fees,
         value: feeAmount('adminFeeEGP') ?? l.offer_admin_fees_value,
-        valueColor: colors.warning.active,
+        valueColor: colors.warning.text,
       ),
       (
         label: l.offer_interest_charge,
         value: l.offer_interest_charge_value_rate(_trimRate(offer.ratePct)),
-        valueColor: colors.warning.active,
+        valueColor: colors.warning.text,
       ),
       for (final fee in [
         (key: 'stampDutyEGP', label: l.offer_stamp_duty),
@@ -173,7 +173,7 @@ class _OfferDetailsView extends StatelessWidget {
           (
             label: fee.label,
             value: amount,
-            valueColor: colors.warning.active,
+            valueColor: colors.warning.text,
           ),
       if (carInsuranceAnnual != null) ...[
         (
@@ -181,317 +181,320 @@ class _OfferDetailsView extends StatelessWidget {
           // Per YEAR, said in the value: a bare amount beside the one-off fees above would
           // be read as one more one-off, and it is the recurrence that makes it large.
           value: l.offer_fee_egp_per_year(grouped.format(carInsuranceAnnual)),
-          valueColor: colors.warning.active,
+          valueColor: colors.warning.text,
         ),
         if (carInsuranceYears is int)
           if (feeAmount('carInsuranceTotalEGP') case final total?)
             (
               label: l.offer_car_insurance_total(carInsuranceYears),
               value: total,
-              valueColor: colors.warning.active,
+              valueColor: colors.warning.text,
             ),
       ],
       (
         label: l.offer_early_settlement,
         value: l.offer_early_settlement_value,
-        valueColor: colors.success.main,
+        valueColor: colors.success.text,
       ),
     ];
 
-    final content = CustomScrollView(
+    final principal = offer.totalLoanPrincipal;
+    final rate = _trimRate(offer.ratePct);
+    final canApply = !offer.alreadyApplied && offer.applicationId.isNotEmpty;
+
+    // Figures beyond the three the card row carries: what lands in the
+    // account, what this salary supports, and where the offer sits against
+    // the debt cap. Only the ones the engine stated are listed.
+    final moreTiles = <Widget>[
+      // The one number on this screen the customer can actually spend: the
+      // booked principal minus the fees financed into it.
+      if (offer.cashReceived != null)
+        OfferStatTile(
+          label: l.offer_cash_received,
+          value: grouped.format(offer.cashReceived),
+          caption: l.offer_cash_received_caption,
+          valueColor: colors.success.text,
+        ),
+      if (offer.maxLoan != null)
+        OfferStatTile(
+          label: l.offer_max_borrow,
+          value: grouped.format(offer.maxLoan),
+          caption: offer.dbrCapPct == null
+              ? l.offer_egp_extra
+              : l.offer_max_borrow_caption(_trimRate(offer.dbrCapPct!)),
+          valueColor: colors.success.text,
+        ),
+      if (offer.dbrPct != null)
+        OfferStatTile(
+          label: l.offer_dbr,
+          value: '${_trimRate(offer.dbrPct!)}%',
+          caption: l.offer_dbr_caption,
+          valueColor: colors.warning.text,
+        ),
+    ];
+
+    var beat = 0;
+    Widget rise(Widget child) => MasrafyStaggerIn(index: beat++, child: child);
+
+    final scroll = ListView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      slivers: [
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: MasrafySliverGradientHeaderDelegate(
-            title: title,
-            subtitle: subtitle,
-            onBack: () => context.router.maybePop(),
-            // Save/heart toggle lives in the app bar; only real offers (with a
-            // bankOfferId) can be saved, so placeholder views get no action.
-            action: offer.bankOfferId.isEmpty
-                ? null
-                : BlocBuilder<SaveOfferCubit, SaveOfferState>(
-                    builder: (ctx, state) => _HeartAction(
-                      isSaved: state.isSaved,
-                      isLoading: state.isBusy,
-                      onTap: () {
-                        final cubit = ctx.read<SaveOfferCubit>();
-                        if (state.isSaved) {
-                          cubit.remove(offer.bankOfferId);
-                        } else {
-                          cubit.save(offer.bankOfferId);
-                        }
-                      },
-                    ),
-                  ),
-            expandedHeight: MasrafyGradientHeader.expandedHeightFor(
-              context,
-              title: title,
-              subtitle: subtitle,
-              hasBack: true,
-              minHeight: 180.h,
-            ),
-            collapsedHeight: topInset + kToolbarHeight + 14,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        MasrafyFresh.screenEdge,
+        8.h,
+        MasrafyFresh.screenEdge,
+        24.h,
+      ),
+      children: [
+        rise(
+          _PaymentHero(
+            monthly: offer.monthly,
+            rate: rate,
+            principal: principal,
+            interest: offer.totalInterest,
           ),
         ),
-        SliverToBoxAdapter(
-          child: Transform.translate(
-            offset: Offset(0, -28.h),
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: colors.bg.layout,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: Radius.circular(28.r),
-                  topEnd: Radius.circular(28.r),
+        Gap(12.h),
+        rise(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: OfferStatTile(
+                    label: l.offer_duration,
+                    value: '${offer.termMonths}',
+                    caption: l.offer_months,
+                    valueColor: colors.text.heading,
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(24.w, 52.h, 24.w, 24.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MatchSummaryCard(
-                      rows: [
-                        (label: l.results_loan_type, value: typeLabel),
-                        // The ask and the offer are two different numbers
-                        // whenever the program ceiling or the debt-burden
-                        // cap bit. Printing only the ask (as this card
-                        // used to) put "EGP 1,000,000" directly above an
-                        // installment that priced 494,280.
-                        if (approvedDiffers)
-                          (
-                            label: l.results_requested,
-                            value: l.results_amount_egp(
-                              grouped.format(summary.amount),
-                            ),
-                          ),
-                        (
-                          label: approvedDiffers
-                              ? l.results_approved_amount
-                              : l.results_amount,
-                          value: l.results_amount_egp(
-                            grouped.format(approvedAmount),
-                          ),
-                        ),
-                        (
-                          label: l.results_duration,
-                          value: l.results_months(offer.termMonths),
-                        ),
-                      ],
-                    ),
-                    Gap(25.h),
-                    _StatGrid(
-                      tiles: [
-                        OfferStatTile(
-                          label: l.offer_interest_rate,
-                          value: '${_trimRate(offer.ratePct)}%',
-                          caption: l.offer_fixed_apr,
-                          valueColor: colors.secondary.main,
-                        ),
-                        OfferStatTile(
-                          label: l.offer_monthly,
-                          value: grouped.format(offer.monthly),
-                          caption: l.offer_egp_month,
-                          valueColor: colors.textBase,
-                        ),
-                        // The one number on this screen the customer can
-                        // actually spend: the booked principal minus the
-                        // fees financed into it. Sits next to the term so
-                        // "how much, for how long" reads as one row.
-                        if (offer.cashReceived != null)
-                          OfferStatTile(
-                            label: l.offer_cash_received,
-                            value: grouped.format(offer.cashReceived),
-                            caption: l.offer_cash_received_caption,
-                            valueColor: colors.success.main,
-                          ),
-                        OfferStatTile(
-                          label: l.offer_duration,
-                          value: '${offer.termMonths}',
-                          caption: l.offer_months,
-                          valueColor: colors.textBase,
-                        ),
-                        OfferStatTile(
-                          label: l.offer_total_interest,
-                          value: grouped.format(offer.totalInterest),
-                          caption: l.offer_total_interest_caption,
-                          valueColor: colors.warning.active,
-                        ),
-                        OfferStatTile(
-                          label: l.offer_total_loan,
-                          value: grouped.format(offer.totalLoan),
-                          caption: l.offer_total_loan_caption,
-                          valueColor: colors.success.main,
-                        ),
-                        // Affordability: what this salary supports here,
-                        // and where this offer sits against the cap.
-                        if (offer.maxLoan != null)
-                          OfferStatTile(
-                            label: l.offer_max_borrow,
-                            value: grouped.format(offer.maxLoan),
-                            caption: offer.dbrCapPct == null
-                                ? l.offer_egp_extra
-                                : l.offer_max_borrow_caption(
-                                    _trimRate(offer.dbrCapPct!),
-                                  ),
-                            valueColor: colors.success.main,
-                          ),
-                        if (offer.dbrPct != null)
-                          OfferStatTile(
-                            label: l.offer_dbr,
-                            value: '${_trimRate(offer.dbrPct!)}%',
-                            caption: l.offer_dbr_caption,
-                            valueColor: colors.warning.active,
-                          ),
-                        // Document status, not a figure — last, so the
-                        // money tiles read as one uninterrupted block.
-                        _NationalIdStatTile(tracked: tracked),
-                      ],
-                    ),
-                    if (offer.hasUnusedHeadroom) ...[
-                      Gap(10.h),
-                      Text(
-                        l.offer_headroom_hint,
-                        style: text.bodySmall.copyWith(
-                          color: colors.success.main,
-                        ),
-                      ),
-                    ],
-                    Gap(20.h),
-                    Text(
-                      l.offer_fees_title.toUpperCase(),
-                      style: text.bodySmall.copyWith(
-                        color: colors.text.accentLabel,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.9,
-                      ),
-                    ),
-                    Gap(12.h),
-                    OfferFeesCard(rows: feeRows),
-                    if (offer.requiredDocuments.isNotEmpty) ...[
-                      Gap(20.h),
-                      OfferRequiredDocumentsCard(
-                        documentKeys: offer.requiredDocuments,
-                      ),
-                    ],
-                    Gap(25.h),
-                    // Already-applied offers (opened from the Applications
-                    // screen, or saved from an application that has already
-                    // proceeded) can't be re-applied — hide the Apply CTA
-                    // entirely; only the Save CTA below remains.
-                    //
-                    // Every offer with an application behind it proceeds via
-                    // select-offer — fresh results and saved offers alike (the
-                    // saved-offers list carries the applicationId). One with no
-                    // application (a mock preview) has nothing to proceed on, so
-                    // the CTA is not shown rather than faked; that also keeps DI
-                    // untouched for widget tests that pump this page directly.
-                    if (!offer.alreadyApplied &&
-                        offer.applicationId.isNotEmpty) ...[
-                      BlocProvider<SelectOfferCubit>(
-                  create: (_) => getIt<SelectOfferCubit>(),
-                  child: BlocConsumer<SelectOfferCubit,
-                      SelectOfferState>(
-                    listener: (ctx, state) {
-                      if (state.isSuccess) {
-                        MasrafyToast.success(
-                            ctx, l.offer_proceed_success);
-                        // One-way gate: the backend blocks
-                        // re-selecting once proceeded, so clear the
-                        // now-stale wizard/results/details stack.
-                        ctx.router.replaceAll([
-                          MainShellRoute(),
-                          const PreviousApplicationsRoute(),
-                        ]);
-                      } else if (state.alreadyProceeded) {
-                        // A second tap after the first one landed: the
-                        // server keeps the first selection, so say so and
-                        // leave for the applications list, not an error.
-                        MasrafyToast.success(
-                            ctx, l.offer_already_proceeded);
-                        ctx.router.replaceAll([
-                          MainShellRoute(),
-                          const PreviousApplicationsRoute(),
-                        ]);
-                      } else if (state.needsDocuments) {
-                        // Server-side half of the document gate —
-                        // reached only when the local pre-check
-                        // couldn't answer (status still loading, or
-                        // the read failed). Same warning, same
-                        // destination, so the two can't drift. The
-                        // documents were collected before this select.
-                        _promptForNationalId(ctx, thenDocuments: false);
-                      } else if (state.needsProfile) {
-                        ctx.router.push(CompleteProfileRoute());
-                      } else if (state.isError) {
-                        MasrafyToast.error(
-                            ctx, l.offer_proceed_error);
-                      }
-                    },
-                    builder: (ctx, state) => MasrafyGradientButton(
+                Gap(10.w),
+                Expanded(
+                  child: OfferStatTile(
+                    label: l.offer_total_interest,
+                    value: grouped.format(offer.totalInterest),
+                    countTo: offer.totalInterest,
+                    caption: l.offer_egp_extra,
+                    valueColor: colors.warning.text,
+                  ),
+                ),
+                Gap(10.w),
+                Expanded(
+                  child: OfferStatTile(
+                    label: l.results_total,
+                    value: grouped.format(offer.totalLoan),
+                    countTo: offer.totalLoan,
+                    caption: l.offer_egp_repaid,
+                    valueColor: colors.success.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Gap(12.h),
+        rise(_NationalIdRow(tracked: tracked)),
+        if (offer.hasUnusedHeadroom) ...[
+          Gap(12.h),
+          rise(_Note(text: l.offer_headroom_hint)),
+        ],
+        Gap(24.h),
+        rise(
+          _Section(
+            title: l.offer_your_request,
+            child: MatchSummaryCard(
+              rows: [
+                (label: l.results_loan_type, value: typeLabel),
+                // The ask and the offer are two different numbers whenever
+                // the program ceiling or the debt-burden cap bit. Printing only
+                // the ask put "EGP 1,000,000" directly above an installment
+                // that priced 494,280.
+                if (approvedDiffers)
+                  (
+                    label: l.results_requested,
+                    value: l.results_amount_egp(grouped.format(summary.amount)),
+                  ),
+                (
+                  label: approvedDiffers
+                      ? l.results_approved_amount
+                      : l.results_amount,
+                  value: l.results_amount_egp(grouped.format(approvedAmount)),
+                ),
+                (
+                  label: l.results_duration,
+                  value: l.results_months(offer.termMonths),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (moreTiles.isNotEmpty) ...[
+          Gap(24.h),
+          rise(
+            _Section(
+              title: l.offer_more_figures,
+              child: _StatGrid(tiles: moreTiles),
+            ),
+          ),
+        ],
+        Gap(24.h),
+        rise(
+          _Section(
+            title: l.offer_fees_title,
+            child: OfferFeesCard(rows: feeRows),
+          ),
+        ),
+        if (offer.requiredDocuments.isNotEmpty) ...[
+          Gap(24.h),
+          rise(OfferRequiredDocumentsCard(documentKeys: offer.requiredDocuments)),
+        ],
+      ],
+    );
+
+    // Already-applied offers (opened from the Applications screen, or saved
+    // from an application that has already proceeded) can't be re-applied, so
+    // they get no CTA at all. Every offer with an application behind it
+    // proceeds via select-offer — fresh results and saved offers alike. One
+    // with no application (a mock preview) has nothing to proceed on, so the
+    // CTA is not shown rather than faked; that also keeps DI untouched for
+    // widget tests that pump this page directly.
+    final Widget? applyBar = !canApply
+        ? null
+        : BlocProvider<SelectOfferCubit>(
+            create: (_) => getIt<SelectOfferCubit>(),
+            child: BlocConsumer<SelectOfferCubit, SelectOfferState>(
+              listener: (ctx, state) {
+                if (state.isSuccess) {
+                  MasrafyToast.success(ctx, l.offer_proceed_success);
+                  // One-way gate: the backend blocks re-selecting once
+                  // proceeded, so clear the now-stale wizard/results/details
+                  // stack.
+                  ctx.router.replaceAll([
+                    MainShellRoute(),
+                    const PreviousApplicationsRoute(),
+                  ]);
+                } else if (state.alreadyProceeded) {
+                  // A second tap after the first one landed: the server keeps
+                  // the first selection, so say so and leave for the
+                  // applications list, not an error.
+                  MasrafyToast.success(ctx, l.offer_already_proceeded);
+                  ctx.router.replaceAll([
+                    MainShellRoute(),
+                    const PreviousApplicationsRoute(),
+                  ]);
+                } else if (state.needsDocuments) {
+                  // Server-side half of the document gate — reached only when
+                  // the local pre-check couldn't answer (status still loading,
+                  // or the read failed). Same warning, same destination, so
+                  // the two can't drift. The documents were collected before
+                  // this select.
+                  _promptForNationalId(ctx, thenDocuments: false);
+                } else if (state.needsProfile) {
+                  ctx.router.push(CompleteProfileRoute());
+                } else if (state.isError) {
+                  MasrafyToast.error(ctx, l.offer_proceed_error);
+                }
+              },
+              builder: (ctx, state) => Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  MasrafyFresh.screenEdge,
+                  8.h,
+                  MasrafyFresh.screenEdge,
+                  12.h,
+                ),
+                child: SafeArea(
+                  top: false,
+                  maintainBottomViewPadding: true,
+                  child: MasrafyStaggerIn(
+                    index: 4,
+                    child: MasrafyGradientButton(
                       label: l.offer_apply,
                       isLoading: state.isLoading,
-                      onPressed:
-                          state.isLoading ? null : () => _apply(ctx),
+                      onPressed: state.isLoading ? null : () => _apply(ctx),
                     ),
                   ),
                 ),
-                    ],
-                  ],
-                ),
               ),
             ),
-          ),
+          );
+
+    final scaffold = Scaffold(
+      backgroundColor: colors.bg.layout,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MasrafyBackTitleHeader(
+              title: title,
+              subtitle: subtitle,
+              onBack: () => context.router.maybePop(),
+              // Only real offers (with a bankOfferId) can be saved, so
+              // placeholder views get no heart.
+              action: offer.bankOfferId.isEmpty
+                  ? null
+                  : BlocBuilder<SaveOfferCubit, SaveOfferState>(
+                      builder: (ctx, state) => _HeartAction(
+                        isSaved: state.isSaved,
+                        isLoading: state.isBusy,
+                        onTap: () {
+                          final cubit = ctx.read<SaveOfferCubit>();
+                          if (state.isSaved) {
+                            cubit.remove(offer.bankOfferId);
+                          } else {
+                            cubit.save(offer.bankOfferId);
+                          }
+                        },
+                      ),
+                    ),
+            ),
+            Expanded(child: scroll),
+          ],
         ),
-      ],
+      ),
+      bottomNavigationBar: applyBar,
     );
 
     // Only a REAL offer can be saved, and the heart action above is already
     // hidden without a `bankOfferId`. So placeholder views (mock previews,
-    // saved-offer / past-application summaries) get the page with no
-    // save machinery at all, rather than a cubit that can never be used.
+    // saved-offer / past-application summaries) get the page with no save
+    // machinery at all, rather than a cubit that can never be used.
     final Widget saveScoped = offer.bankOfferId.isEmpty
-        ? content
+        ? scaffold
         : BlocProvider<SaveOfferCubit>(
-              create: (_) => getIt<SaveOfferCubit>()..check(offer.bankOfferId),
-              child: BlocListener<SaveOfferCubit, SaveOfferState>(
-                listener: (ctx, state) {
-                  if (state.isSuccess) {
-                    MasrafyToast.success(
-                      ctx,
-                      state.isSaved
-                          ? l.offer_save_success
-                          : l.offer_removed_success,
-                    );
-                  } else if (state.isError) {
-                    MasrafyToast.error(
-                      ctx,
-                      state.isSaved ? l.offer_remove_error : l.offer_save_error,
-                    );
-                  }
-                },
-                child: content,
-              ),
-            );
+            create: (_) => getIt<SaveOfferCubit>()..check(offer.bankOfferId),
+            child: BlocListener<SaveOfferCubit, SaveOfferState>(
+              listener: (ctx, state) {
+                if (state.isSuccess) {
+                  MasrafyToast.success(
+                    ctx,
+                    state.isSaved
+                        ? l.offer_save_success
+                        : l.offer_removed_success,
+                  );
+                } else if (state.isError) {
+                  MasrafyToast.error(
+                    ctx,
+                    state.isSaved ? l.offer_remove_error : l.offer_save_error,
+                  );
+                }
+              },
+              child: scaffold,
+            ),
+          );
 
-    return Scaffold(
-      backgroundColor: colors.bg.layout,
-      // Document-gate pre-check (Constitution v9.1.0). Read on open so the
-      // National ID stat tile reports the truth instead of a fixed "Pending",
-      // and so the Apply tap can warn locally rather than spend a select-offer
-      // call the backend would only reject. Scoped to `tracked` (a superset of
-      // `gated`), so the gate's readers below always have the cubit above them.
-      body: tracked
-          ? BlocProvider<NationalIdStatusCubit>(
-              create: (_) => getIt<NationalIdStatusCubit>()..load(),
-              child: saveScoped,
-            )
-          : saveScoped,
-    );
+    // Document-gate pre-check (Constitution v9.1.0). Read on open so the
+    // National ID row reports the truth instead of a fixed "Pending", and so
+    // the Apply tap can warn locally rather than spend a select-offer call the
+    // backend would only reject. Scoped ABOVE the Scaffold so the pinned Apply
+    // bar reads it too; `tracked` is a superset of "can apply".
+    return tracked
+        ? BlocProvider<NationalIdStatusCubit>(
+            create: (_) => getIt<NationalIdStatusCubit>()..load(),
+            child: saveScoped,
+          )
+        : saveScoped;
   }
 
   /// Warns before the National ID gate takes the user off this screen, then —
@@ -579,11 +582,250 @@ class _OfferDetailsView extends StatelessWidget {
       : rate.toString();
 }
 
+/// The monthly payment as the screen's hero: a blue-tinted card with the
+/// fixed-APR pill, the figure counting up to the server's exact number, and
+/// a bar that sweeps in to show how much of what is repaid is the loan itself
+/// and how much is interest.
+class _PaymentHero extends StatelessWidget {
+  const _PaymentHero({
+    required this.monthly,
+    required this.rate,
+    required this.principal,
+    required this.interest,
+  });
+
+  final int monthly;
+  final String rate;
+  final int principal;
+  final int interest;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final l = AppLocalizations.of(context);
+    final grouped = NumberFormat.decimalPattern();
+    final total = principal + interest;
+    final share = total > 0 ? (principal / total).clamp(0.0, 1.0) : 1.0;
+    final reduce = MasrafyFresh.reduceMotion(context);
+
+    return Container(
+      padding: EdgeInsetsDirectional.fromSTEB(20.w, 18.h, 20.w, 18.h),
+      decoration: MasrafyFresh.card(
+        colors,
+        radius: 26.r,
+        color: colors.primary.bg,
+        borderColor: colors.primary.border,
+      ).copyWith(boxShadow: MasrafyFresh.shadow(colors, lifted: true)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.offer_monthly_payment,
+                  style: text.bodySmall.bold().copyWith(
+                        fontSize: 14.sp,
+                        color: colors.text.label,
+                      ),
+                ),
+              ),
+              Gap(8.w),
+              Container(
+                padding:
+                    EdgeInsetsDirectional.symmetric(horizontal: 11.w, vertical: 5.h),
+                decoration: BoxDecoration(
+                  color: colors.primary.main,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  l.offer_apr_pill(rate),
+                  style: text.caption.extraBold().copyWith(
+                        fontSize: 12.sp,
+                        color: colors.white,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          Gap(12.h),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  l.offer_currency,
+                  style: text.heading5.bold().copyWith(
+                        fontSize: 20.sp,
+                        color: colors.text.secondary,
+                      ),
+                ),
+                Gap(8.w),
+                MasrafyCountUp(
+                  value: monthly,
+                  format: grouped.format,
+                  style: text.display.copyWith(
+                    fontSize: 44.sp,
+                    height: 1.05,
+                    letterSpacing: -0.88.sp,
+                    color: colors.text.heading,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (interest > 0) ...[
+            Gap(16.h),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: reduce ? 1 : 0, end: 1),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (_, t, __) => LayoutBuilder(
+                builder: (_, c) {
+                  final gap = 4.w;
+                  final avail = c.maxWidth - gap;
+                  Widget bar(double width, Color color) => Container(
+                        width: width,
+                        height: 8.h,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      );
+                  return Row(
+                    children: [
+                      bar(avail * share * t, colors.primary.main),
+                      SizedBox(width: gap),
+                      bar(avail * (1 - share) * t, colors.warning.main),
+                    ],
+                  );
+                },
+              ),
+            ),
+            Gap(10.h),
+            // Wraps rather than truncating: both figures are exact money and
+            // must be read whole, even at large text sizes.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12.w,
+              runSpacing: 6.h,
+              children: [
+                _Legend(
+                  color: colors.primary.main,
+                  label: l.offer_principal_legend(grouped.format(principal)),
+                ),
+                _Legend(
+                  color: colors.warning.main,
+                  label: l.offer_interest_legend(grouped.format(interest)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8.r,
+          height: 8.r,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        Gap(6.w),
+        Text(
+          label,
+          style: text.caption.copyWith(
+            fontSize: 12.sp,
+            color: colors.text.secondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An uppercase eyebrow over a block ("FEES AND CHARGES").
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title.toUpperCase(),
+          style: text.eyebrow.copyWith(color: colors.text.tertiary),
+        ),
+        Gap(10.h),
+        child,
+      ],
+    );
+  }
+}
+
+/// A short green note under the figures ("You asked for less than you
+/// qualify for.").
+class _Note extends StatelessWidget {
+  const _Note({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final style = MasrafyTextTheme.of(context);
+    return Container(
+      padding: EdgeInsetsDirectional.fromSTEB(14.w, 12.h, 14.w, 12.h),
+      decoration: BoxDecoration(
+        color: colors.success.bg,
+        borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
+        border: Border.all(color: colors.success.border),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.trending_up_rounded, size: 18.r, color: colors.success.text),
+          Gap(10.w),
+          Expanded(
+            child: Text(
+              text,
+              style: style.bodySmall.semiBold().copyWith(
+                    color: colors.success.text,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Shape-matched skeleton for the fetched variant (Principle XXXIV): the same
-/// gradient hero, then the summary card / 2-column stat grid / fees table / CTA
-/// blocks the loaded screen draws. The hero is NOT shimmered — the sweep masks
-/// every opaque pixel, and a full-bleed gradient would sweep as one blob — so it
-/// renders for real with placeholder bars where its title and subtitle go.
+/// header row, then the payment hero / three figures / National ID row / fees
+/// blocks the loaded screen draws.
 class _OfferDetailsShimmer extends StatelessWidget {
   const _OfferDetailsShimmer();
 
@@ -592,54 +834,51 @@ class _OfferDetailsShimmer extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     return Scaffold(
       backgroundColor: colors.bg.layout,
-      body: SingleChildScrollView(
-        physics: const NeverScrollableScrollPhysics(),
+      body: SafeArea(
+        bottom: false,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _OfferDetailsLoadingHero(),
-            Transform.translate(
-              offset: Offset(0, -28.h),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: colors.bg.layout,
-                  borderRadius: BorderRadiusDirectional.only(
-                    topStart: Radius.circular(28.r),
-                    topEnd: Radius.circular(28.r),
-                  ),
+            const _OfferDetailsLoadingHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  MasrafyFresh.screenEdge,
+                  8.h,
+                  MasrafyFresh.screenEdge,
+                  24.h,
                 ),
-                child: Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(24.w, 52.h, 24.w, 24.h),
-                  child: MasrafyShimmer(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Loan-summary card (program / type / amount / duration).
-                        MasrafyShimmerBox(height: 176, radius: 16),
-                        Gap(25.h),
-                        // 2×4 stat grid.
-                        for (int row = 0; row < 4; row++) ...[
-                          if (row > 0) Gap(10.h),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: MasrafyShimmerBox(height: 92, radius: 14),
-                              ),
-                              Gap(10.w),
-                              Expanded(
-                                child: MasrafyShimmerBox(height: 92, radius: 14),
-                              ),
-                            ],
-                          ),
+                child: MasrafyShimmer(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Payment hero.
+                      const MasrafyShimmerBox(height: 180, radius: 26),
+                      Gap(12.h),
+                      // Duration · interest · total.
+                      Row(
+                        children: [
+                          for (var i = 0; i < 3; i++) ...[
+                            if (i > 0) Gap(10.w),
+                            const Expanded(
+                              child: MasrafyShimmerBox(height: 92, radius: 18),
+                            ),
+                          ],
                         ],
-                        Gap(20.h),
-                        MasrafyShimmerBox(width: 90, height: 12, radius: 6),
-                        Gap(12.h),
-                        MasrafyShimmerBox(height: 150, radius: 16),
-                        Gap(25.h),
-                        MasrafyShimmerBox(height: 52, radius: 16),
-                      ],
-                    ),
+                      ),
+                      Gap(12.h),
+                      // National ID row.
+                      const MasrafyShimmerBox(height: 72, radius: 20),
+                      Gap(24.h),
+                      const MasrafyShimmerBox(width: 110, height: 12, radius: 6),
+                      Gap(10.h),
+                      const MasrafyShimmerBox(height: 150, radius: 20),
+                      Gap(24.h),
+                      const MasrafyShimmerBox(width: 130, height: 12, radius: 6),
+                      Gap(10.h),
+                      const MasrafyShimmerBox(height: 150, radius: 20),
+                    ],
                   ),
                 ),
               ),
@@ -663,108 +902,160 @@ class _OfferDetailsErrorState extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     return Scaffold(
       backgroundColor: colors.bg.layout,
-      body: Column(
-        children: [
-          const _OfferDetailsLoadingHero(),
-          Expanded(child: MasrafyFetchErrorState(onRetry: onRetry)),
-        ],
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _OfferDetailsLoadingHeader(shimmerTitle: false),
+            Expanded(child: MasrafyFetchErrorState(onRetry: onRetry)),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// The gradient hero with nothing in it yet: real gradient + working back
-/// button, two placeholder bars where the "{type} Loan" title and the bank-name
-/// subtitle land. Shared by the shimmer and the error state so a failed load
-/// doesn't jump to a different header.
-class _OfferDetailsLoadingHero extends StatelessWidget {
-  const _OfferDetailsLoadingHero();
+/// The header row with nothing in it yet: a working back button and, while
+/// loading, a placeholder bar where the "{type} Loan" title lands. Shared by
+/// the shimmer and the error state so a failed load doesn't jump to a
+/// different header.
+class _OfferDetailsLoadingHeader extends StatelessWidget {
+  const _OfferDetailsLoadingHeader({this.shimmerTitle = true});
+
+  final bool shimmerTitle;
 
   @override
   Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
-
-    Widget bar({required double width, required double height}) => Container(
-          width: width.w,
-          height: height.h,
-          decoration: BoxDecoration(
-            color: colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(8.r),
-          ),
-        );
-
-    // Height of the placeholder block below, INCLUDING the Gap(18) the header
-    // puts in front of `bottom` (see `expandedHeightFor`).
-    final bottomExtent = 18.h + 26.h + 8.h + 14.h;
-
-    return MasrafyGradientHeader(
-      title: '',
-      subtitle: '',
-      onBack: () => context.router.maybePop(),
-      bottom: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          bar(width: 200, height: 26),
-          Gap(8.h),
-          bar(width: 120, height: 14),
-        ],
+    final l = AppLocalizations.of(context);
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        MasrafyFresh.screenEdge,
+        16.h,
+        MasrafyFresh.screenEdge,
+        8.h,
       ),
-      heightInPixels: MasrafyGradientHeader.expandedHeightFor(
-        context,
-        title: '',
-        subtitle: '',
-        hasBack: true,
-        bottomExtent: bottomExtent,
-        minHeight: 180.h,
+      child: Row(
+        children: [
+          MasrafySquareIconButton.back(
+            onTap: () => context.router.maybePop(),
+            semanticLabel: l.common_back,
+          ),
+          if (shimmerTitle) ...[
+            Gap(14.w),
+            const MasrafyShimmer(
+              child: MasrafyShimmerBox(width: 160, height: 22, radius: 8),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// National ID document status in the stat grid. [tracked] is true for any
-/// offer of a signed-in customer — new match, saved offer, or past application
-/// alike — since all three can read the real status. It is false only for
-/// fixture/mock views, which have no status cubit above them and keep the
-/// neutral "Pending".
-class _NationalIdStatTile extends StatelessWidget {
-  const _NationalIdStatTile({required this.tracked});
+/// National ID document status, as its own row: a tinted person tile, what
+/// the bank is waiting for, and a Pending / Uploaded chip. [tracked] is true
+/// for any offer of a signed-in customer — new match, saved offer, or past
+/// application alike — since all three can read the real status. It is false
+/// only for fixture/mock views, which have no status cubit above them and keep
+/// the neutral "Pending".
+class _NationalIdRow extends StatelessWidget {
+  const _NationalIdRow({required this.tracked});
 
   final bool tracked;
 
   @override
   Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
-    final l = AppLocalizations.of(context);
-
-    OfferStatTile tile({required String value, required Color color}) =>
-        OfferStatTile(
-          label: l.offer_national_id,
-          value: value,
-          caption: l.offer_personal_id,
-          valueColor: color,
-        );
-
-    final pending = tile(
-      value: l.offer_national_id_pending,
-      color: colors.warning.active,
-    );
-    if (!tracked) return pending;
-
+    if (!tracked) return const _NationalIdRowBody(ready: false);
     return BlocBuilder<NationalIdStatusCubit, NationalIdStatusState>(
-      builder: (_, state) => state.isReady
-          // Both sides on file — this offer's document gate is satisfied.
-          ? tile(
-              value: l.offer_national_id_uploaded,
-              color: colors.success.main,
-            )
-          // Unknown reads as pending: it is the status quo, and it never
-          // promises the gate is clear when nobody has checked.
-          : pending,
+      // Unknown reads as pending: it is the status quo, and it never promises
+      // the gate is clear when nobody has checked.
+      builder: (_, state) => _NationalIdRowBody(ready: state.isReady),
     );
   }
 }
 
-/// 2-column stat grid built from a flat list of tiles (Figma `2040:1452`).
+class _NationalIdRowBody extends StatelessWidget {
+  const _NationalIdRowBody({required this.ready});
+
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final l = AppLocalizations.of(context);
+    final hue = ready ? colors.success : colors.warning;
+
+    return Container(
+      padding: EdgeInsetsDirectional.fromSTEB(14.w, 14.h, 14.w, 14.h),
+      decoration: MasrafyFresh.card(colors, radius: 20.r),
+      child: Row(
+        children: [
+          AnimatedContainer(
+            duration: MasrafyFresh.medium,
+            width: 44.r,
+            height: 44.r,
+            decoration: BoxDecoration(
+              color: MasrafyFresh.tint(hue.main, alpha: 0.14),
+              borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
+            ),
+            child: Icon(
+              ready ? Icons.badge_rounded : Icons.person_outline_rounded,
+              size: 22.r,
+              color: hue.text,
+            ),
+          ),
+          Gap(14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.offer_national_id,
+                  style: text.bodyLarge.bold().copyWith(
+                        color: colors.text.heading,
+                      ),
+                ),
+                Gap(2.h),
+                Text(
+                  ready ? l.offer_national_id_ready : l.offer_national_id_waiting,
+                  style: text.bodySmall.copyWith(
+                    fontSize: 13.sp,
+                    color: colors.text.secondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Gap(8.w),
+          AnimatedSwitcher(
+            duration: MasrafyFresh.medium,
+            transitionBuilder: (child, a) =>
+                ScaleTransition(scale: a, child: child),
+            child: Container(
+              key: ValueKey(ready),
+              padding:
+                  EdgeInsetsDirectional.symmetric(horizontal: 12.w, vertical: 6.h),
+              decoration: BoxDecoration(
+                color: MasrafyFresh.tint(hue.main, alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                ready ? l.offer_national_id_uploaded : l.offer_national_id_pending,
+                style: text.caption.extraBold().copyWith(
+                      fontSize: 12.sp,
+                      color: hue.text,
+                    ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 2-column grid of the further figures, built from a flat list of tiles.
 class _StatGrid extends StatelessWidget {
   const _StatGrid({required this.tiles});
 
@@ -796,9 +1087,9 @@ class _StatGrid extends StatelessWidget {
   }
 }
 
-/// Glass heart toggle pinned in the gradient app bar — filled when the offer is
-/// saved, outline when not; spinner while the save/remove call is in flight.
-/// Mirrors the header's glass back button on the opposite side.
+/// The save heart in the header — a red-washed glass button when the offer is
+/// saved, a plain one when not, a spinner while the save/remove call is in
+/// flight. Mirrors the back button on the opposite side.
 class _HeartAction extends StatelessWidget {
   const _HeartAction({
     required this.isSaved,
@@ -813,37 +1104,25 @@ class _HeartAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isLoading ? null : onTap,
-        borderRadius: BorderRadius.circular(10.r),
-        child: Container(
-          padding: EdgeInsets.all(10.r),
-          decoration: BoxDecoration(
-            color: colors.white.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: colors.white.withValues(alpha: 0.15)),
-          ),
-          child: isLoading
-              ? SizedBox(
-                  width: 24.r,
-                  height: 24.r,
-                  child: Padding(
-                    padding: EdgeInsets.all(3.r),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(colors.white),
-                    ),
-                  ),
-                )
-              : Icon(
-                  isSaved ? Icons.favorite : Icons.favorite_border,
-                  size: 24.r,
-                  color: colors.white,
-                ),
+    final l = AppLocalizations.of(context);
+    if (isLoading) {
+      return Container(
+        width: MasrafyFresh.iconButton,
+        height: MasrafyFresh.iconButton,
+        padding: EdgeInsets.all(13.r),
+        decoration: MasrafyFresh.card(colors, radius: MasrafyFresh.radiusIcon),
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          valueColor: AlwaysStoppedAnimation<Color>(colors.error.main),
         ),
-      ),
+      );
+    }
+    return MasrafySquareIconButton(
+      icon: isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      color: isSaved ? colors.error.main : colors.text.heading,
+      tinted: isSaved,
+      semanticLabel: isSaved ? l.saved_offers_unsave : l.offer_save,
+      onTap: onTap,
     );
   }
 }

@@ -77,8 +77,7 @@ import 'package:app/features/offers/presentation/pages/offer_details/cubit/natio
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/save_offer/save_offer_cubit.dart';
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/select_offer/select_offer_cubit.dart';
 import 'package:app/features/offers/presentation/pages/offer_documents/cubit/offer_documents/offer_documents_cubit.dart';
-import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit_contact/profile_edit_contact_cubit.dart';
-import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit_personal/profile_edit_personal_cubit.dart';
+import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit/profile_edit_cubit.dart';
 import 'package:app/features/splash/presentation/pages/splash/cubit/splash/splash_cubit.dart';
 import 'package:app/features/account/presentation/pages/settings_security/cubit/settings_security/settings_security_cubit.dart';
 
@@ -291,16 +290,16 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
     () => ProfileUseCase(getIt<ProfileRepository>()),
   );
   getIt.registerFactory(
-    () => ProfileCubit(getIt<ProfileUseCase>(), getIt<CustomerPhotoStore>()),
+    () => ProfileCubit(
+      getIt<ProfileUseCase>(),
+      getIt<CustomerAuthUseCase>(),
+      getIt<CustomerPhotoStore>(),
+    ),
   );
-  getIt.registerFactory(() => ProfileEditPersonalCubit(
+  getIt.registerFactory(() => ProfileEditCubit(
         getIt<CustomerAuthUseCase>(),
         getIt<ProfileUseCase>(),
         getIt<CustomerPhotoStore>(),
-      ));
-  getIt.registerFactory(() => ProfileEditContactCubit(
-        getIt<ProfileUseCase>(),
-        getIt<PlatformEnumerationsUseCase>(),
       ));
 
   // saved offers — list + save + unsave (backend-wired). Screen-scoped cubits.

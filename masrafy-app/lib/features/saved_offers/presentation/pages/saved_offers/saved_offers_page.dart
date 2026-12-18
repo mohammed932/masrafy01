@@ -67,55 +67,90 @@ class _SavedOffersViewState extends State<_SavedOffersView> {
           : const MasrafyShellNavBar(active: MasrafyAppNavTab.loans),
       body: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            MasrafyBackTitleHeader(
-              title: l.account_row_saved_offers,
-              onBack: widget.fromTab ? null : () => context.router.maybePop(),
-            ),
-            Gap(8.h),
-            Expanded(
-              child: BlocConsumer<SavedOffersCubit, SavedOffersState>(
-                listenWhen: (p, c) =>
-                    p.removeError != c.removeError && c.removeError != null,
-                listener: (ctx, state) => MasrafyToast.error(
-                    ctx, _removeMessage(l, state.removeError!)),
-                builder: (ctx, state) {
-                  final cubit = ctx.read<SavedOffersCubit>();
-                  if (state.isLoading) return const _SavedOffersShimmer();
-                  if (state.isError) {
-                    return MasrafyFetchErrorState(onRetry: cubit.load);
-                  }
-                  if (state.isEmpty) {
-                    return MasrafyNoItemsState(
-                      icon: Icons.favorite_border,
-                      title: l.saved_offers_empty_title,
-                      body: l.saved_offers_empty_body,
-                    );
-                  }
-                  return ListView.separated(
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
+        child: BlocConsumer<SavedOffersCubit, SavedOffersState>(
+          listenWhen: (p, c) =>
+              p.removeError != c.removeError && c.removeError != null,
+          listener: (ctx, state) =>
+              MasrafyToast.error(ctx, _removeMessage(l, state.removeError!)),
+          builder: (ctx, state) {
+            final cubit = ctx.read<SavedOffersCubit>();
+            final loaded = !state.isLoading && !state.isError;
+            final Widget body;
+            if (state.isLoading) {
+              body = const _SavedOffersShimmer();
+            } else if (state.isError) {
+              body = MasrafyFetchErrorState(onRetry: cubit.load);
+            } else if (state.isEmpty) {
+              body = MasrafyNoItemsState(
+                icon: Icons.favorite_border,
+                title: l.saved_offers_empty_title,
+                body: l.saved_offers_empty_body,
+              );
+            } else {
+              body = ListView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                    MasrafyFresh.screenEdge, 12.h, MasrafyFresh.screenEdge, 24.h),
+                children: [
+                  for (var i = 0; i < state.offers.length; i++) ...[
+                    if (i > 0) Gap(MasrafyFresh.cardGap),
+                    MasrafyStaggerIn(
+                      key: ValueKey('saved-${state.offers[i].bankOfferId}'),
+                      index: i < 6 ? i : 6,
+                      child: SavedOfferCard(
+                        offer: state.offers[i],
+                        productLabel:
+                            loanTypeLabel(l, state.offers[i].loanTypeKey),
+                        onView: () => _openDetails(ctx, state.offers[i]),
+                        onRemove: () =>
+                            cubit.remove(state.offers[i].bankOfferId),
+                      ),
                     ),
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(24.w, 17.h, 24.w, 24.h),
-                    itemCount: state.offers.length,
-                    separatorBuilder: (_, __) => Gap(16.h),
-                    itemBuilder: (_, i) {
-                      final offer = state.offers[i];
-                      return SavedOfferCard(
-                        offer: offer,
-                        productLabel: loanTypeLabel(l, offer.loanTypeKey),
-                        onView: () => _openDetails(ctx, offer),
-                        onRemove: () => cubit.remove(offer.bankOfferId),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
+                  ],
+                  Gap(16.h),
+                  MasrafyStaggerIn(
+                    index: state.offers.length < 6 ? state.offers.length : 6,
+                    child: const _SavedHint(),
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MasrafyBackTitleHeader(
+                  title: l.account_row_saved_offers,
+                  subtitle: loaded && !state.isEmpty
+                      ? l.saved_offers_count(state.offers.length)
+                      : null,
+                  onBack:
+                      widget.fromTab ? null : () => context.router.maybePop(),
+                ),
+                Expanded(
+                  // Loading → list / empty / error cross-fade instead of
+                  // swapping in one frame.
+                  child: AnimatedSwitcher(
+                    duration: MasrafyFresh.medium,
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        state.isLoading
+                            ? 'loading'
+                            : state.isError
+                                ? 'error'
+                                : state.isEmpty
+                                    ? 'empty'
+                                    : 'list',
+                      ),
+                      child: body,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -167,7 +202,7 @@ class _SavedOffersShimmer extends StatelessWidget {
     return MasrafyShimmer(
       child: ListView.separated(
         physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsetsDirectional.fromSTEB(24.w, 17.h, 24.w, 24.h),
+        padding: EdgeInsetsDirectional.fromSTEB(24.w, 12.h, 24.w, 24.h),
         itemCount: 3,
         separatorBuilder: (_, __) => Gap(16.h),
         itemBuilder: (_, __) => Container(
@@ -178,8 +213,8 @@ class _SavedOffersShimmer extends StatelessWidget {
             // the inner placeholders. Border + boxes only → reads as a card
             // outline loading its content.
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(15.r),
-            border: Border.all(color: colors.border.secondary),
+            borderRadius: BorderRadius.circular(24.r),
+            border: Border.all(color: colors.border.main),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,4 +249,79 @@ class _SavedOffersShimmer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Tap the heart on any offer to keep it here." — a dashed, quiet note under
+/// the list, so the screen says how things get onto it.
+class _SavedHint extends StatelessWidget {
+  const _SavedHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final l = AppLocalizations.of(context);
+    return CustomPaint(
+      painter: _DashedRRectPainter(
+        color: colors.fill.main,
+        radius: MasrafyFresh.radiusTile,
+      ),
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(16.w, 14.h, 16.w, 14.h),
+        child: Row(
+          children: [
+            Icon(
+              Icons.favorite_border_rounded,
+              size: 18.r,
+              color: colors.text.secondary,
+            ),
+            Gap(10.w),
+            Expanded(
+              child: Text(
+                l.saved_offers_hint,
+                style: text.bodySmall.copyWith(
+                  fontSize: 13.sp,
+                  height: 1.5,
+                  color: colors.text.secondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(radius),
+      ));
+    const dash = 5.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + dash), paint);
+        d += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter old) =>
+      old.color != color || old.radius != radius;
 }

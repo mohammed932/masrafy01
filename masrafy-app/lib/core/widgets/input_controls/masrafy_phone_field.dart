@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
-import 'package:app/core/utils/masrafy_assets.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_metrics.dart';
 import 'package:app/core/widgets/input_controls/phone_dial_codes.dart';
 
@@ -19,7 +17,7 @@ import 'package:app/core/widgets/input_controls/phone_dial_codes.dart';
 /// ([MasrafyFieldMetrics.decorationFor]) — [MasrafyFieldMetrics.radius],
 /// [MasrafyFieldMetrics.height] — the same height as every other single-line
 /// field, so a form mixing this row with text inputs / selects stays even. The
-/// select uses a 12r DownOutlined SVG (`kSetStudyChevronDown`).
+/// select ends in a 20r chevron glyph.
 ///
 /// State is fully external — caller owns the dial code (e.g. `"+1"`) and
 /// phone number strings, plus the matching `onChanged` callbacks.
@@ -81,21 +79,19 @@ class MasrafyPhoneField extends StatelessWidget {
             return ListTile(
               title: Text(
                 entry.display,
+                textDirection: TextDirection.ltr,
                 style: texts.bodyLarge.copyWith(
                   color: isSelected
                       ? colors.primary.main
                       : colors.text.primary,
                 ),
               ),
+              // A glyph, not the `kNotifCheckMark` SVG (not in the repo).
               trailing: isSelected
-                  ? SvgPicture.asset(
-                      MasrafyAssets.kNotifCheckMark,
-                      width: 16.r,
-                      height: 16.r,
-                      colorFilter: ColorFilter.mode(
-                        colors.primary.main,
-                        BlendMode.srcIn,
-                      ),
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 20.r,
+                      color: colors.primary.main,
                     )
                   : null,
               onTap: () => Navigator.pop(sheetCtx, entry),
@@ -123,7 +119,11 @@ class MasrafyPhoneField extends StatelessWidget {
               _Label(text: phoneCodeLabel, uppercase: uppercaseLabels),
               _DialCodeSelect(
                 placeholder: phoneCodePlaceholder,
-                value: selected?.display,
+                // "+20 EG": short enough for the select's width, where
+                // "+20 (EG)" ellipsised.
+                value: selected == null
+                    ? null
+                    : '${selected.code} ${selected.label}',
                 onTap: () => _pickDialCode(context),
               ),
             ],
@@ -220,6 +220,13 @@ class _PhoneNumberInputState extends State<_PhoneNumberInput> {
           LengthLimitingTextInputFormatter(20),
         ],
         cursorColor: colors.primary.main,
+        // A phone number reads left-to-right in Arabic too — without this the
+        // bidi pass flips its digit groups ("5678 234 101"). Kept on the
+        // field's reading start, so the box still sits right in RTL.
+        textDirection: TextDirection.ltr,
+        textAlign: Directionality.of(context) == TextDirection.rtl
+            ? TextAlign.right
+            : TextAlign.left,
         // Same value + placeholder styles as `MasrafyLabeledField`.
         style: texts.body.copyWith(color: colors.text.heading),
         onChanged: widget.onChanged,
@@ -229,6 +236,7 @@ class _PhoneNumberInputState extends State<_PhoneNumberInput> {
           isCollapsed: true,
           border: InputBorder.none,
           hintText: widget.placeholder,
+          hintTextDirection: TextDirection.ltr,
           hintStyle: texts.body.copyWith(color: colors.text.tertiary),
         ),
       ),
@@ -254,11 +262,12 @@ class _Label extends StatelessWidget {
         bottom: uppercase ? MasrafyFieldMetrics.labelGap : 8.h,
       ),
       child: Text(
-        uppercase ? text.toUpperCase() : text,
+        text,
         style: uppercase
-            ? texts.caption.semiBold().copyWith(
-                  color: colors.primary.text,
-                  letterSpacing: 0.66,
+            ? texts.bodySmall.bold().copyWith(
+                  fontSize: 13.sp,
+                  color: colors.text.label,
+                  height: 1.35,
                 )
             : texts.body.regular().copyWith(color: colors.text.primary),
       ),
@@ -299,6 +308,12 @@ class _DialCodeSelect extends StatelessWidget {
             Expanded(
               child: Text(
                 hasValue ? value! : placeholder,
+                // "+20" must not become "20+" in Arabic; still placed at
+                // the reading start of the box.
+                textDirection: TextDirection.ltr,
+                textAlign: Directionality.of(context) == TextDirection.rtl
+                    ? TextAlign.right
+                    : TextAlign.left,
                 style: texts.body.copyWith(
                   color: hasValue
                       ? colors.text.heading
@@ -309,14 +324,12 @@ class _DialCodeSelect extends StatelessWidget {
               ),
             ),
             Gap(8.w),
-            SvgPicture.asset(
-              MasrafyAssets.kSetStudyChevronDown,
-              width: 12.r,
-              height: 12.r,
-              colorFilter: ColorFilter.mode(
-                colors.icon.main,
-                BlendMode.srcIn,
-              ),
+            // A glyph, not the `kSetStudyChevronDown` SVG: that file is not in
+            // the repo, so the asset load threw and the chevron never drew.
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20.r,
+              color: colors.text.secondary,
             ),
           ],
         ),

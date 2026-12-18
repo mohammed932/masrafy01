@@ -826,78 +826,39 @@ class PreviousApplicationsRoute extends _i25.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i20.ProfileEditContactPage]
-class ProfileEditContactRoute
-    extends _i25.PageRouteInfo<ProfileEditContactRouteArgs> {
-  ProfileEditContactRoute({
+/// [_i20.ProfileEditPage]
+class ProfileEditRoute extends _i25.PageRouteInfo<ProfileEditRouteArgs> {
+  ProfileEditRoute({
     _i26.Key? key,
-    required _i33.ProfileContactDraft initial,
+    required _i33.ProfileData initial,
     List<_i25.PageRouteInfo>? children,
   }) : super(
-         ProfileEditContactRoute.name,
-         args: ProfileEditContactRouteArgs(key: key, initial: initial),
+         ProfileEditRoute.name,
+         args: ProfileEditRouteArgs(key: key, initial: initial),
          initialChildren: children,
        );
 
-  static const String name = 'ProfileEditContactRoute';
+  static const String name = 'ProfileEditRoute';
 
   static _i25.PageInfo page = _i25.PageInfo(
     name,
     builder: (data) {
-      final args = data.argsAs<ProfileEditContactRouteArgs>();
-      return _i20.ProfileEditContactPage(key: args.key, initial: args.initial);
+      final args = data.argsAs<ProfileEditRouteArgs>();
+      return _i20.ProfileEditPage(key: args.key, initial: args.initial);
     },
   );
 }
 
-class ProfileEditContactRouteArgs {
-  const ProfileEditContactRouteArgs({this.key, required this.initial});
+class ProfileEditRouteArgs {
+  const ProfileEditRouteArgs({this.key, required this.initial});
 
   final _i26.Key? key;
 
-  final _i33.ProfileContactDraft initial;
+  final _i33.ProfileData initial;
 
   @override
   String toString() {
-    return 'ProfileEditContactRouteArgs{key: $key, initial: $initial}';
-  }
-}
-
-/// generated route for
-/// [_i20.ProfileEditPersonalPage]
-class ProfileEditPersonalRoute
-    extends _i25.PageRouteInfo<ProfileEditPersonalRouteArgs> {
-  ProfileEditPersonalRoute({
-    _i26.Key? key,
-    required _i33.ProfilePersonalDraft initial,
-    List<_i25.PageRouteInfo>? children,
-  }) : super(
-         ProfileEditPersonalRoute.name,
-         args: ProfileEditPersonalRouteArgs(key: key, initial: initial),
-         initialChildren: children,
-       );
-
-  static const String name = 'ProfileEditPersonalRoute';
-
-  static _i25.PageInfo page = _i25.PageInfo(
-    name,
-    builder: (data) {
-      final args = data.argsAs<ProfileEditPersonalRouteArgs>();
-      return _i20.ProfileEditPersonalPage(key: args.key, initial: args.initial);
-    },
-  );
-}
-
-class ProfileEditPersonalRouteArgs {
-  const ProfileEditPersonalRouteArgs({this.key, required this.initial});
-
-  final _i26.Key? key;
-
-  final _i33.ProfilePersonalDraft initial;
-
-  @override
-  String toString() {
-    return 'ProfileEditPersonalRouteArgs{key: $key, initial: $initial}';
+    return 'ProfileEditRouteArgs{key: $key, initial: $initial}';
   }
 }
 

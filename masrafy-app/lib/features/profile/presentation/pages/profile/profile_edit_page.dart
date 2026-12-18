@@ -1,77 +1,61 @@
 part of 'profile.imports.dart';
 
-/// Edit Personal Info (Figma `4028:4573`). Editable avatar, first/last name,
-/// date of birth, password, and National-ID uploaders. Saving pops the
-/// [ProfilePersonalDraft] back to the Profile view. UI-only mock: photo +
-/// National-ID capture are coming-soon stubs. Single route-level widget
-/// (Principle XXXVI); seeded once from the route's [initial] slice.
+/// Edit profile (Fresh) — ONE screen for everything the customer may change:
+/// the photo (on the blue hero card), first + last name, email, and the two
+/// National-ID sides; birthday and phone are shown locked. One "Save changes"
+/// in a bar pinned to the bottom saves the names + email; the photo and each
+/// ID side upload the moment they are picked. Saving pops the merged
+/// [ProfileData] back to Profile. Single route-level widget (Principle XXXVI);
+/// seeded once from the route's [initial].
 @RoutePage()
-class ProfileEditPersonalPage extends StatelessWidget {
-  const ProfileEditPersonalPage({super.key, required this.initial});
+class ProfileEditPage extends StatelessWidget {
+  const ProfileEditPage({super.key, required this.initial});
 
-  final ProfilePersonalDraft initial;
+  final ProfileData initial;
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<ProfileEditPersonalCubit>(
-      create: (_) => getIt<ProfileEditPersonalCubit>()
+    return BlocProvider<ProfileEditCubit>(
+      create: (_) => getIt<ProfileEditCubit>()
         ..seed(initial)
         ..loadDocumentsStatus(),
-      child: const _ProfileEditPersonalView(),
+      child: _ProfileEditView(initial: initial),
     );
   }
 }
 
-class _ProfileEditPersonalView extends StatefulWidget {
-  const _ProfileEditPersonalView();
+class _ProfileEditView extends StatefulWidget {
+  const _ProfileEditView({required this.initial});
+
+  final ProfileData initial;
 
   @override
-  State<_ProfileEditPersonalView> createState() =>
-      _ProfileEditPersonalViewState();
+  State<_ProfileEditView> createState() => _ProfileEditViewState();
 }
 
-class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
+class _ProfileEditViewState extends State<_ProfileEditView> {
   late final TextEditingController _firstName;
   late final TextEditingController _lastName;
+  late final TextEditingController _email;
 
   @override
   void initState() {
     super.initState();
-    final s = context.read<ProfileEditPersonalCubit>().state;
+    final s = context.read<ProfileEditCubit>().state;
     _firstName = TextEditingController(text: s.firstName);
     _lastName = TextEditingController(text: s.lastName);
+    _email = TextEditingController(text: s.email);
   }
 
   @override
   void dispose() {
     _firstName.dispose();
     _lastName.dispose();
+    _email.dispose();
     super.dispose();
   }
 
-  Future<void> _pickBirthday(
-    BuildContext context,
-    ProfileEditPersonalCubit cubit,
-    DateTime? current,
-  ) async {
-    final now = DateTime.now();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => MasrafySingleDatePickerSheet(
-        initialDate: current ?? DateTime(now.year - 25, now.month, now.day),
-        firstDate: DateTime(now.year - 80, now.month, now.day),
-        lastDate: DateTime(now.year - 18, now.month, now.day),
-        onDateSelected: cubit.setBirthday,
-      ),
-    );
-  }
-
-  Future<void> _pickPhoto(
-    BuildContext context,
-    ProfileEditPersonalCubit cubit,
-  ) async {
+  Future<void> _pickPhoto(BuildContext context, ProfileEditCubit cubit) async {
     final l = AppLocalizations.of(context);
     final source = await MasrafyPhotoSourceSheet.show(
       context,
@@ -83,21 +67,24 @@ class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
     await cubit.pickAndUploadPhoto(source);
   }
 
-  /// True only once the stored-document check has actually answered. A failed
-  /// check is not an answer: marking a side missing off a request that never
-  /// landed would accuse the customer of skipping a side they may have on file.
-  bool _docsKnown(ProfileEditPersonalState state) =>
-      state.docsStatus == RequestState.loaded;
+  /// Navigation stays on the screen (Principle XXXI): the page opens the framed
+  /// camera, the cubit only uploads what comes back.
+  Future<void> _captureAndUploadId(
+    BuildContext context,
+    ProfileEditCubit cubit, {
+    required bool front,
+  }) async {
+    final image = await captureNationalId(context, front: front);
+    if (image == null) return;
+    await cubit.uploadNationalId(front: front, image: image);
+  }
 
-  /// Copy for one National-ID tile.
-  ///
-  /// The "checking / couldn't check" branches matter: this screen used to seed
-  /// both sides as uploaded from a mock draft, so the tiles claimed a document
-  /// was on file before the server had been asked. A state the app does not
-  /// know must say so rather than pick a side.
-  String _idSubtitle(
+  /// The line in an empty ID frame — what the app actually knows. "Checking"
+  /// and "couldn't check" matter: a side must never read as missing off a
+  /// status request that has not answered.
+  String _idStatus(
     AppLocalizations l,
-    ProfileEditPersonalState state, {
+    ProfileEditState state, {
     required bool uploading,
     required bool uploaded,
   }) {
@@ -110,20 +97,8 @@ class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
     };
   }
 
-  /// Navigation stays on the screen (Principle XXXI): the page opens the framed
-  /// camera, the cubit only uploads what comes back.
-  Future<void> _captureAndUploadId(
-    BuildContext context,
-    ProfileEditPersonalCubit cubit, {
-    required bool front,
-  }) async {
-    final image = await captureNationalId(context, front: front);
-    if (image == null) return;
-    await cubit.uploadNationalId(front: front, image: image);
-  }
-
   /// Maps a save [Failure] code to a localized message (Principle III — never
-  /// show a raw backend string). Mirrors the change-password error mapper.
+  /// show a raw backend string).
   String _saveError(AppLocalizations l, Failure f) {
     switch (f.code) {
       case 'CUSTOMER_EMAIL_ALREADY_REGISTERED':
@@ -139,7 +114,7 @@ class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
     }
   }
 
-  /// Upload errors: distinguish offline and over-budget images from the
+  /// Upload errors: offline and over-budget images are told apart from the
   /// generic per-asset fallback (both are actionable; "try again" is not).
   String _uploadError(AppLocalizations l, Failure f, String fallback) =>
       switch (f.code) {
@@ -153,42 +128,66 @@ class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
     final colors = MasrafyColorTheme.of(context);
     final l = AppLocalizations.of(context);
 
-    return Scaffold(
-      backgroundColor: colors.bg.layout,
-      bottomNavigationBar:
-          const MasrafyShellNavBar(active: MasrafyAppNavTab.menu),
-      body: BlocConsumer<ProfileEditPersonalCubit, ProfileEditPersonalState>(
-        listenWhen: (p, c) =>
-            (p.photoError != c.photoError && c.photoError != null) ||
-            (p.docError != c.docError && c.docError != null) ||
-            (p.saveError != c.saveError && c.saveError != null) ||
-            (!p.saved && c.saved),
-        listener: (ctx, state) {
-          if (state.photoError != null) {
-            MasrafyToast.error(
-                ctx,
-                _uploadError(
-                    l, state.photoError!, l.profile_photo_upload_failed));
-          } else if (state.docError != null) {
-            MasrafyToast.error(ctx,
-                _uploadError(l, state.docError!, l.profile_id_upload_failed));
-          } else if (state.saveError != null) {
-            MasrafyToast.error(ctx, _saveError(l, state.saveError!));
-          } else if (state.saved) {
-            MasrafyToast.success(ctx, l.profile_save_success);
-            ctx.router
-                .maybePop(ctx.read<ProfileEditPersonalCubit>().state.toDraft());
-          }
-        },
-        builder: (ctx, state) {
-          final cubit = ctx.read<ProfileEditPersonalCubit>();
+    return BlocConsumer<ProfileEditCubit, ProfileEditState>(
+      listenWhen: (p, c) =>
+          (p.photoError != c.photoError && c.photoError != null) ||
+          (p.docError != c.docError && c.docError != null) ||
+          (p.saveError != c.saveError && c.saveError != null) ||
+          (!p.saved && c.saved),
+      listener: (ctx, state) {
+        if (state.photoError != null) {
+          MasrafyToast.error(
+            ctx,
+            _uploadError(l, state.photoError!, l.profile_photo_upload_failed),
+          );
+        } else if (state.docError != null) {
+          MasrafyToast.error(
+            ctx,
+            _uploadError(l, state.docError!, l.profile_id_upload_failed),
+          );
+        } else if (state.saveError != null) {
+          MasrafyToast.error(ctx, _saveError(l, state.saveError!));
+        } else if (state.saved) {
+          MasrafyToast.success(ctx, l.profile_save_success);
+          ctx.router.maybePop(state.applyTo(widget.initial));
+        }
+      },
+      builder: (ctx, state) {
+        final cubit = ctx.read<ProfileEditCubit>();
+        final bottomInset = MediaQuery.viewPaddingOf(ctx).bottom;
 
-          return SafeArea(
+        return Scaffold(
+          backgroundColor: colors.bg.layout,
+          // The CTA bar: Mist plate, hairline on top, the one action pinned
+          // under the form. An open keyboard covers it rather than riding up
+          // over the field being typed into.
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.bg.layout,
+              border: Border(top: BorderSide(color: colors.border.main)),
+            ),
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                MasrafyFresh.screenEdge,
+                16.h,
+                MasrafyFresh.screenEdge,
+                bottomInset > 0 ? bottomInset + 4.h : 24.h,
+              ),
+              child: MasrafyGradientButton(
+                label: l.profile_save_changes,
+                showChevron: false,
+                isLoading: state.saving,
+                onPressed: state.canSave ? cubit.save : null,
+              ),
+            ),
+          ),
+          body: SafeArea(
             bottom: false,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 MasrafyBackTitleHeader(
-                  title: l.profile_title,
+                  title: l.profile_edit_title,
                   onBack: () => ctx.router.maybePop(),
                 ),
                 Expanded(
@@ -198,127 +197,36 @@ class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
                     ),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding:
-                        EdgeInsetsDirectional.fromSTEB(20.w, 16.h, 20.w, 24.h),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      MasrafyFresh.screenEdge,
+                      6.h,
+                      MasrafyFresh.screenEdge,
+                      24.h,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          child: ProfileAvatarEditor(
-                            imageUrl: state.photoUrl,
-                            imageBytes: state.photoBytes,
-                            uploading: state.photoUploading,
-                            onTap: () => _pickPhoto(ctx, cubit),
+                        MasrafyStaggerIn(
+                          index: 0,
+                          child: _HeroCard(
+                            state: state,
+                            onPhoto: () => _pickPhoto(ctx, cubit),
                           ),
                         ),
-                        Gap(24.h),
-                        ProfileFormSection(
-                          title: l.profile_section_personal,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: MasrafyLabeledField(
-                                    label: l.profile_first_name,
-                                    controller: _firstName,
-                                    textInputAction: TextInputAction.next,
-                                    onChanged: (v) => cubit.updateField(
-                                        ProfileEditPersonalField.firstName, v),
-                                  ),
-                                ),
-                                Gap(10.w),
-                                Expanded(
-                                  child: MasrafyLabeledField(
-                                    label: l.profile_last_name,
-                                    controller: _lastName,
-                                    textInputAction: TextInputAction.next,
-                                    onChanged: (v) => cubit.updateField(
-                                        ProfileEditPersonalField.lastName, v),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            MasrafyDobSelector(
-                              label: l.profile_dob,
-                              hint: l.profile_dob_hint,
-                              value: state.birthday,
-                              // Birthday is immutable once set (Principle
-                              // XXXVII) — lock it when already present.
-                              enabled: state.birthday == null,
-                              ageVerifiedText: state.birthday != null
-                                  ? l.profile_dob_locked
-                                  : null,
-                              onTap: () =>
-                                  _pickBirthday(ctx, cubit, state.birthday),
-                            ),
-                          ],
+                        Gap(16.h),
+                        MasrafyStaggerIn(
+                          index: 1,
+                          child: _personal(ctx, l, state, cubit),
                         ),
-                        Gap(20.h),
-                        // One header per section, owned by the section: the
-                        // uploader's own label is left off so the two don't
-                        // compete, and the pair-level verdict sits beside the
-                        // heading instead of being spelled out twice in the
-                        // tile subtitles. Shown only once BOTH sides are known
-                        // on file — a half-answered pair is not a green light.
-                        ProfileFormSection(
-                          title: l.profile_national_id,
-                          hint: l.profile_national_id_hint,
-                          trailing: _docsKnown(state) &&
-                                  state.frontUploaded &&
-                                  state.backUploaded
-                              ? MasrafyBadge(
-                                  label: l.profile_id_uploaded,
-                                  variant: MasrafyBadgeVariant.success,
-                                )
-                              : null,
-                          children: [
-                            MasrafyNationalIdUploader(
-                              frontLabel: l.profile_id_front,
-                              backLabel: l.profile_id_back,
-                              frontSubtitle: _idSubtitle(
-                                l,
-                                state,
-                                uploading: state.frontUploading,
-                                uploaded: state.frontUploaded,
-                              ),
-                              backSubtitle: _idSubtitle(
-                                l,
-                                state,
-                                uploading: state.backUploading,
-                                uploaded: state.backUploaded,
-                              ),
-                              frontUploaded: state.frontUploaded,
-                              backUploaded: state.backUploaded,
-                              unavailableSubtitle: l.profile_id_unavailable,
-                              // Mid-upload and mid-status-check both read as
-                              // "not known yet", so neither tile accuses the
-                              // customer of skipping a side it may already have.
-                              frontChecking:
-                                  state.frontUploading || !_docsKnown(state),
-                              backChecking:
-                                  state.backUploading || !_docsKnown(state),
-                              frontImage: state.frontImage,
-                              backImage: state.backImage,
-                              onTapFront: state.frontUploading
-                                  ? null
-                                  : () => _captureAndUploadId(ctx, cubit,
-                                      front: true),
-                              onTapBack: state.backUploading
-                                  ? null
-                                  : () => _captureAndUploadId(ctx, cubit,
-                                      front: false),
-                            ),
-                          ],
+                        Gap(16.h),
+                        MasrafyStaggerIn(
+                          index: 2,
+                          child: _contact(l, state, cubit),
                         ),
-                        Gap(24.h),
-                        // In-flow CTA, not a pinned bar: it scrolls with the
-                        // form, so an open keyboard takes it off screen instead
-                        // of parking it over the field being typed into.
-                        MasrafyGradientButton(
-                          label: l.profile_save,
-                          isLoading: state.saving,
-                          onPressed: state.canSave ? cubit.save : null,
+                        Gap(16.h),
+                        MasrafyStaggerIn(
+                          index: 3,
+                          child: _nationalId(ctx, l, state, cubit),
                         ),
                       ],
                     ),
@@ -326,8 +234,225 @@ class _ProfileEditPersonalViewState extends State<_ProfileEditPersonalView> {
                 ),
               ],
             ),
-          );
-        },
+          ),
+        );
+      },
+    );
+  }
+
+  /// First + last name side by side, the locked birthday under them.
+  Widget _personal(
+    BuildContext ctx,
+    AppLocalizations l,
+    ProfileEditState state,
+    ProfileEditCubit cubit,
+  ) {
+    final colors = MasrafyColorTheme.of(ctx);
+    final locale = Localizations.localeOf(ctx).toString();
+    final birthday = state.birthday;
+    return ProfileFormSection(
+      title: l.profile_section_personal,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ProfileInlineField(
+                    label: l.profile_first_name,
+                    controller: _firstName,
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.givenName],
+                    onChanged: (v) =>
+                        cubit.updateField(ProfileEditField.firstName, v),
+                  ),
+                ),
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: colors.border.split,
+                ),
+                Expanded(
+                  child: ProfileInlineField(
+                    label: l.profile_last_name,
+                    controller: _lastName,
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.familyName],
+                    onChanged: (v) =>
+                        cubit.updateField(ProfileEditField.lastName, v),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, thickness: 1, color: colors.border.split),
+          // Immutable once set (Principle XXXVII) — and the profile is only
+          // reachable once complete, so it is always set here.
+          ProfileLockedRow(
+            label: l.profile_dob,
+            value: birthday == null
+                ? '—'
+                : DateFormat('d MMMM y', locale).format(birthday),
+            lockedLabel: l.profile_cant_change,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The verified phone (locked, Principle XIII) and the editable email.
+  Widget _contact(
+    AppLocalizations l,
+    ProfileEditState state,
+    ProfileEditCubit cubit,
+  ) {
+    final colors = MasrafyColorTheme.of(context);
+    final phone = '${widget.initial.dialCode} ${widget.initial.phone}'.trim();
+    return ProfileFormSection(
+      title: l.profile_section_contact,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProfileLockedRow(
+            label: l.profile_phone,
+            value: phone,
+            lockedLabel: l.profile_cant_change,
+          ),
+          Divider(height: 1, thickness: 1, color: colors.border.split),
+          ProfileInlineField(
+            label: l.profile_email,
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            errorText: state.emailValid ? null : l.profile_email_invalid,
+            onChanged: (v) => cubit.updateField(ProfileEditField.email, v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The two ID sides as a pair, the pair's verdict beside the heading — shown
+  /// only once BOTH sides are known on file.
+  Widget _nationalId(
+    BuildContext ctx,
+    AppLocalizations l,
+    ProfileEditState state,
+    ProfileEditCubit cubit,
+  ) {
+    final known = state.docsStatus == RequestState.loaded;
+    ProfileIdTile tile({required bool front}) {
+      final uploading = front ? state.frontUploading : state.backUploading;
+      final uploaded = front ? state.frontUploaded : state.backUploaded;
+      return ProfileIdTile(
+        label: front ? l.profile_id_front : l.profile_id_back,
+        actionLabel: uploaded || !known ? l.profile_id_replace : l.profile_id_add,
+        status: _idStatus(l, state, uploading: uploading, uploaded: uploaded),
+        unavailableText: l.profile_id_unavailable,
+        image: front ? state.frontImage : state.backImage,
+        uploaded: uploaded && known,
+        uploading: uploading,
+        onTap: uploading
+            ? null
+            : () => _captureAndUploadId(ctx, cubit, front: front),
+      );
+    }
+
+    return ProfileFormSection(
+      title: l.profile_national_id,
+      hint: l.profile_id_required,
+      trailing: AnimatedSwitcher(
+        duration: MasrafyFresh.medium,
+        child: state.idOnFile
+            ? ProfileStatusPill(label: l.profile_id_uploaded, done: true)
+            : const SizedBox.shrink(),
+      ),
+      padding: EdgeInsetsDirectional.all(14.r),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: tile(front: true)),
+          Gap(12.w),
+          Expanded(child: tile(front: false)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The blue hero plate at the top of Edit profile: the editable photo with its
+/// camera button, and the name + email it belongs to (live as they are typed).
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.state, required this.onPhoto});
+
+  final ProfileEditState state;
+  final VoidCallback onPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final l = AppLocalizations.of(context);
+    final name = '${state.firstName.trim()} ${state.lastName.trim()}'.trim();
+    final email = state.email.trim();
+
+    return Container(
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 16.w, vertical: 14.h),
+      decoration: MasrafyFresh.card(
+        colors,
+        radius: 24.r,
+        color: colors.primary.bg,
+        borderColor: colors.primary.border,
+      ),
+      child: Row(
+        children: [
+          // Room for the camera button that sits over the photo's corner.
+          Padding(
+            padding: EdgeInsetsDirectional.only(end: 6.r, bottom: 6.r),
+            child: ProfileAvatarEditor(
+              imageUrl: state.photoUrl,
+              imageBytes: state.photoBytes,
+              uploading: state.photoUploading,
+              plateColor: colors.primary.bg,
+              semanticLabel: l.profile_change_photo,
+              onTap: onPhoto,
+            ),
+          ),
+          Gap(14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.heading5.extraBold().copyWith(
+                        fontSize: 19.sp,
+                        color: colors.text.heading,
+                      ),
+                ),
+                if (email.isNotEmpty) ...[
+                  Gap(4.h),
+                  Text(
+                    email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall.copyWith(
+                      fontSize: 13.sp,
+                      color: colors.text.secondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

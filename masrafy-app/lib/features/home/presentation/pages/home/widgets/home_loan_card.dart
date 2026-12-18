@@ -3,29 +3,34 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
+import 'package:app/core/widgets/common/masrafy_pressable.dart';
 
-/// Selectable loan-type card (Figma `137:2929`): icon beside the title.
-/// Selected state uses an azure-tinted fill + azure border. Flow-local widget
-/// (Principle XXXII); one widget per file (XXXVI). Tokens only.
+/// One loan-type tile of the Home grid (Fresh): a 156-tall glass card with a
+/// tinted icon tile top-start, the category name (17/700) and one plain line
+/// about what it is for, bottom-aligned.
 ///
-/// The card sits on the same tinted layout as the program `MasrafySelectField`
-/// below it, so it carries the same raised surface: a two-stop `bg.mask` lift
-/// instead of a resting hairline (`MasrafyFieldMetrics.shadowFor`). A flat
-/// outlined box next to a lifted field read as two different families. The
-/// stroke stays only where it carries meaning — the selected state — and the
-/// lift grows with it, so selection reads as the card rising, not just tinting.
+/// Selected = Bank-blue plate + blue edge + a check badge that springs in at
+/// the top-end corner, and the icon tile pops. A press sinks the card first.
+/// Flow-local (Principle XXXII); one widget per file (XXXVI). Tokens only.
 class HomeLoanCard extends StatelessWidget {
   const HomeLoanCard({
     super.key,
     required this.icon,
+    required this.hue,
     required this.title,
+    required this.hint,
     required this.selected,
     required this.onTap,
   });
 
-  final String icon;
+  final IconData icon;
+
+  /// The category's own colour — its icon and the wash behind it.
+  final Color hue;
   final String title;
+  final String hint;
   final bool selected;
   final VoidCallback onTap;
 
@@ -34,71 +39,89 @@ class HomeLoanCard extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
 
-    final tint = colors.bg.mask;
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(16.r),
+    return MasrafyPressable(
       onTap: onTap,
+      haptic: true,
+      selected: selected,
+      semanticLabel: '$title, $hint',
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        padding: EdgeInsetsDirectional.all(15.r),
-        decoration: BoxDecoration(
-          color: selected
-              ? colors.secondary.border.withValues(alpha: 0.2)
-              : colors.bg.container,
-          borderRadius: BorderRadius.circular(16.r),
-          border: selected
-              ? Border.all(color: colors.secondary.main, width: 1.5)
-              : null,
-          boxShadow: [
-            // Tight contact stop: with no resting stroke this is what keeps the
-            // card's edge readable against the layout.
-            BoxShadow(
-              color: tint.withValues(alpha: 0.035),
-              blurRadius: 2,
-              offset: const Offset(0, 1),
-            ),
-            // Wide ambient stop — kept airy: a card grid tiles its shadows, so
-            // the weight that reads as one lifted field reads as grime here.
-            // Selection lifts it slightly, and only slightly.
-            BoxShadow(
-              color: tint.withValues(alpha: selected ? 0.05 : 0.04),
-              blurRadius: selected ? 14 : 9,
-              offset: Offset(0, selected ? 4 : 2),
-            ),
-            if (selected)
-              BoxShadow(
-                color: colors.secondary.main.withValues(alpha: 0.09),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        duration: MasrafyFresh.medium,
+        curve: MasrafyFresh.ease,
+        height: 156.h,
+        padding: EdgeInsetsDirectional.all(16.r),
+        decoration: MasrafyFresh.card(colors, selected: selected),
+        child: Stack(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12.r),
-              child: Image.asset(
-                icon,
-                width: 40.r,
-                height: 40.r,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TweenAnimationBuilder<double>(
+                  key: ValueKey(selected),
+                  tween: Tween<double>(begin: selected ? 0.82 : 1, end: 1),
+                  duration: MasrafyFresh.slow,
+                  curve: Curves.elasticOut,
+                  builder: (_, s, child) =>
+                      Transform.scale(scale: s, child: child),
+                  child: Container(
+                    width: MasrafyFresh.iconButton,
+                    height: MasrafyFresh.iconButton,
+                    decoration: BoxDecoration(
+                      color: MasrafyFresh.tint(hue, alpha: 0.15),
+                      borderRadius:
+                          BorderRadius.circular(MasrafyFresh.radiusIcon),
+                    ),
+                    child: Icon(icon, size: 22.r, color: hue),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyLarge.bold().copyWith(
+                            fontSize: 17.sp,
+                            color: colors.text.heading,
+                            height: 1.25,
+                          ),
+                    ),
+                    Gap(3.h),
+                    Text(
+                      hint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall.copyWith(
+                        fontSize: 13.sp,
+                        color: colors.text.secondary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            Gap(10.w),
-            // Expanded + wrap: the card is half the screen wide, and the
-            // Arabic labels are longer than the English ones — an unbounded
-            // Text here overflows instead of taking a second line.
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    text.bodySmall.bold().copyWith(color: colors.text.heading),
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: AnimatedScale(
+                scale: selected ? 1 : 0,
+                duration: MasrafyFresh.medium,
+                curve: MasrafyFresh.emphasized,
+                child: Container(
+                  width: 24.r,
+                  height: 24.r,
+                  decoration: BoxDecoration(
+                    color: colors.primary.main,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 15.r,
+                    color: colors.white,
+                  ),
+                ),
               ),
             ),
           ],

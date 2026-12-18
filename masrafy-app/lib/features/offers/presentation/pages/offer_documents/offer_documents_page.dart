@@ -6,8 +6,11 @@ part of 'offer_documents.imports.dart';
 /// `true` once every one is in so the offer screen sends the application
 /// (select-offer). Popping without finishing returns `false` and sends nothing.
 ///
-/// A collapsing gradient sliver hero over a rounded sheet (Principle XXXIII /
-/// A35); the single route-level widget for this file (Principle XXXVI).
+/// Fresh: the collapsing flat header (Principle XXXIII / A35), a card naming
+/// the bank with an "n of N" count and a green bar that fills on every upload,
+/// one row per paper (done rows turn green; pending ones carry a camera
+/// button), and the send CTA pinned under them with how many are left. The
+/// single route-level widget for this file (Principle XXXVI).
 @RoutePage()
 class OfferDocumentsPage extends StatelessWidget {
   const OfferDocumentsPage({
@@ -79,33 +82,19 @@ class _OfferDocumentsView extends StatelessWidget {
                     title: title,
                     subtitle: subtitle,
                     hasBack: true,
-                    minHeight: 180.h,
                   ),
                   collapsedHeight: topInset + kToolbarHeight + 14,
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: Offset(0, -28.h),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.bg.layout,
-                      borderRadius: BorderRadiusDirectional.only(
-                        topStart: Radius.circular(28.r),
-                        topEnd: Radius.circular(28.r),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        24.w,
-                        36.h,
-                        24.w,
-                        24.h,
-                      ),
-                      child: _DocumentsList(state: state, bankLabel: bankLabel),
-                    ),
-                  ),
+              SliverPadding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  MasrafyFresh.screenEdge,
+                  6.h,
+                  MasrafyFresh.screenEdge,
+                  24.h,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: _DocumentsList(state: state, bankLabel: bankLabel),
                 ),
               ),
             ],
@@ -117,7 +106,7 @@ class _OfferDocumentsView extends StatelessWidget {
   }
 }
 
-/// Section heading, the progress bar and one row per document.
+/// The bank card, then one row per document.
 class _DocumentsList extends StatelessWidget {
   const _DocumentsList({required this.state, required this.bankLabel});
 
@@ -139,8 +128,6 @@ class _DocumentsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
-    final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
     final isArabic = l.localeName.startsWith('ar');
 
@@ -150,17 +137,9 @@ class _DocumentsList extends StatelessWidget {
       children: [
         MasrafyStaggerIn(
           index: slot++,
-          child: Text(
-            l.offer_docs_section(bankLabel),
-            style: text.heading5.semiBold().copyWith(color: colors.text.heading),
-          ),
+          child: _BankProgressCard(state: state, bankLabel: bankLabel),
         ),
-        Gap(10.h),
-        MasrafyStaggerIn(
-          index: slot++,
-          child: _ProgressBar(state: state),
-        ),
-        Gap(20.h),
+        Gap(14.h),
         if (state.asksNationalId) ...[
           MasrafyStaggerIn(
             index: slot++,
@@ -171,7 +150,7 @@ class _DocumentsList extends StatelessWidget {
               onTap: null,
             ),
           ),
-          Gap(12.h),
+          Gap(10.h),
         ],
         for (final key in state.documentKeys) ...[
           MasrafyStaggerIn(
@@ -179,7 +158,7 @@ class _DocumentsList extends StatelessWidget {
             child: _DocumentRow(
               label: state.labelOf(key, isArabic: isArabic),
               subtitle: switch (state.statusOf(key)) {
-                OfferDocumentStatus.missing => l.offer_docs_tap_to_upload,
+                OfferDocumentStatus.missing => l.offer_docs_take_photo,
                 OfferDocumentStatus.uploading => l.offer_docs_uploading,
                 OfferDocumentStatus.uploaded => l.offer_docs_uploaded,
               },
@@ -189,60 +168,120 @@ class _DocumentsList extends StatelessWidget {
                   : () => _upload(context, key),
             ),
           ),
-          Gap(12.h),
+          Gap(10.h),
         ],
       ],
     );
   }
 }
 
-/// "2 of 3 uploaded" over a bar that eases to the new fill on every upload.
-class _ProgressBar extends StatelessWidget {
-  const _ProgressBar({required this.state});
+/// "DOCUMENTS FOR / Partner bank A · 1 of 4" over a green bar that eases to
+/// the new fill on every upload. The National ID, already on the profile,
+/// counts as one of them — it is one of the papers the bank gets.
+class _BankProgressCard extends StatelessWidget {
+  const _BankProgressCard({required this.state, required this.bankLabel});
 
   final OfferDocumentsState state;
+  final String bankLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
+    final onFile = state.asksNationalId ? 1 : 0;
+    final done = state.uploadedCount + onFile;
+    final total = state.total + onFile;
+    final progress = total == 0 ? 1.0 : done / total;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: Text(
-            l.offer_docs_progress(state.uploadedCount, state.total),
-            key: ValueKey(state.uploadedCount),
-            style: text.bodySmall.copyWith(color: colors.text.secondary),
+    return Container(
+      padding: EdgeInsetsDirectional.fromSTEB(16.w, 16.h, 16.w, 16.h),
+      decoration: MasrafyFresh.card(colors),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40.r,
+                height: 40.r,
+                decoration: BoxDecoration(
+                  color: MasrafyFresh.tint(colors.primary.main, alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                child: Icon(
+                  Icons.account_balance_outlined,
+                  size: 20.r,
+                  color: colors.primary.text,
+                ),
+              ),
+              Gap(12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.offer_docs_for.toUpperCase(),
+                      style: text.eyebrow.copyWith(
+                        fontSize: 11.sp,
+                        color: colors.text.tertiary,
+                      ),
+                    ),
+                    Gap(2.h),
+                    Text(
+                      bankLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyLarge.extraBold().copyWith(
+                            color: colors.text.heading,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              Gap(8.w),
+              AnimatedSwitcher(
+                duration: MasrafyFresh.medium,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: ScaleTransition(scale: a, child: child),
+                ),
+                child: Text(
+                  l.offer_docs_count(done, total),
+                  key: ValueKey(done),
+                  style: text.bodySmall.extraBold().copyWith(
+                        fontSize: 13.sp,
+                        color: colors.text.heading,
+                      ),
+                ),
+              ),
+            ],
           ),
-        ),
-        Gap(8.h),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8.r),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: state.progress),
-            duration: const Duration(milliseconds: 450),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, _) => LinearProgressIndicator(
-              value: value,
-              minHeight: 6.h,
-              backgroundColor: colors.fill.secondary,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                value >= 1 ? colors.success.main : colors.primary.text,
+          Gap(14.h),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: progress),
+              duration: MasrafyFresh.slow,
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 6.h,
+                backgroundColor: colors.fill.secondary,
+                valueColor: AlwaysStoppedAnimation<Color>(colors.success.main),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// One document: icon, name and where it stands. The frame, icon and subtitle
-/// all animate between missing → uploading → uploaded.
+/// One document: a tile, its name and where it stands. A done row turns
+/// green with a check; a pending one carries a camera button. The plate, the
+/// tile and the line under the name all animate between missing → uploading
+/// → uploaded.
 class _DocumentRow extends StatelessWidget {
   const _DocumentRow({
     required this.label,
@@ -262,110 +301,120 @@ class _DocumentRow extends StatelessWidget {
     final text = MasrafyTextTheme.of(context);
     final done = status == OfferDocumentStatus.uploaded;
     final busy = status == OfferDocumentStatus.uploading;
-    final accent = done ? colors.success : colors.primary;
 
-    return Semantics(
-      button: onTap != null,
-      label: '$label, $subtitle',
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: done ? colors.success.bg : colors.bg.container,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(
-            color: done ? colors.success.border : colors.border.split,
-          ),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16.r),
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(14.w, 14.h, 14.w, 14.h),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    width: 44.r,
-                    height: 44.r,
-                    decoration: BoxDecoration(
-                      color: accent.bg,
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                    alignment: Alignment.center,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: FadeTransition(opacity: anim, child: child),
-                      ),
-                      child: busy
-                          ? SizedBox(
-                              key: const ValueKey('busy'),
-                              width: 20.r,
-                              height: 20.r,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: accent.text,
-                              ),
-                            )
-                          : Icon(
-                              done
-                                  ? Icons.check_rounded
-                                  : Icons.upload_file_rounded,
-                              key: ValueKey(done),
-                              size: 22.r,
-                              color: accent.text,
-                            ),
-                    ),
-                  ),
-                  Gap(12.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: text.body.semiBold().copyWith(
-                                color: colors.text.heading,
-                              ),
-                        ),
-                        Gap(2.h),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          child: Text(
-                            subtitle,
-                            key: ValueKey(subtitle),
-                            style: text.bodySmall.copyWith(
-                              color: done
-                                  ? colors.success.main
-                                  : colors.text.secondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (onTap != null)
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 22.r,
-                      color: colors.icon.main,
-                      textDirection: Directionality.of(context),
-                    ),
-                ],
+    final row = AnimatedContainer(
+      duration: MasrafyFresh.medium,
+      curve: MasrafyFresh.ease,
+      padding: EdgeInsetsDirectional.fromSTEB(14.w, 14.h, 14.w, 14.h),
+      decoration: MasrafyFresh.card(
+        colors,
+        radius: 20.r,
+        color: done ? colors.success.bg : colors.bg.container,
+        borderColor: done ? colors.success.border : colors.border.main,
+      ),
+      child: Row(
+        children: [
+          AnimatedContainer(
+            duration: MasrafyFresh.medium,
+            width: 44.r,
+            height: 44.r,
+            decoration: BoxDecoration(
+              color: MasrafyFresh.tint(
+                done ? colors.success.main : colors.primary.main,
+                alpha: done ? 0.16 : 0.12,
               ),
+              borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
+            ),
+            alignment: Alignment.center,
+            child: AnimatedSwitcher(
+              duration: MasrafyFresh.medium,
+              transitionBuilder: (child, anim) => ScaleTransition(
+                scale: CurvedAnimation(
+                  parent: anim,
+                  curve: MasrafyFresh.emphasized,
+                ),
+                child: FadeTransition(opacity: anim, child: child),
+              ),
+              child: busy
+                  ? SizedBox(
+                      key: const ValueKey('busy'),
+                      width: 20.r,
+                      height: 20.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: colors.primary.text,
+                      ),
+                    )
+                  : Icon(
+                      done ? Icons.check_rounded : Icons.description_outlined,
+                      key: ValueKey(done),
+                      size: 22.r,
+                      color: done ? colors.success.text : colors.primary.text,
+                    ),
             ),
           ),
-        ),
+          Gap(14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: text.bodyLarge.bold().copyWith(
+                        color: colors.text.heading,
+                      ),
+                ),
+                Gap(2.h),
+                AnimatedSwitcher(
+                  duration: MasrafyFresh.fast,
+                  child: Text(
+                    subtitle,
+                    key: ValueKey(subtitle),
+                    style: text.bodySmall.copyWith(
+                      fontSize: 13.sp,
+                      fontWeight: done ? FontWeight.w600 : null,
+                      color:
+                          done ? colors.success.text : colors.text.secondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onTap != null && !done) ...[
+            Gap(8.w),
+            Container(
+              width: 44.r,
+              height: 44.r,
+              decoration: BoxDecoration(
+                color: colors.primary.bg,
+                borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
+                border: Border.all(color: colors.primary.border),
+              ),
+              child: Icon(
+                Icons.photo_camera_outlined,
+                size: 20.r,
+                color: colors.primary.text,
+              ),
+            ),
+          ],
+        ],
       ),
     );
+
+    final spoken = '$label, $subtitle';
+    return onTap == null
+        ? Semantics(label: spoken, excludeSemantics: true, child: row)
+        : MasrafyPressable(
+            onTap: onTap,
+            scale: 0.98,
+            semanticLabel: spoken,
+            child: row,
+          );
   }
 }
 
-/// The send CTA, pinned under the list; a hint says why it is dimmed.
+/// The send CTA, pinned under the list, with how many papers are still to come.
 class _SubmitBar extends StatelessWidget {
   const _SubmitBar({required this.state});
 
@@ -376,30 +425,35 @@ class _SubmitBar extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
+    final left = state.total - state.uploadedCount;
 
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 12.h),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        MasrafyFresh.screenEdge,
+        8.h,
+        MasrafyFresh.screenEdge,
+        12.h,
+      ),
       child: SafeArea(
         top: false,
         maintainBottomViewPadding: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedSize(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-              child: state.canSubmit
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(
-                      padding: EdgeInsets.only(bottom: 8.h),
-                      child: Text(
-                        l.offer_docs_pending_hint,
-                        textAlign: TextAlign.center,
-                        style: text.bodySmall.copyWith(
-                          color: colors.text.secondary,
-                        ),
-                      ),
-                    ),
+            AnimatedSwitcher(
+              duration: MasrafyFresh.medium,
+              child: Padding(
+                key: ValueKey(left),
+                padding: EdgeInsets.only(bottom: 10.h),
+                child: Text(
+                  l.offer_docs_left(left < 0 ? 0 : left),
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall.copyWith(
+                    fontSize: 13.sp,
+                    color: left <= 0 ? colors.success.text : colors.text.secondary,
+                  ),
+                ),
+              ),
             ),
             MasrafyGradientButton(
               label: l.offer_docs_submit,

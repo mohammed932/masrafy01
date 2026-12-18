@@ -1,11 +1,17 @@
 part of 'home.imports.dart';
 
-/// Home / loan-type selection (Figma `100:1503`). Gradient hero header over a
-/// rounded body sheet holding the four loan-type cards, the support banner,
-/// and the Continue CTA. Rendered as the Home tab of `MainShellPage`, which
-/// owns the bottom nav — this is not a route of its own. Private leaf helpers
-/// below. Content is static design data (the four constitution-locked
-/// categories).
+/// Home / loan-type selection (Fresh): the brand row with a shortcut to saved
+/// offers, "Your loan advisor is ready" over the big question, the four
+/// loan-type tiles in a 2 × 2 grid, the support card, and the Continue CTA
+/// held above the shell's floating nav. Rendered as the Home tab of
+/// `MainShellPage`, which owns the bottom nav — this is not a route of its own.
+///
+/// The four tiles are the constitution-locked categories (Principle II). Each
+/// says what it is FOR, never a rate or a ceiling: those are bank data, and a
+/// figure printed here could only be invented.
+///
+/// Everything rises in on first paint, one beat apart; the tab stays mounted,
+/// so it does not replay on every tab switch.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -21,15 +27,15 @@ class HomePage extends StatelessWidget {
 class _HomeView extends StatelessWidget {
   const _HomeView();
 
-  List<_LoanCardData> _cards(AppLocalizations l) => [
-        _LoanCardData(HomeLoanCategory.personal, MasrafyAssets.homeIconPersonal,
-            l.home_cat_personal),
-        _LoanCardData(HomeLoanCategory.mortgage, MasrafyAssets.homeIconMortgage,
-            l.home_cat_mortgage),
-        _LoanCardData(
-            HomeLoanCategory.car, MasrafyAssets.homeIconCar, l.home_cat_car),
-        _LoanCardData(HomeLoanCategory.business, MasrafyAssets.homeIconBusiness,
-            l.home_cat_business),
+  List<_LoanCardData> _cards(AppLocalizations l, MasrafyColorTheme colors) => [
+        _LoanCardData(HomeLoanCategory.personal, Icons.toll_outlined,
+            colors.primary.main, l.home_cat_personal, l.home_cat_personal_hint),
+        _LoanCardData(HomeLoanCategory.mortgage, Icons.home_outlined,
+            colors.info.main, l.home_cat_mortgage, l.home_cat_mortgage_hint),
+        _LoanCardData(HomeLoanCategory.car, Icons.directions_car_outlined,
+            colors.warning.main, l.home_cat_car, l.home_cat_car_hint),
+        _LoanCardData(HomeLoanCategory.business, Icons.business_center_outlined,
+            colors.success.main, l.home_cat_business, l.home_cat_business_hint),
       ];
 
   @override
@@ -37,127 +43,164 @@ class _HomeView extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
-    final cards = _cards(l);
+    final cards = _cards(l, colors);
     void soon() => MasrafyToast.info(context, l.common_coming_soon);
-    final topInset = MediaQuery.of(context).viewPadding.top;
 
-    return Scaffold(
-      backgroundColor: colors.bg.layout,
-      body: BlocBuilder<HomeCubit, HomeState>(
-        builder: (ctx, state) {
-          final cubit = ctx.read<HomeCubit>();
-          Widget card(int i) {
-            final c = cards[i];
-            return HomeLoanCard(
+    return BlocBuilder<HomeCubit, HomeState>(
+      builder: (ctx, state) {
+        final cubit = ctx.read<HomeCubit>();
+        Widget card(int i) {
+          final c = cards[i];
+          return MasrafyStaggerIn(
+            index: 2 + i,
+            child: HomeLoanCard(
               icon: c.icon,
+              hue: c.hue,
               title: c.title,
+              hint: c.hint,
               selected: state.selected == c.category,
               onTap: () => cubit.selectCategory(c.category),
-            );
-          }
-
-          return CustomScrollView(
-            physics: const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
             ),
-            slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: MasrafySliverGradientHeaderDelegate(
-                  title: l.home_title,
-                  subtitle: l.home_subtitle,
-                  expandedHeight: MasrafyGradientHeader.expandedHeightFor(
-                    ctx,
-                    title: l.home_title,
-                    subtitle: l.home_subtitle,
-                    minHeight: 180.h,
-                  ),
-                  collapsedHeight: topInset + kToolbarHeight + 14,
-                ),
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: colors.bg.layout,
+          // The CTA rides above the shell's floating nav, never under content.
+          bottomNavigationBar: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 4.h),
+            child: MasrafyStaggerIn(
+              index: 7,
+              child: MasrafyGradientButton(
+                label: l.home_continue,
+                // Hands the category to the loan-setup wizard, which asks the
+                // two questions this screen cannot answer: whether the customer
+                // has a payslip, and which catalog names have a live bank
+                // program under that answer.
+                onPressed: !state.canContinue
+                    ? null
+                    : () => ctx.router.push(
+                          LoanSetupRoute(categoryCode: state.selected.code),
+                        ),
               ),
-              SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: Offset(0, -28.h),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.bg.layout,
-                      borderRadius: BorderRadiusDirectional.only(
-                        topStart: Radius.circular(28.r),
-                        topEnd: Radius.circular(28.r),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(24.w, 40.h, 24.w, 24.h),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l.home_loan_types,
-                            style: text.bodySmall.bold().copyWith(
+            ),
+          ),
+          body: SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                MasrafyFresh.screenEdge,
+                20.h,
+                MasrafyFresh.screenEdge,
+                24.h,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MasrafyStaggerIn(
+                    index: 0,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36.r,
+                          height: 36.r,
+                          decoration: BoxDecoration(
+                            color: colors.primary.main,
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                          child: Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 18.r,
+                            color: colors.white,
+                          ),
+                        ),
+                        Gap(10.w),
+                        Expanded(
+                          child: Text(
+                            l.home_brand,
+                            style: text.heading5.extraBold().copyWith(
+                                  fontSize: 19.sp,
                                   color: colors.text.heading,
                                 ),
                           ),
-                          Gap(12.h),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: card(0)),
-                              Gap(10.w),
-                              Expanded(child: card(1)),
-                            ],
-                          ),
-                          Gap(10.h),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: card(2)),
-                              Gap(10.w),
-                              Expanded(child: card(3)),
-                            ],
-                          ),
-                          Gap(25.h),
-                          MasrafySupportCard(
-                            label: l.home_support_label,
-                            title: l.home_support_title,
-                            onTap: soon,
-                          ),
-                          Gap(25.h),
-                          MasrafyGradientButton(
-                            label: l.home_continue,
-                            // Hands the category to the loan-setup wizard, which
-                            // asks the two questions this screen cannot answer:
-                            // whether the customer has a payslip, and which
-                            // catalog names have a live bank program under that
-                            // answer. Never disabled — a category is always
-                            // selected, and everything that could block is now
-                            // decided on a screen that knows what is on offer.
-                            onPressed: !state.canContinue
-                                ? null
-                                : () => ctx.router.push(
-                                      LoanSetupRoute(
-                                        categoryCode: state.selected.code,
-                                      ),
-                                    ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        MasrafySquareIconButton(
+                          icon: Icons.favorite_border_rounded,
+                          semanticLabel: l.account_row_saved_offers,
+                          onTap: () =>
+                              mainShellTab.value = MasrafyAppNavTab.loans,
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  Gap(22.h),
+                  MasrafyStaggerIn(
+                    index: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l.home_subtitle,
+                          style: text.bodySmall.bold().copyWith(
+                                fontSize: 13.sp,
+                                letterSpacing: 0.5.sp,
+                                color: colors.primary.text,
+                              ),
+                        ),
+                        Gap(8.h),
+                        Text(
+                          l.home_title,
+                          style: text.display.copyWith(
+                            height: 1.15,
+                            color: colors.text.heading,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Gap(22.h),
+                  Row(
+                    children: [
+                      Expanded(child: card(0)),
+                      Gap(12.w),
+                      Expanded(child: card(1)),
+                    ],
+                  ),
+                  Gap(12.h),
+                  Row(
+                    children: [
+                      Expanded(child: card(2)),
+                      Gap(12.w),
+                      Expanded(child: card(3)),
+                    ],
+                  ),
+                  Gap(22.h),
+                  MasrafyStaggerIn(
+                    index: 6,
+                    child: MasrafySupportCard(
+                      label: l.home_support_label,
+                      title: l.home_support_title,
+                      onTap: soon,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _LoanCardData {
-  const _LoanCardData(this.category, this.icon, this.title);
+  const _LoanCardData(this.category, this.icon, this.hue, this.title, this.hint);
   final HomeLoanCategory category;
-  final String icon;
+  final IconData icon;
+  final Color hue;
   final String title;
+  final String hint;
 }
-

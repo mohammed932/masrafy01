@@ -905,7 +905,7 @@ abstract class AppLocalizations {
   /// No description provided for @login_subtitle.
   ///
   /// In ar, this message translates to:
-  /// **'سجّل الدخول لاكتشاف أفضل عروض القروض'**
+  /// **'اكتشف أفضل عروض القروض لك.'**
   String get login_subtitle;
 
   /// No description provided for @login_identifier_label.
@@ -947,13 +947,13 @@ abstract class AppLocalizations {
   /// No description provided for @login_or_continue.
   ///
   /// In ar, this message translates to:
-  /// **'أو تابع باستخدام'**
+  /// **'أو'**
   String get login_or_continue;
 
   /// No description provided for @login_google.
   ///
   /// In ar, this message translates to:
-  /// **'Google'**
+  /// **'المتابعة باستخدام Google'**
   String get login_google;
 
   /// No description provided for @login_no_account.
@@ -971,7 +971,7 @@ abstract class AppLocalizations {
   /// No description provided for @login_terms.
   ///
   /// In ar, this message translates to:
-  /// **'بالتسجيل، أنت توافق على شروط الخدمة'**
+  /// **'بتسجيل الدخول، أنت توافق على شروط الخدمة.'**
   String get login_terms;
 
   /// No description provided for @signup_title.
@@ -983,13 +983,13 @@ abstract class AppLocalizations {
   /// No description provided for @signup_subtitle.
   ///
   /// In ar, this message translates to:
-  /// **'سجّل لاكتشاف أفضل عروض القروض'**
+  /// **'سجّل لاكتشاف أفضل عروض القروض لك.'**
   String get signup_subtitle;
 
   /// No description provided for @signup_photo_upload.
   ///
   /// In ar, this message translates to:
-  /// **'رفع'**
+  /// **'أضف صورة'**
   String get signup_photo_upload;
 
   /// No description provided for @signup_photo_optional.
@@ -997,6 +997,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'اختياري'**
   String get signup_photo_optional;
+
+  /// No description provided for @signup_photo_caption.
+  ///
+  /// In ar, this message translates to:
+  /// **'صورة الملف الشخصي (اختيارية)'**
+  String get signup_photo_caption;
+
+  /// No description provided for @signup_section_about.
+  ///
+  /// In ar, this message translates to:
+  /// **'بياناتك'**
+  String get signup_section_about;
+
+  /// No description provided for @signup_section_security.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأمان'**
+  String get signup_section_security;
+
+  /// No description provided for @signup_national_id_note.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختياري الآن · مطلوب عند اختيار العرض'**
+  String get signup_national_id_note;
 
   /// No description provided for @signup_first_name_label.
   ///
@@ -4175,14 +4199,20 @@ abstract class AppLocalizations {
   /// No description provided for @forgot_password_phone_subtitle.
   ///
   /// In ar, this message translates to:
-  /// **'أدخل رقم هاتفك وسنرسل لك رمز تحقق.'**
+  /// **'أدخل رقم هاتفك وسنرسل لك رمز تحقق من 6 أرقام للتأكد من هويتك.'**
   String get forgot_password_phone_subtitle;
 
   /// No description provided for @forgot_password_phone_hint.
   ///
   /// In ar, this message translates to:
-  /// **'سنرسل رمزًا من 6 أرقام إلى هاتفك للتأكد من هويتك.'**
+  /// **'استخدم الرقم المرتبط بحسابك في مصرفي.'**
   String get forgot_password_phone_hint;
+
+  /// No description provided for @forgot_password_remembered.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكّرتها؟'**
+  String get forgot_password_remembered;
 
   /// No description provided for @forgot_password_send_cta.
   ///
@@ -4639,6 +4669,234 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'{count, plural, =1{أفضل عرض يناسب ما طلبته.} =2{أفضل عرضين لك، بالترتيب الذي اخترته.} other{أفضل {count} عروض لك، بالترتيب الذي اخترته.}}'**
   String offer_top_matches_note(int count);
+
+  /// No description provided for @common_back.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع'**
+  String get common_back;
+
+  /// No description provided for @common_step_of.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطوة {current} من {total}'**
+  String common_step_of(int current, int total);
+
+  /// No description provided for @home_brand.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصرفي'**
+  String get home_brand;
+
+  /// No description provided for @home_cat_personal_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيولة لما تحتاجه'**
+  String get home_cat_personal_hint;
+
+  /// No description provided for @home_cat_mortgage_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اشترِ منزلك أو أكمله'**
+  String get home_cat_mortgage_hint;
+
+  /// No description provided for @home_cat_car_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيارة جديدة أو مستعملة'**
+  String get home_cat_car_hint;
+
+  /// No description provided for @home_cat_business_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'نمِّ نشاطك التجاري'**
+  String get home_cat_business_hint;
+
+  /// No description provided for @saved_offers_count.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{لا شيء محفوظ بعد} =1{عرض واحد تتابعه} =2{عرضان تتابعهما} few{{count} عروض تتابعها} other{{count} عرضًا تتابعه}}'**
+  String saved_offers_count(int count);
+
+  /// No description provided for @saved_offers_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط على القلب في أي عرض لتحتفظ به هنا.'**
+  String get saved_offers_hint;
+
+  /// No description provided for @saved_offers_unsave.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء حفظ العرض'**
+  String get saved_offers_unsave;
+
+  /// No description provided for @account_profile_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اعرض ملفك الشخصي وعدّله'**
+  String get account_profile_hint;
+
+  /// No description provided for @offer_monthly_payment.
+  ///
+  /// In ar, this message translates to:
+  /// **'القسط الشهري'**
+  String get offer_monthly_payment;
+
+  /// No description provided for @offer_apr_pill.
+  ///
+  /// In ar, this message translates to:
+  /// **'{pct}% عائد سنوي ثابت'**
+  String offer_apr_pill(String pct);
+
+  /// No description provided for @offer_principal_legend.
+  ///
+  /// In ar, this message translates to:
+  /// **'أصل القرض {amount} ج.م'**
+  String offer_principal_legend(String amount);
+
+  /// No description provided for @offer_interest_legend.
+  ///
+  /// In ar, this message translates to:
+  /// **'الفوائد {amount}'**
+  String offer_interest_legend(String amount);
+
+  /// No description provided for @offer_egp_repaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'ج.م إجمالي السداد'**
+  String get offer_egp_repaid;
+
+  /// No description provided for @offer_national_id_waiting.
+  ///
+  /// In ar, this message translates to:
+  /// **'في انتظار بطاقتك الشخصية'**
+  String get offer_national_id_waiting;
+
+  /// No description provided for @offer_national_id_ready.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوجهان محفوظان في ملفك'**
+  String get offer_national_id_ready;
+
+  /// No description provided for @offer_your_request.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبك'**
+  String get offer_your_request;
+
+  /// No description provided for @offer_currency.
+  ///
+  /// In ar, this message translates to:
+  /// **'ج.م'**
+  String get offer_currency;
+
+  /// No description provided for @offer_more_figures.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرقام أخرى'**
+  String get offer_more_figures;
+
+  /// No description provided for @offer_save.
+  ///
+  /// In ar, this message translates to:
+  /// **'احفظ العرض'**
+  String get offer_save;
+
+  /// No description provided for @offer_docs_for.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستندات'**
+  String get offer_docs_for;
+
+  /// No description provided for @offer_docs_take_photo.
+  ///
+  /// In ar, this message translates to:
+  /// **'التقط صورة أو اختر ملفًا'**
+  String get offer_docs_take_photo;
+
+  /// No description provided for @offer_docs_left.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =0{كل المستندات جاهزة — يمكنك الإرسال} =1{يتبقى مستند واحد قبل الإرسال} =2{يتبقى مستندان قبل الإرسال} few{يتبقى {count} مستندات قبل الإرسال} other{يتبقى {count} مستندًا قبل الإرسال}}'**
+  String offer_docs_left(int count);
+
+  /// No description provided for @offer_docs_count.
+  ///
+  /// In ar, this message translates to:
+  /// **'{done} من {total}'**
+  String offer_docs_count(int done, int total);
+
+  /// No description provided for @profile_edit_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الملف الشخصي'**
+  String get profile_edit_title;
+
+  /// No description provided for @profile_save_changes.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ التغييرات'**
+  String get profile_save_changes;
+
+  /// No description provided for @profile_cant_change.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن تغييره'**
+  String get profile_cant_change;
+
+  /// No description provided for @profile_id_required.
+  ///
+  /// In ar, this message translates to:
+  /// **'مطلوبة لأهلية القرض'**
+  String get profile_id_required;
+
+  /// No description provided for @profile_id_replace.
+  ///
+  /// In ar, this message translates to:
+  /// **'استبدال'**
+  String get profile_id_replace;
+
+  /// No description provided for @profile_id_add.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة'**
+  String get profile_id_add;
+
+  /// No description provided for @profile_id_on_file.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم رفع البطاقة الشخصية'**
+  String get profile_id_on_file;
+
+  /// No description provided for @profile_id_missing.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف بطاقتك الشخصية'**
+  String get profile_id_missing;
+
+  /// No description provided for @profile_change_photo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الصورة'**
+  String get profile_change_photo;
+
+  /// No description provided for @login_show_password.
+  ///
+  /// In ar, this message translates to:
+  /// **'إظهار كلمة المرور'**
+  String get login_show_password;
+
+  /// No description provided for @login_hide_password.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء كلمة المرور'**
+  String get login_hide_password;
+
+  /// No description provided for @profile_email_invalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل بريدًا إلكترونيًا صحيحًا'**
+  String get profile_email_invalid;
 }
 
 class _AppLocalizationsDelegate

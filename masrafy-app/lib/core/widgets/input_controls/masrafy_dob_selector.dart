@@ -52,10 +52,11 @@ class MasrafyDobSelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label.toUpperCase(),
-          style: text.caption.semiBold().copyWith(
-                color: colors.primary.text,
-                letterSpacing: 0.66,
+          label,
+          style: text.bodySmall.bold().copyWith(
+                fontSize: 13.sp,
+                color: colors.text.label,
+                height: 1.35,
               ),
         ),
         Gap(MasrafyFieldMetrics.labelGap),

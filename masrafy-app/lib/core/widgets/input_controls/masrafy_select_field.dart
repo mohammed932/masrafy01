@@ -108,11 +108,14 @@ class MasrafySelectField<T> extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Fresh field label: 13/700 in the label slate, sentence case — the
+        // question reads as a question, not a shouted caption.
         Text(
-          label.toUpperCase(),
-          style: text.caption.semiBold().copyWith(
-                color: colors.text.secondary,
-                letterSpacing: 0.5,
+          label,
+          style: text.bodySmall.bold().copyWith(
+                fontSize: 13.sp,
+                color: colors.text.label,
+                height: 1.35,
               ),
         ),
         MasrafyFieldHelper(helper),
@@ -137,10 +140,13 @@ class MasrafySelectField<T> extends StatelessWidget {
                     selectedLabel ?? hint ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.body.copyWith(
+                    style: text.bodyLarge.copyWith(
+                      fontWeight: selectedLabel != null
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                       color: selectedLabel != null
                           ? colors.text.heading
-                          : colors.text.tertiary,
+                          : colors.text.placeholder,
                     ),
                   ),
                 ),
@@ -148,7 +154,7 @@ class MasrafySelectField<T> extends StatelessWidget {
                 Icon(
                   Icons.keyboard_arrow_down_rounded,
                   size: 22.r,
-                  color: colors.icon.main,
+                  color: colors.text.secondary,
                 ),
               ],
             ),
@@ -192,10 +198,13 @@ class MasrafySelectField<T> extends StatelessWidget {
                     selectedLabel ?? hint ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.body.copyWith(
+                    style: text.bodyLarge.copyWith(
+                      fontWeight: selectedLabel != null
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                       color: selectedLabel != null
                           ? colors.text.heading
-                          : colors.text.tertiary,
+                          : colors.text.placeholder,
                     ),
                   ),
                 ),
@@ -203,7 +212,7 @@ class MasrafySelectField<T> extends StatelessWidget {
                 Icon(
                   Icons.keyboard_arrow_down_rounded,
                   size: 22.r,
-                  color: colors.icon.main,
+                  color: colors.text.secondary,
                 ),
               ],
             ),

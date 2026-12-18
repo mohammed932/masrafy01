@@ -94,11 +94,11 @@ ThemeMode _materialThemeMode(ColorThemes mode) => switch (mode) {
 /// [MasrafyTextTheme] extension consumed via `MasrafyTextTheme.of(context)`.
 ///
 /// [languageCode] picks the face: Arabic gets the bundled IBM Plex Sans
-/// Arabic, on the extension AND on Material's text themes so a bare `Text`
-/// or a `TextField` draws in it too. English is left as it was.
+/// Arabic, English the bundled Manrope (Fresh design system) with Plex as its
+/// Arabic fallback — on the extension AND on Material's text themes so a bare
+/// `Text` or a `TextField` draws in it too.
 ThemeData _buildTheme(MasrafyColorTheme colors, String languageCode) {
   final family = MasrafyFontFamily.forLanguage(languageCode);
-  final isArabic = identical(family, MasrafyFontFamily.arabic);
   final scheme = ColorScheme.fromSeed(
     seedColor: colors.primary.main,
     brightness: colors.brightness,
@@ -112,7 +112,8 @@ ThemeData _buildTheme(MasrafyColorTheme colors, String languageCode) {
   return ThemeData(
     useMaterial3: true,
     brightness: colors.brightness,
-    fontFamily: isArabic ? family.main : null,
+    fontFamily: family.main,
+    fontFamilyFallback: family.fallback,
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.bg.layout,
     appBarTheme: AppBarTheme(

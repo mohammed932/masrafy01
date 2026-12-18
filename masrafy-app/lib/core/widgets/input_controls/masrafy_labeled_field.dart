@@ -33,6 +33,7 @@ class MasrafyLabeledField extends StatelessWidget {
     this.status = MasrafyFieldStatus.neutral,
     this.helperText,
     this.showStatusDot = false,
+    this.prefixIcon,
   });
 
   final String label;
@@ -48,11 +49,17 @@ class MasrafyLabeledField extends StatelessWidget {
   final String? helperText;
   final bool showStatusDot;
 
-  /// Resting fields draw NO stroke — the plate + lift carry the box, so only
-  /// the error state tints a line (focus uses `secondary.main` below).
+  /// Optional leading glyph in Bank blue (the Fresh mail / lock / calendar
+  /// marks) — says what the field holds before anything is typed.
+  final IconData? prefixIcon;
+
+  /// Fresh fields rest on the 1px edge (`border.main`) like every card and
+  /// like [MasrafyFieldMetrics.decorationFor] — without it a field on a white
+  /// section card has no edge at all. Error tints it red; focus uses
+  /// `secondary.main` below.
   Color _accent(MasrafyColorTheme colors) => status == MasrafyFieldStatus.error
       ? colors.error.main
-      : Colors.transparent;
+      : MasrafyFieldMetrics.restingBorder(colors);
 
   @override
   Widget build(BuildContext context) {
@@ -87,10 +94,11 @@ class MasrafyLabeledField extends StatelessWidget {
             ],
             Expanded(
               child: Text(
-                label.toUpperCase(),
-                style: text.caption.semiBold().copyWith(
-                      color: colors.primary.text,
-                      letterSpacing: 0.66,
+                label,
+                style: text.bodySmall.bold().copyWith(
+                      fontSize: 13.sp,
+                      color: colors.text.label,
+                      height: 1.35,
                     ),
               ),
             ),
@@ -117,6 +125,23 @@ class MasrafyLabeledField extends StatelessWidget {
               // The plate is the wrapping [DecoratedBox]'s — `filled` here would
               // paint inside the decorator with no shadow to hang off it.
               filled: false,
+              prefixIcon: prefixIcon == null
+                  ? null
+                  : Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: MasrafyFieldMetrics.horizontalPadding,
+                        end: 10.w,
+                      ),
+                      child: Icon(
+                        prefixIcon,
+                        size: 20.r,
+                        color: colors.primary.main,
+                      ),
+                    ),
+              prefixIconConstraints: BoxConstraints(
+                minWidth: 0,
+                maxHeight: MasrafyFieldMetrics.height - 2,
+              ),
               suffixIcon: suffix,
               // Caps the suffix (a 48² IconButton by default) so it cannot
               // inflate the box past [MasrafyFieldMetrics.height].
@@ -126,9 +151,14 @@ class MasrafyLabeledField extends StatelessWidget {
               ),
               // Padding, not a SizedBox, sets the height — see
               // [MasrafyFieldMetrics.verticalPaddingFor].
-              contentPadding: EdgeInsetsDirectional.symmetric(
-                horizontal: MasrafyFieldMetrics.horizontalPadding,
-                vertical: MasrafyFieldMetrics.verticalPaddingFor(inputStyle),
+              // The leading glyph already carries the start inset.
+              contentPadding: EdgeInsetsDirectional.only(
+                start: prefixIcon == null
+                    ? MasrafyFieldMetrics.horizontalPadding
+                    : 0,
+                end: MasrafyFieldMetrics.horizontalPadding,
+                top: MasrafyFieldMetrics.verticalPaddingFor(inputStyle),
+                bottom: MasrafyFieldMetrics.verticalPaddingFor(inputStyle),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(MasrafyFieldMetrics.radius),

@@ -36,37 +36,37 @@ class MasrafyTextColors {
 
   // Light: alpha steps over Midnight Navy (#021331) instead of pure black.
   static const light = MasrafyTextColors(
-    primary: Color(0xE6021331),
-    secondary: Color(0xA6021331),
-    tertiary: Color(0x73021331),
-    quaternary: Color(0x40021331),
+    // Fresh: Navy #0F1B3D text, slate #5B6684 secondary, #36415F labels,
+    // #6B7591 eyebrows, #7A839C placeholders.
+    primary: Color(0xFF0F1B3D),
+    secondary: Color(0xFF5B6684),
+    tertiary: Color(0xFF6B7591),
+    quaternary: Color(0x400F1B3D),
     lightSolid: Color(0xFFFFFFFF),
-    heading: Color(0xE6021331),
-    label: Color(0xA6021331),
-    description: Color(0x73021331),
-    disabled: Color(0x40021331),
-    placeholder: Color(0x40021331),
+    heading: Color(0xFF0F1B3D),
+    label: Color(0xFF36415F),
+    description: Color(0xFF5B6684),
+    disabled: Color(0x590F1B3D),
+    placeholder: Color(0xFF7A839C),
     solid: Color(0xFFFFFFFF),
-    accentLabel: Color(0xFF8099CB),
+    accentLabel: Color(0xFF6B7591),
   );
 
   // Dark steps are a notch above the light ones' alphas: white on navy loses
   // more than navy on white, and 45% white sat just under 4.5:1.
   static const dark = MasrafyTextColors(
-    primary: Color(0xD9FFFFFF),
-    secondary: Color(0xA6FFFFFF),
-    tertiary: Color(0x80FFFFFF),
+    primary: Color(0xFFEEF1F8),
+    secondary: Color(0xFFA3ADC6),
+    tertiary: Color(0xFF8A95B1),
     quaternary: Color(0x40FFFFFF),
     lightSolid: Color(0xFFFFFFFF),
-    heading: Color(0xD9FFFFFF),
-    label: Color(0xA6FFFFFF),
-    description: Color(0x80FFFFFF),
-    // 35%: still reads as switched off, but the reason under it can be read.
+    heading: Color(0xFFF3F5FA),
+    label: Color(0xFFC6CDDE),
+    description: Color(0xFFA3ADC6),
     disabled: Color(0x59FFFFFF),
-    // 40%, not 25%: a hint must still read on navy (≈ 3.7:1).
-    placeholder: Color(0x66FFFFFF),
-    solid: Color(0xFF021331),
-    accentLabel: Color(0xFF8E9BCF),
+    placeholder: Color(0xFF7D88A6),
+    solid: Color(0xFF0B1020),
+    accentLabel: Color(0xFF9AA6C4),
   );
 
   MasrafyTextColors lerp(MasrafyTextColors other, double t) {
@@ -95,13 +95,13 @@ class MasrafyIconColors {
   final Color hover;
 
   static const light = MasrafyIconColors(
-    main: Color(0x73021331),
-    hover: Color(0xE6021331),
+    main: Color(0xFF5B6684),
+    hover: Color(0xFF0F1B3D),
   );
 
   static const dark = MasrafyIconColors(
-    main: Color(0x73FFFFFF),
-    hover: Color(0xD9FFFFFF),
+    main: Color(0xFFA3ADC6),
+    hover: Color(0xFFEEF1F8),
   );
 
   MasrafyIconColors lerp(MasrafyIconColors other, double t) {
@@ -143,32 +143,34 @@ class MasrafyBgColors {
 
   // Light: white containers on a Ghost White (Neutral #E7ECF6) layout.
   static const light = MasrafyBgColors(
+    // Fresh "Mist" page, white cards.
     container: Color(0xFFFFFFFF),
     elevated: Color(0xFFFFFFFF),
-    layout: Color(0xFFE7ECF6),
-    mask: Color(0x73021331),
-    spotlight: Color(0xD9021331),
-    containerDisabled: Color(0x0A021331),
-    textActive: Color(0x26021331),
-    textHover: Color(0x0F021331),
+    layout: Color(0xFFF5F7FB),
+    mask: Color(0x590F1B3D),
+    spotlight: Color(0xD90F1B3D),
+    containerDisabled: Color(0x0D0F1B3D),
+    textActive: Color(0x260F1B3D),
+    textHover: Color(0x0F0F1B3D),
     borderBg: Color(0xFFFFFFFF),
-    solid: Color(0xFF021331),
-    solidActive: Color(0xF2021331),
-    solidHover: Color(0xBF021331),
+    solid: Color(0xFF0F1B3D),
+    solidActive: Color(0xF20F1B3D),
+    solidHover: Color(0xBF0F1B3D),
   );
 
   // Dark: Midnight Navy surfaces (Neutral container, Dark layout, lifted
   // elevated).
   static const dark = MasrafyBgColors(
-    container: Color(0xFF021331),
-    elevated: Color(0xFF0A1A3A),
-    layout: Color(0xFF020F27),
-    mask: Color(0x73000000),
-    spotlight: Color(0xFF14233F),
+    // Calm, low-glare: deep navy page, raised navy cards.
+    container: Color(0xFF141B2E),
+    elevated: Color(0xFF1A2238),
+    layout: Color(0xFF0B1020),
+    mask: Color(0x99000000),
+    spotlight: Color(0xFF1A2238),
     containerDisabled: Color(0x14FFFFFF),
     textActive: Color(0x2EFFFFFF),
     textHover: Color(0x1FFFFFFF),
-    borderBg: Color(0xFF021331),
+    borderBg: Color(0xFF141B2E),
     solid: Color(0xF2FFFFFF),
     solidActive: Color(0xE5FFFFFF),
     solidHover: Color(0xFFFFFFFF),
@@ -225,18 +227,19 @@ class MasrafyBorderColors {
 
   // Light: indigo-tinted neutrals (Ghost White Neutral as the soft divider).
   static const light = MasrafyBorderColors(
-    main: Color(0xFFD5DBEC),
-    secondary: Color(0xFFE7ECF6),
-    split: Color(0x0F021331),
-    field: Color(0xFFB0B9D4),
+    // Fresh "edge" #E3E8F2 — the hairline every card and field carries.
+    main: Color(0xFFE3E8F2),
+    secondary: Color(0xFFEDF0F6),
+    split: Color(0x140F1B3D),
+    field: Color(0xFFE3E8F2),
   );
 
   // Dark: navy-tinted dividers.
   static const dark = MasrafyBorderColors(
-    main: Color(0xFF2A3556),
-    secondary: Color(0xFF1A2540),
-    split: Color(0x0FFFFFFF),
-    field: Color(0xFF333B5C),
+    main: Color(0xFF243050),
+    secondary: Color(0xFF1C2640),
+    split: Color(0x14FFFFFF),
+    field: Color(0xFF2A3658),
   );
 
   MasrafyBorderColors lerp(MasrafyBorderColors other, double t) {
@@ -273,15 +276,15 @@ class MasrafyFillColors {
   final Color handleBg;
 
   static const light = MasrafyFillColors(
-    main: Color(0x26000000),
-    secondary: Color(0x0F000000),
-    tertiary: Color(0x0A000000),
-    quaternary: Color(0x05000000),
-    content: Color(0x0F000000),
-    contentHover: Color(0x26000000),
-    alter: Color(0x05000000),
-    alterSolid: Color(0xFFFAFAFA),
-    handleBg: Color(0xFFF0F0F0),
+    main: Color(0x1F0F1B3D),
+    secondary: Color(0x0F0F1B3D),
+    tertiary: Color(0x0A0F1B3D),
+    quaternary: Color(0x050F1B3D),
+    content: Color(0x0F0F1B3D),
+    contentHover: Color(0x1F0F1B3D),
+    alter: Color(0x050F1B3D),
+    alterSolid: Color(0xFFF5F7FB),
+    handleBg: Color(0x380F1B3D),
   );
 
   static const dark = MasrafyFillColors(
@@ -292,8 +295,8 @@ class MasrafyFillColors {
     content: Color(0x1FFFFFFF),
     contentHover: Color(0x2EFFFFFF),
     alter: Color(0x0AFFFFFF),
-    alterSolid: Color(0xFF1D1D1D),
-    handleBg: Color(0xFF303030),
+    alterSolid: Color(0xFF1A2238),
+    handleBg: Color(0x40FFFFFF),
   );
 
   MasrafyFillColors lerp(MasrafyFillColors other, double t) {

@@ -1,8 +1,8 @@
 part of 'results.imports.dart';
 
-/// Offers list — "Your top matches are ready" (Figma `2040:1253`). A collapsing
-/// gradient sliver hero (per Principle XXXIII / A35) over a rounded sheet that
-/// stacks the loan-summary card and the ranked [MatchOfferCard]s. The single
+/// Offers list — "Your top matches are ready" (Fresh). The collapsing flat
+/// header (Principle XXXIII / A35) over the request summary and the ranked
+/// [MatchOfferCard]s, each rising in turn. The single
 /// route-level widget for this file (Principle XXXVI). The offers are fetched
 /// live: [MatchingResultsCubit] runs `/api/v1/apply` from [MatchResultsArgs]'
 /// request; a shape-matched shimmer shows while loading (Principle XXXIV).
@@ -58,86 +58,75 @@ class _MatchResultsView extends StatelessWidget {
                 subtitle: l.results_subtitle,
                 hasBack: true,
                 bottomExtent: 18.h + 4.h, // Gap(18) + progress bar height
-                minHeight: 180.h,
               ),
               collapsedHeight: topInset + kToolbarHeight + 14,
             ),
           ),
-          SliverToBoxAdapter(
-            child: Transform.translate(
-              offset: Offset(0, -28.h),
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: colors.bg.layout,
-                  borderRadius: BorderRadiusDirectional.only(
-                    topStart: Radius.circular(28.r),
-                    topEnd: Radius.circular(28.r),
-                  ),
-                ),
-                child: Padding(
-                  padding:
-                      EdgeInsetsDirectional.fromSTEB(24.w, 52.h, 24.w, 24.h),
-                  child: args.request == null
-                      ? _ResultsContent(args: args, offers: args.offers)
-                      : BlocBuilder<MatchingResultsCubit, MatchingResultsState>(
-                          builder: (ctx, state) {
-                            if (state.isLoading) {
-                              return const _ResultsSkeleton();
-                            }
-                            if (state.needsProfile) {
-                              return _ResultsProfileGate(
-                                onComplete: () =>
-                                    ctx.router.push(CompleteProfileRoute()),
-                              );
-                            }
-                            if (state.isError) {
-                              return MasrafyFetchErrorState(
-                                onRetry: () => ctx
-                                    .read<MatchingResultsCubit>()
-                                    .submit(args.request!),
-                              );
-                            }
-                            if (state.isEmpty && state.noRateForAnswers) {
-                              // Said, not left as "no offers": the answers are
-                              // outside every bank's rate table, which the
-                              // applicant can fix by changing them.
-                              return MasrafyNoItemsState(
-                                icon: Icons.percent_rounded,
-                                title: l.results_no_rate_title,
-                                body: args.loanTypeKey == 'car'
-                                    ? l.results_no_rate_body_car
-                                    : l.results_no_rate_body,
-                                actionLabel: l.results_edit_answers,
-                                onAction: () => ctx.router.maybePop(),
-                              );
-                            }
-                            if (state.isEmpty &&
-                                state.noOfferReasons.isNotEmpty) {
-                              // No offer at all: say what stopped each bank,
-                              // so the applicant can fix it and try again.
-                              return NoOfferReasonsView(
-                                reasons: state.noOfferReasons,
-                                onEditAnswers: () => ctx.router.maybePop(),
-                              );
-                            }
-                            if (state.isEmpty) {
-                              return MasrafyNoItemsState(
-                                icon: Icons.search_off_rounded,
-                                title: l.results_empty_title,
-                                body: l.results_empty_body,
-                                actionLabel: l.results_edit_answers,
-                                onAction: () => ctx.router.maybePop(),
-                              );
-                            }
-                            return _ResultsContent(
-                              args: args,
-                              offers: state.offers,
-                            );
-                          },
-                        ),
-                ),
-              ),
+          SliverPadding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              MasrafyFresh.screenEdge,
+              6.h,
+              MasrafyFresh.screenEdge,
+              24.h,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: args.request == null
+                  ? _ResultsContent(args: args, offers: args.offers)
+                  : BlocBuilder<MatchingResultsCubit, MatchingResultsState>(
+                      builder: (ctx, state) {
+                        if (state.isLoading) {
+                          return const _ResultsSkeleton();
+                        }
+                        if (state.needsProfile) {
+                          return _ResultsProfileGate(
+                            onComplete: () =>
+                                ctx.router.push(CompleteProfileRoute()),
+                          );
+                        }
+                        if (state.isError) {
+                          return MasrafyFetchErrorState(
+                            onRetry: () => ctx
+                                .read<MatchingResultsCubit>()
+                                .submit(args.request!),
+                          );
+                        }
+                        if (state.isEmpty && state.noRateForAnswers) {
+                          // Said, not left as "no offers": the answers are
+                          // outside every bank's rate table, which the
+                          // applicant can fix by changing them.
+                          return MasrafyNoItemsState(
+                            icon: Icons.percent_rounded,
+                            title: l.results_no_rate_title,
+                            body: args.loanTypeKey == 'car'
+                                ? l.results_no_rate_body_car
+                                : l.results_no_rate_body,
+                            actionLabel: l.results_edit_answers,
+                            onAction: () => ctx.router.maybePop(),
+                          );
+                        }
+                        if (state.isEmpty && state.noOfferReasons.isNotEmpty) {
+                          // No offer at all: say what stopped each bank,
+                          // so the applicant can fix it and try again.
+                          return NoOfferReasonsView(
+                            reasons: state.noOfferReasons,
+                            onEditAnswers: () => ctx.router.maybePop(),
+                          );
+                        }
+                        if (state.isEmpty) {
+                          return MasrafyNoItemsState(
+                            icon: Icons.search_off_rounded,
+                            title: l.results_empty_title,
+                            body: l.results_empty_body,
+                            actionLabel: l.results_edit_answers,
+                            onAction: () => ctx.router.maybePop(),
+                          );
+                        }
+                        return _ResultsContent(
+                          args: args,
+                          offers: state.offers,
+                        );
+                      },
+                    ),
             ),
           ),
         ],
@@ -168,28 +157,28 @@ class _ResultsContent extends StatelessWidget {
         MasrafyStaggerIn(
           index: slot++,
           child: MatchSummaryCard(
-          rows: [
-            (label: l.results_loan_type, value: typeLabel),
-            (
-              label: l.results_requested,
-              value: l.results_amount_egp(
-                NumberFormat.decimalPattern().format(args.amount),
-              ),
-            ),
-            // Only when the applicant asked for one. The car questionnaire
-            // never asks, so its request carries no tenor and the row used to
-            // read "0 months"; each card below states the term it was priced on.
-            if (args.durationMonths > 0)
+            rows: [
+              (label: l.results_loan_type, value: typeLabel),
               (
-                label: l.results_requested_duration,
-                value: l.results_months(args.durationMonths),
+                label: l.results_requested,
+                value: l.results_amount_egp(
+                  NumberFormat.decimalPattern().format(args.amount),
+                ),
               ),
-          ],
+              // Only when the applicant asked for one. The car questionnaire
+              // never asks, so its request carries no tenor and the row used to
+              // read "0 months"; each card below states the term it was priced on.
+              if (args.durationMonths > 0)
+                (
+                  label: l.results_requested_duration,
+                  value: l.results_months(args.durationMonths),
+                ),
+            ],
           ),
         ),
         // Only on a live run: a static summary (saved / past) shows its own set.
         if (args.request != null && offers.isNotEmpty) ...[
-          Gap(18.h),
+          Gap(16.h),
           MasrafyStaggerIn(
             index: slot++,
             child: Text(
@@ -202,7 +191,7 @@ class _ResultsContent extends StatelessWidget {
           ),
         ],
         for (final offer in offers) ...[
-          Gap(25.h),
+          Gap(14.h),
           MasrafyStaggerIn(
             index: slot++,
             child: MatchOfferCard(
@@ -234,7 +223,7 @@ class _ResultsSkeleton extends StatelessWidget {
         children: [
           const _SummaryCardSkeleton(),
           for (var i = 0; i < 3; i++) ...[
-            Gap(25.h),
+            Gap(14.h),
             _OfferCardSkeleton(topPick: i == 0),
           ],
         ],
@@ -253,11 +242,11 @@ class _SummaryCardSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     return Container(
-      padding: EdgeInsets.all(15.r),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 16.w, vertical: 4.h),
       decoration: BoxDecoration(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: colors.secondary.border),
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(color: colors.border.main),
       ),
       child: Column(
         children: [
@@ -276,7 +265,7 @@ class _SummaryCardSkeleton extends StatelessWidget {
                 ],
               ),
             ),
-            if (i < 2) Divider(height: 1.h, color: colors.border.secondary),
+            if (i < 2) Divider(height: 1, color: colors.border.split),
           ],
         ],
       ),
@@ -285,8 +274,8 @@ class _SummaryCardSkeleton extends StatelessWidget {
 }
 
 /// Skeleton for [MatchOfferCard]: two bars where the bank name and the
-/// program/type subline land, then the KPI row. The [topPick] card mirrors the
-/// azure-bordered top-pick variant and carries the View-offer CTA bar.
+/// program/type subline land, then the KPI row, the max-borrow band and the
+/// CTA. The [topPick] card mirrors the blue-edged top-pick variant.
 class _OfferCardSkeleton extends StatelessWidget {
   const _OfferCardSkeleton({required this.topPick});
 
@@ -297,12 +286,12 @@ class _OfferCardSkeleton extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     return Container(
       width: double.infinity,
-      padding: EdgeInsetsDirectional.fromSTEB(17.w, 23.h, 17.w, 17.h),
+      padding: EdgeInsetsDirectional.all(18.r),
       decoration: BoxDecoration(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18.r),
+        borderRadius: BorderRadius.circular(24.r),
         border: Border.all(
-          color: topPick ? colors.secondary.main : colors.border.secondary,
+          color: topPick ? colors.primary.main : colors.border.main,
         ),
       ),
       child: Column(
@@ -329,18 +318,16 @@ class _OfferCardSkeleton extends StatelessWidget {
               for (var i = 0; i < 3; i++) ...[
                 if (i > 0) Gap(8.w),
                 const Expanded(
-                  child: MasrafyShimmerBox(height: 56, radius: 12),
+                  child: MasrafyShimmerBox(height: 64, radius: 14),
                 ),
               ],
             ],
           ),
           // Mirrors the max-borrow band, which every real offer carries.
           Gap(8.h),
-          const MasrafyShimmerBox(height: 33, radius: 10),
-          if (topPick) ...[
-            Gap(16.h),
-            const MasrafyShimmerBox(height: 48, radius: 12),
-          ],
+          const MasrafyShimmerBox(height: 38, radius: 14),
+          Gap(16.h),
+          const MasrafyShimmerBox(height: 48, radius: 15),
         ],
       ),
     );

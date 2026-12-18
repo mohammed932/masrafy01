@@ -3,26 +3,41 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
+import 'package:app/core/widgets/common/masrafy_pressable.dart';
+
+/// Tone of the short trailing chip ("15 banks").
+enum MasrafyChoiceChipTone {
+  /// Navy wash — a plain count (program list).
+  neutral,
+
+  /// Green wash — good news ("15 banks" accept this basis).
+  positive,
+}
 
 /// Full-width, tap-to-select choice card — one option of a step whose PRIMARY
-/// content is the choice itself.
+/// content is the choice itself (Fresh).
 ///
 /// This is not a form field, so it is not an A36 case: A36 mandates the shared
-/// bottom sheet for value selection inside a form, where a dropdown would compete
-/// with the surrounding inputs. Here the list IS the screen — the same shape the
-/// Home category grid already uses (`HomeLoanCard`), one column wider so a card
-/// can carry a subtitle explaining what the choice means.
+/// bottom sheet for value selection inside a form, where a dropdown would
+/// compete with the surrounding inputs. Here the list IS the screen.
 ///
-/// Selection is a lift, not just a tint: fill, stroke and shadow move together
-/// over 200 ms, and pressing scales the card fractionally so the tap registers
-/// before the state does. Disabled cards stay VISIBLE and readable with
-/// [disabledNote] saying why — the caller is expected to render an unavailable
-/// option rather than drop it, because a silently shortened list is
-/// indistinguishable from a broken one.
+/// Two shapes, picked by the content:
+/// - with an [icon] / [iconAsset]: the "How do you prove your income?" card —
+///   a 48px tinted icon tile, a 17/700 title with the chip at its end, and a
+///   description under it. 22 radius.
+/// - without one: the "Choose a program" row — title, chip, and a radio ring
+///   at the end ([showRadio]). 18 radius.
+///
+/// Selection is the colour of the card: the plate turns Bank-blue-tinted, the
+/// edge blue, the card lifts, the icon tile pops and the radio dot springs in.
+/// A press sinks the card first. Disabled cards stay VISIBLE with
+/// [disabledNote] saying why — a silently shortened list is indistinguishable
+/// from a broken one.
 ///
 /// Tokens only (Principle VIII / A18); logical insets only (Principle IV / A19).
-class MasrafyChoiceCard extends StatefulWidget {
+class MasrafyChoiceCard extends StatelessWidget {
   const MasrafyChoiceCard({
     super.key,
     required this.title,
@@ -32,25 +47,31 @@ class MasrafyChoiceCard extends StatefulWidget {
     this.iconAsset,
     this.icon,
     this.trailingLabel,
+    this.trailingTone = MasrafyChoiceChipTone.neutral,
+    this.showRadio,
     this.enabled = true,
     this.disabledNote,
   });
 
   final String title;
 
-  /// One line of plain language under the title. Optional — a program name has
-  /// nothing to explain, an income basis does.
+  /// Plain language under the title. Optional — a program name has nothing to
+  /// explain, an income basis does.
   final String? subtitle;
 
-  /// PNG/JPG asset path, rendered at 44r. Takes precedence over [icon].
+  /// PNG/JPG asset path, rendered at 48r. Takes precedence over [icon].
   final String? iconAsset;
 
-  /// Fallback glyph when the choice has no artwork.
+  /// Line glyph, drawn Bank blue on a blue-tinted tile.
   final IconData? icon;
 
   /// Short trailing chip, e.g. "7 banks". Hidden while disabled — a count on an
   /// option nobody can pick is noise.
   final String? trailingLabel;
+  final MasrafyChoiceChipTone trailingTone;
+
+  /// Radio ring at the end. Defaults to on for the icon-less row shape.
+  final bool? showRadio;
 
   final bool selected;
   final bool enabled;
@@ -60,129 +81,122 @@ class MasrafyChoiceCard extends StatefulWidget {
 
   final VoidCallback onTap;
 
-  @override
-  State<MasrafyChoiceCard> createState() => _MasrafyChoiceCardState();
-}
-
-class _MasrafyChoiceCardState extends State<MasrafyChoiceCard> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
+  bool get _hasLeading => iconAsset != null || icon != null;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
 
-    final enabled = widget.enabled;
-    final selected = widget.selected && enabled;
-    final tint = colors.bg.mask;
-    final radius = BorderRadius.circular(18.r);
+    final isSelected = selected && enabled;
+    final radio = showRadio ?? !_hasLeading;
+    final titleColor = enabled ? colors.text.heading : colors.text.disabled;
+    final bodyColor = enabled ? colors.text.secondary : colors.text.disabled;
+    final note = enabled ? subtitle : (disabledNote ?? subtitle);
+    final radius = _hasLeading ? MasrafyFresh.radiusCard : MasrafyFresh.radiusTile;
 
-    final titleColor =
-        enabled ? colors.text.heading : colors.text.disabled;
-    final bodyColor =
-        enabled ? colors.text.description : colors.text.disabled;
-    final note = enabled ? widget.subtitle : (widget.disabledNote ?? widget.subtitle);
+    final chip = trailingLabel != null && enabled
+        ? _CountChip(label: trailingLabel!, tone: trailingTone)
+        : null;
 
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      selected: selected,
-      child: AnimatedScale(
-        // Fractional, and only while the finger is down: the card must feel
-        // pressable before the selected state has had time to animate in.
-        scale: _pressed && enabled ? 0.98 : 1,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: enabled ? widget.onTap : null,
-          onTapDown: enabled ? (_) => _setPressed(true) : null,
-          onTapUp: enabled ? (_) => _setPressed(false) : null,
-          onTapCancel: enabled ? () => _setPressed(false) : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            padding: EdgeInsetsDirectional.all(16.r),
-            decoration: BoxDecoration(
-              color: !enabled
-                  ? colors.bg.containerDisabled
-                  : selected
-                      ? colors.secondary.border.withValues(alpha: 0.2)
-                      : colors.bg.container,
-              borderRadius: radius,
-              border: selected
-                  ? Border.all(color: colors.secondary.main, width: 1.5)
-                  : null,
-              boxShadow: enabled
-                  ? [
-                      BoxShadow(
-                        color: tint.withValues(alpha: 0.035),
-                        blurRadius: 2,
-                        offset: const Offset(0, 1),
-                      ),
-                      BoxShadow(
-                        color: tint.withValues(alpha: selected ? 0.05 : 0.04),
-                        blurRadius: selected ? 14 : 9,
-                        offset: Offset(0, selected ? 4 : 2),
-                      ),
-                      if (selected)
-                        BoxShadow(
-                          color: colors.secondary.main.withValues(alpha: 0.09),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                    ]
-                  : const [],
-            ),
-            child: Row(
+    final titleText = Text(
+      title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: (_hasLeading ? text.bodyLarge.copyWith(fontSize: 17.sp) : text.bodyLarge)
+          .bold()
+          .copyWith(color: titleColor, height: 1.3),
+    );
+
+    final Widget body;
+    if (_hasLeading) {
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Leading(
+            iconAsset: iconAsset,
+            icon: icon,
+            enabled: enabled,
+            selected: isSelected,
+          ),
+          Gap(14.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.iconAsset != null || widget.icon != null) ...[
-                  _Leading(
-                    iconAsset: widget.iconAsset,
-                    icon: widget.icon,
-                    enabled: enabled,
-                    selected: selected,
-                  ),
-                  Gap(12.w),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.body.bold().copyWith(color: titleColor),
-                      ),
-                      if (note != null && note.isNotEmpty) ...[
-                        Gap(4.h),
-                        Text(
-                          note,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall.copyWith(color: bodyColor),
-                        ),
-                      ],
-                    ],
-                  ),
+                Row(
+                  children: [
+                    Expanded(child: titleText),
+                    if (chip != null) ...[Gap(8.w), chip],
+                    if (radio) ...[Gap(10.w), _Radio(selected: isSelected)],
+                  ],
                 ),
-                if (widget.trailingLabel != null && enabled) ...[
-                  Gap(10.w),
-                  _CountChip(label: widget.trailingLabel!, selected: selected),
+                if (note != null && note.isNotEmpty) ...[
+                  Gap(6.h),
+                  Text(
+                    note,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.body.copyWith(
+                      fontSize: 14.sp,
+                      height: 1.5,
+                      color: bodyColor,
+                    ),
+                  ),
                 ],
-                Gap(10.w),
-                _SelectedMark(selected: selected),
               ],
             ),
           ),
-        ),
+        ],
+      );
+    } else {
+      body = Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                titleText,
+                if (note != null && note.isNotEmpty) ...[
+                  Gap(4.h),
+                  Text(
+                    note,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall.copyWith(color: bodyColor),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (chip != null) ...[Gap(10.w), chip],
+          if (radio) ...[Gap(12.w), _Radio(selected: isSelected)],
+        ],
+      );
+    }
+
+    return MasrafyPressable(
+      onTap: enabled ? onTap : null,
+      haptic: true,
+      selected: isSelected,
+      scale: 0.98,
+      child: AnimatedContainer(
+        duration: MasrafyFresh.medium,
+        curve: MasrafyFresh.ease,
+        constraints: BoxConstraints(minHeight: _hasLeading ? 0 : 64.h),
+        padding: _hasLeading
+            ? EdgeInsetsDirectional.all(18.r)
+            : EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 14.w, 12.h),
+        decoration: enabled
+            ? MasrafyFresh.card(colors, selected: isSelected, radius: radius)
+            : BoxDecoration(
+                color: colors.bg.containerDisabled,
+                borderRadius: BorderRadius.circular(radius),
+                border: Border.all(color: colors.border.secondary),
+              ),
+        child: body,
       ),
     );
   }
@@ -205,99 +219,105 @@ class _Leading extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final asset = iconAsset;
-    if (asset != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12.r),
-        child: Image.asset(
-          asset,
-          width: 44.r,
-          height: 44.r,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-        ),
-      );
-    }
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      width: 44.r,
-      height: 44.r,
-      decoration: BoxDecoration(
-        color: selected
-            ? colors.secondary.main.withValues(alpha: 0.16)
-            : colors.fill.secondary,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Icon(
-        icon,
-        size: 22.r,
-        color: !enabled
-            ? colors.text.disabled
-            : selected
-                ? colors.secondary.main
-                : colors.icon.main,
-      ),
+    final hue = enabled ? colors.primary.main : colors.text.disabled;
+    final tile = asset != null
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(15.r),
+            child: Image.asset(
+              asset,
+              width: 48.r,
+              height: 48.r,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+            ),
+          )
+        : AnimatedContainer(
+            duration: MasrafyFresh.medium,
+            curve: MasrafyFresh.ease,
+            width: 48.r,
+            height: 48.r,
+            decoration: BoxDecoration(
+              color: MasrafyFresh.tint(hue, alpha: selected ? 0.2 : 0.14),
+              borderRadius: BorderRadius.circular(15.r),
+            ),
+            child: Icon(icon, size: 24.r, color: hue),
+          );
+
+    // A small pop each time the card becomes the selected one.
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(selected),
+      tween: Tween<double>(begin: selected ? 0.86 : 1, end: 1),
+      duration: MasrafyFresh.slow,
+      curve: Curves.elasticOut,
+      builder: (_, s, child) => Transform.scale(scale: s, child: child),
+      child: tile,
     );
   }
 }
 
 class _CountChip extends StatelessWidget {
-  const _CountChip({required this.label, required this.selected});
+  const _CountChip({required this.label, required this.tone});
 
   final String label;
-  final bool selected;
+  final MasrafyChoiceChipTone tone;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 8.w, vertical: 4.h),
+    final positive = tone == MasrafyChoiceChipTone.positive;
+    final fg = positive ? colors.success.text : colors.text.label;
+    return Container(
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 10.w, vertical: 5.h),
       decoration: BoxDecoration(
-        color: selected
-            ? colors.secondary.main.withValues(alpha: 0.14)
+        color: positive
+            ? MasrafyFresh.tint(colors.success.main, alpha: 0.12)
             : colors.fill.secondary,
         borderRadius: BorderRadius.circular(999.r),
       ),
       child: Text(
         label,
-        style: text.caption.medium().copyWith(
-              color: selected ? colors.secondary.main : colors.text.secondary,
-            ),
+        maxLines: 1,
+        style: text.caption.bold().copyWith(color: fg, height: 1.2),
       ),
     );
   }
 }
 
-/// The check that grows in on selection. `AnimatedSize` keeps the title column
-/// from re-flowing on every tap — the mark takes its width from zero, not from
-/// the row suddenly gaining a child.
-class _SelectedMark extends StatelessWidget {
-  const _SelectedMark({required this.selected});
+/// 22px ring; the 10px Bank-blue dot springs in when selected.
+class _Radio extends StatelessWidget {
+  const _Radio({required this.selected});
 
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      child: AnimatedOpacity(
-        opacity: selected ? 1 : 0,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        child: SizedBox(
-          width: selected ? 24.r : 0,
-          height: 24.r,
-          child: Container(
-            decoration: BoxDecoration(
-              color: colors.secondary.main,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.check_rounded, size: 15.r, color: colors.white),
+    return AnimatedContainer(
+      duration: MasrafyFresh.fast,
+      curve: MasrafyFresh.ease,
+      width: 22.r,
+      height: 22.r,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected
+              ? colors.primary.main
+              : colors.icon.main.withValues(alpha: 0.5),
+          width: 2,
+        ),
+      ),
+      child: AnimatedScale(
+        scale: selected ? 1 : 0,
+        duration: MasrafyFresh.medium,
+        curve: MasrafyFresh.emphasized,
+        child: Container(
+          width: 10.r,
+          height: 10.r,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.primary.main,
           ),
         ),
       ),

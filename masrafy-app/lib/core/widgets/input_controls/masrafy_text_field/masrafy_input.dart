@@ -150,14 +150,14 @@ mixin MasrafyInput<T extends MasrafyBaseInput> on State<T> {
 
   // ----- decoration helpers -----
 
-  /// Stroke tint. Resting is TRANSPARENT — the plate + lift painted in [build]
-  /// carry the box, so only focus and error draw a line (see
+  /// Stroke tint. Fresh fields rest on the 1px edge (`border.main`) like
+  /// every card; focus turns it Bank blue, an error red (see
   /// [MasrafyFieldMetrics.borderWidth]).
   Color borderColor(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     if (hasError) return colors.error.main;
     if (_focused) return colors.primary.main;
-    return Colors.transparent;
+    return MasrafyFieldMetrics.restingBorder(colors);
   }
 
   Color labelColor(BuildContext context) {
@@ -226,7 +226,7 @@ mixin MasrafyInput<T extends MasrafyBaseInput> on State<T> {
       hintText: widget.hint,
       // Same metrics as the input text (weight aside) — a hint on a different
       // line box would size the empty field differently from the filled one.
-      hintStyle: style.regular().copyWith(color: colors.text.tertiary),
+      hintStyle: style.regular().copyWith(color: colors.text.placeholder),
       prefixIcon: widget.prefixIcon,
       suffixIcon: resolveSuffix(context),
       // Caps the affixes (a 48² IconButton by default, e.g. the obscure toggle)

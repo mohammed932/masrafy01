@@ -31,6 +31,8 @@ class MasrafyStaggerIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Reduced motion: the item is simply there.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return child;
     final delay = _step * index;
     final total = _travel + delay;
     // Where in the combined timeline this child's own motion starts. Expressed

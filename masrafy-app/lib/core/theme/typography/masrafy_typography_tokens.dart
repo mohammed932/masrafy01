@@ -1,14 +1,28 @@
 import 'package:flutter/material.dart';
 
 class MasrafyFontFamily {
-  const MasrafyFontFamily({required this.main, required this.code});
+  const MasrafyFontFamily({
+    required this.main,
+    required this.code,
+    this.fallback = const [],
+  });
 
   final String main;
   final String code;
 
+  /// Faces tried, in order, for a glyph [main] does not carry.
+  final List<String> fallback;
+
+  /// The bundled Latin face of the "Fresh" design system (pubspec `fonts:`,
+  /// SIL OFL 1.1 — resources/fonts/manrope/OFL.txt). Arabic inside an English
+  /// screen — a bank's Arabic name, say — falls back to [arabicFace] instead of
+  /// the platform's Arabic face.
+  static const latinFace = 'Manrope';
+
   static const standard = MasrafyFontFamily(
-    main: 'Inter',
+    main: latinFace,
     code: 'Courier Prime',
+    fallback: [arabicFace],
   );
 
   /// The bundled Arabic face (pubspec `fonts:`). Its Latin glyphs are IBM
@@ -129,8 +143,10 @@ class MasrafyFontWeights {
   final FontWeight normal;
   final FontWeight strong;
 
+  /// Fresh: body reads at 500 ("Body 16 / 500 — easy reading"), headings at
+  /// 700. Manrope at 400 is too thin for body copy on the light Mist page.
   static const standard = MasrafyFontWeights(
-    normal: FontWeight.w400,
-    strong: FontWeight.w600,
+    normal: FontWeight.w500,
+    strong: FontWeight.w700,
   );
 }

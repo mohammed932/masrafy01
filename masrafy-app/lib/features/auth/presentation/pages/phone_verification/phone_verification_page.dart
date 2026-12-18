@@ -68,7 +68,7 @@ class _PhoneVerificationView extends StatelessWidget {
         if (!didPop) _abandon(context);
       },
       child: Scaffold(
-        backgroundColor: colors.bg.container,
+        backgroundColor: colors.bg.layout,
         resizeToAvoidBottomInset: true,
         body: BlocConsumer<PhoneVerificationCubit, PhoneVerificationState>(
           listenWhen: (p, c) => p.status != c.status,
@@ -119,50 +119,40 @@ class _PhoneVerificationView extends StatelessWidget {
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: Transform.translate(
-                    offset: Offset(0, -28.h),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: colors.bg.container,
-                        borderRadius: BorderRadiusDirectional.only(
-                          topStart: Radius.circular(28.r),
-                          topEnd: Radius.circular(28.r),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(
-                            24.w, 40.h, 24.w, 30.h),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              l.phone_verification_title,
-                              style: text.caption.semiBold().copyWith(
-                                    color: colors.primary.text,
-                                    letterSpacing: 0.9,
-                                  ),
-                            ),
-                            Gap(16.h),
-                            MasrafyPhoneField(
-                              dialCode: state.dialCode,
-                              onDialCodeChanged: (c) => cubit.updateField(
-                                  PhoneVerificationField.dialCode, c),
-                              phoneNumber: state.phone,
-                              onPhoneNumberChanged: (p) => cubit.updateField(
-                                  PhoneVerificationField.phone, p),
-                              phoneCodeLabel: ' ',
-                              phoneNumberLabel: l.signup_phone_label,
-                              phoneNumberPlaceholder: l.signup_phone_hint,
-                            ),
-                            Gap(28.h),
-                            MasrafyGradientButton(
-                              label: l.phone_verification_cta,
-                              isLoading: state.isBusy,
-                              onPressed: state.canSubmit ? cubit.submit : null,
-                            ),
-                          ],
-                        ),
+                  child: Container(
+                    width: double.infinity,
+                    color: colors.bg.layout,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 30.h),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            l.phone_verification_title,
+                            style: text.caption.semiBold().copyWith(
+                                  color: colors.primary.text,
+                                  letterSpacing: 0.9,
+                                ),
+                          ),
+                          Gap(16.h),
+                          MasrafyPhoneField(
+                            dialCode: state.dialCode,
+                            onDialCodeChanged: (c) => cubit.updateField(
+                                PhoneVerificationField.dialCode, c),
+                            phoneNumber: state.phone,
+                            onPhoneNumberChanged: (p) => cubit.updateField(
+                                PhoneVerificationField.phone, p),
+                            phoneCodeLabel: ' ',
+                            phoneNumberLabel: l.signup_phone_label,
+                            phoneNumberPlaceholder: l.signup_phone_hint,
+                          ),
+                          Gap(28.h),
+                          MasrafyGradientButton(
+                            label: l.phone_verification_cta,
+                            isLoading: state.isBusy,
+                            onPressed: state.canSubmit ? cubit.submit : null,
+                          ),
+                        ],
                       ),
                     ),
                   ),

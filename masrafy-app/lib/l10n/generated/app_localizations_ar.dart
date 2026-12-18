@@ -464,7 +464,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get login_title => 'سجّل الدخول إلى حسابك';
 
   @override
-  String get login_subtitle => 'سجّل الدخول لاكتشاف أفضل عروض القروض';
+  String get login_subtitle => 'اكتشف أفضل عروض القروض لك.';
 
   @override
   String get login_identifier_label => 'البريد الإلكتروني';
@@ -485,10 +485,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get login_cta => 'تسجيل الدخول';
 
   @override
-  String get login_or_continue => 'أو تابع باستخدام';
+  String get login_or_continue => 'أو';
 
   @override
-  String get login_google => 'Google';
+  String get login_google => 'المتابعة باستخدام Google';
 
   @override
   String get login_no_account => 'ليس لديك حساب؟';
@@ -497,19 +497,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get login_create_account => 'إنشاء حساب';
 
   @override
-  String get login_terms => 'بالتسجيل، أنت توافق على شروط الخدمة';
+  String get login_terms => 'بتسجيل الدخول، أنت توافق على شروط الخدمة.';
 
   @override
   String get signup_title => 'أنشئ حسابك';
 
   @override
-  String get signup_subtitle => 'سجّل لاكتشاف أفضل عروض القروض';
+  String get signup_subtitle => 'سجّل لاكتشاف أفضل عروض القروض لك.';
 
   @override
-  String get signup_photo_upload => 'رفع';
+  String get signup_photo_upload => 'أضف صورة';
 
   @override
   String get signup_photo_optional => 'اختياري';
+
+  @override
+  String get signup_photo_caption => 'صورة الملف الشخصي (اختيارية)';
+
+  @override
+  String get signup_section_about => 'بياناتك';
+
+  @override
+  String get signup_section_security => 'الأمان';
+
+  @override
+  String get signup_national_id_note => 'اختياري الآن · مطلوب عند اختيار العرض';
 
   @override
   String get signup_first_name_label => 'الاسم الأول';
@@ -2223,11 +2235,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgot_password_phone_subtitle =>
-      'أدخل رقم هاتفك وسنرسل لك رمز تحقق.';
+      'أدخل رقم هاتفك وسنرسل لك رمز تحقق من 6 أرقام للتأكد من هويتك.';
 
   @override
   String get forgot_password_phone_hint =>
-      'سنرسل رمزًا من 6 أرقام إلى هاتفك للتأكد من هويتك.';
+      'استخدم الرقم المرتبط بحسابك في مصرفي.';
+
+  @override
+  String get forgot_password_remembered => 'تذكّرتها؟';
 
   @override
   String get forgot_password_send_cta => 'إرسال الرمز';
@@ -2509,4 +2524,150 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get common_back => 'رجوع';
+
+  @override
+  String common_step_of(int current, int total) {
+    return 'الخطوة $current من $total';
+  }
+
+  @override
+  String get home_brand => 'مصرفي';
+
+  @override
+  String get home_cat_personal_hint => 'سيولة لما تحتاجه';
+
+  @override
+  String get home_cat_mortgage_hint => 'اشترِ منزلك أو أكمله';
+
+  @override
+  String get home_cat_car_hint => 'سيارة جديدة أو مستعملة';
+
+  @override
+  String get home_cat_business_hint => 'نمِّ نشاطك التجاري';
+
+  @override
+  String saved_offers_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عرضًا تتابعه',
+      few: '$count عروض تتابعها',
+      two: 'عرضان تتابعهما',
+      one: 'عرض واحد تتابعه',
+      zero: 'لا شيء محفوظ بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get saved_offers_hint => 'اضغط على القلب في أي عرض لتحتفظ به هنا.';
+
+  @override
+  String get saved_offers_unsave => 'إلغاء حفظ العرض';
+
+  @override
+  String get account_profile_hint => 'اعرض ملفك الشخصي وعدّله';
+
+  @override
+  String get offer_monthly_payment => 'القسط الشهري';
+
+  @override
+  String offer_apr_pill(String pct) {
+    return '$pct% عائد سنوي ثابت';
+  }
+
+  @override
+  String offer_principal_legend(String amount) {
+    return 'أصل القرض $amount ج.م';
+  }
+
+  @override
+  String offer_interest_legend(String amount) {
+    return 'الفوائد $amount';
+  }
+
+  @override
+  String get offer_egp_repaid => 'ج.م إجمالي السداد';
+
+  @override
+  String get offer_national_id_waiting => 'في انتظار بطاقتك الشخصية';
+
+  @override
+  String get offer_national_id_ready => 'الوجهان محفوظان في ملفك';
+
+  @override
+  String get offer_your_request => 'طلبك';
+
+  @override
+  String get offer_currency => 'ج.م';
+
+  @override
+  String get offer_more_figures => 'أرقام أخرى';
+
+  @override
+  String get offer_save => 'احفظ العرض';
+
+  @override
+  String get offer_docs_for => 'مستندات';
+
+  @override
+  String get offer_docs_take_photo => 'التقط صورة أو اختر ملفًا';
+
+  @override
+  String offer_docs_left(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يتبقى $count مستندًا قبل الإرسال',
+      few: 'يتبقى $count مستندات قبل الإرسال',
+      two: 'يتبقى مستندان قبل الإرسال',
+      one: 'يتبقى مستند واحد قبل الإرسال',
+      zero: 'كل المستندات جاهزة — يمكنك الإرسال',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String offer_docs_count(int done, int total) {
+    return '$done من $total';
+  }
+
+  @override
+  String get profile_edit_title => 'تعديل الملف الشخصي';
+
+  @override
+  String get profile_save_changes => 'حفظ التغييرات';
+
+  @override
+  String get profile_cant_change => 'لا يمكن تغييره';
+
+  @override
+  String get profile_id_required => 'مطلوبة لأهلية القرض';
+
+  @override
+  String get profile_id_replace => 'استبدال';
+
+  @override
+  String get profile_id_add => 'إضافة';
+
+  @override
+  String get profile_id_on_file => 'تم رفع البطاقة الشخصية';
+
+  @override
+  String get profile_id_missing => 'أضف بطاقتك الشخصية';
+
+  @override
+  String get profile_change_photo => 'تغيير الصورة';
+
+  @override
+  String get login_show_password => 'إظهار كلمة المرور';
+
+  @override
+  String get login_hide_password => 'إخفاء كلمة المرور';
+
+  @override
+  String get profile_email_invalid => 'أدخل بريدًا إلكترونيًا صحيحًا';
 }

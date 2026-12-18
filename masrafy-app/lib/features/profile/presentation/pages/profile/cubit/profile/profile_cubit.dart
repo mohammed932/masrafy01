@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
@@ -5,6 +7,7 @@ import 'package:injectable/injectable.dart';
 import 'package:app/core/enums/request_state.dart';
 import 'package:app/core/features/customer_photo/customer_photo_store.dart';
 import 'package:app/core/result/failure.dart';
+import 'package:app/features/auth/domain/usecases/customer_auth_usecase.dart';
 import 'package:app/features/profile/domain/entities/customer_profile_entity.dart';
 import 'package:app/features/profile/domain/usecases/profile_usecase.dart';
 import 'package:app/features/profile/presentation/models/profile_data.dart';
@@ -12,16 +15,18 @@ import 'package:app/features/profile/presentation/models/profile_data.dart';
 part 'profile_cubit.freezed.dart';
 part 'profile_state.dart';
 
-/// Holds the currently-authenticated customer's profile (Figma `4028:4449`).
+/// Holds the currently-authenticated customer's profile (Fresh Profile).
 /// Loads from `GET /api/v1/auth/me` (shimmer while loading, Principle XXXIV)
-/// and merges the two edit screens' returned drafts locally. Pure
-/// orchestration; the display shape + derivations live on [ProfileData]
-/// (Principle XXXI).
+/// plus the National-ID status for the pill under the name, and merges the
+/// Edit profile screen's result locally. Pure orchestration; the display shape
+/// + derivations live on [ProfileData] (Principle XXXI).
 @injectable
 class ProfileCubit extends Cubit<ProfileState> {
-  ProfileCubit(this._useCase, this._photos) : super(const ProfileState());
+  ProfileCubit(this._useCase, this._customerAuth, this._photos)
+      : super(const ProfileState());
 
   final ProfileUseCase _useCase;
+  final CustomerAuthUseCase _customerAuth;
   final CustomerPhotoStore _photos;
 
   /// Re-pulls `/me`. [silent] refreshes in place — no shimmer, and a failure
@@ -33,6 +38,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     if (!silent || !hasData) {
       emit(state.copyWith(status: RequestState.loading, error: null));
     }
+    unawaited(_loadIdStatus());
     final res = await _useCase.getMe();
     res.fold(
       (err) {
@@ -52,35 +58,22 @@ class ProfileCubit extends Cubit<ProfileState> {
     );
   }
 
-  /// Merge the Edit Personal Info result. A non-empty new password bumps the
-  /// "last changed" timestamp (the password itself is never stored here).
-  void applyPersonal(ProfilePersonalDraft d) {
-    final current = state.data;
-    if (current == null) return;
-    emit(state.copyWith(
-      data: current.copyWith(
-        firstName: d.firstName,
-        lastName: d.lastName,
-        birthday: d.birthday,
-        photoBytes: d.photoBytes ?? current.photoBytes,
+  /// Both National-ID sides on file? A failed read leaves the last answer
+  /// standing (or unknown) — never "missing" off a request that never landed.
+  Future<void> _loadIdStatus() async {
+    final res = await _customerAuth.profileDocumentsStatus();
+    res.fold(
+      (_) {},
+      (s) => emit(
+        state.copyWith(idOnFile: s.nationalIdFront && s.nationalIdBack),
       ),
-    ));
+    );
   }
 
-  /// Merge the Edit Contact Details result.
-  void applyContact(ProfileContactDraft d) {
-    final current = state.data;
-    if (current == null) return;
-    emit(state.copyWith(
-      data: current.copyWith(
-        dialCode: d.dialCode,
-        phone: d.phone,
-        email: d.email,
-        governorate: d.governorate,
-        city: d.city,
-        address: d.address,
-      ),
-    ));
+  /// Merge the Edit profile result in place, before the `/me` re-read lands.
+  void apply(ProfileData updated) {
+    if (state.data == null) return;
+    emit(state.copyWith(data: updated));
   }
 
   /// Maps the backend customer onto the screen's display model. Fields the

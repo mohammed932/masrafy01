@@ -85,7 +85,7 @@ class _OtpView extends StatelessWidget {
     );
 
     return Scaffold(
-      backgroundColor: colors.bg.container,
+      backgroundColor: colors.bg.layout,
       resizeToAvoidBottomInset: true,
       body: BlocConsumer<OtpCubit, OtpState>(
         listenWhen: (p, c) => p.status != c.status,
@@ -146,129 +146,120 @@ class _OtpView extends StatelessWidget {
                 ),
               ),
               SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: Offset(0, -28.h),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.bg.container,
-                      borderRadius: BorderRadiusDirectional.only(
-                        topStart: Radius.circular(28.r),
-                        topEnd: Radius.circular(28.r),
-                      ),
-                    ),
-                    child: Padding(
-                      padding:
-                          EdgeInsetsDirectional.fromSTEB(24.w, 40.h, 24.w, 30.h),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                l.otp_enter_code,
+                child: Container(
+                  width: double.infinity,
+                  color: colors.bg.layout,
+                  child: Padding(
+                    padding:
+                        EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 30.h),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              l.otp_enter_code,
+                              style: text.caption.semiBold().copyWith(
+                                    color: colors.primary.text,
+                                    letterSpacing: 0.9,
+                                  ),
+                            ),
+                            Text(
+                              l.otp_attempts_left(state.attemptsLeft),
+                              style: text.caption
+                                  .copyWith(color: colors.text.placeholder),
+                            ),
+                          ],
+                        ),
+                        Gap(12.h),
+                        OtpCodeField(
+                          value: state.code,
+                          hasError: state.isFailure,
+                          onChanged: cubit.updateCode,
+                        ),
+                        Gap(14.h),
+                        Center(
+                          child: state.secondsRemaining > 0
+                              ? Text.rich(
+                                  TextSpan(children: [
+                                    TextSpan(
+                                      text: '${l.otp_resend_in} ',
+                                      style: text.bodySmall.copyWith(
+                                          color: colors.text.placeholder),
+                                    ),
+                                    TextSpan(
+                                      text: _formatCountdown(
+                                          state.secondsRemaining),
+                                      style: text.bodySmall.bold().copyWith(
+                                          color: colors.primary.text),
+                                    ),
+                                  ]),
+                                )
+                              : GestureDetector(
+                                  onTap: () => cubit.resend(
+                                      Localizations.localeOf(ctx)
+                                          .languageCode),
+                                  child: Text(
+                                    l.otp_resend_action,
+                                    style: text.bodySmall.bold().copyWith(
+                                        color: colors.secondary.main),
+                                  ),
+                                ),
+                        ),
+                        Gap(15.h),
+                        _ExpiryNotice(text: l.otp_expiry_notice(expiryMinutes)),
+                        Gap(15.h),
+                        MasrafyGradientButton(
+                          label: l.otp_verify_cta,
+                          isLoading: state.isBusy,
+                          onPressed: state.canVerify ? cubit.verify : null,
+                        ),
+                        Gap(40.h),
+                        Row(
+                          children: [
+                            Expanded(
+                                child: Divider(
+                                    height: 1.h,
+                                    color: colors.border.secondary)),
+                            Padding(
+                              padding:
+                                  EdgeInsets.symmetric(horizontal: 10.w),
+                              child: Text(
+                                l.otp_didnt_receive,
                                 style: text.caption.semiBold().copyWith(
                                       color: colors.primary.text,
-                                      letterSpacing: 0.9,
+                                      letterSpacing: 0.8,
                                     ),
                               ),
-                              Text(
-                                l.otp_attempts_left(state.attemptsLeft),
-                                style: text.caption
-                                    .copyWith(color: colors.text.placeholder),
+                            ),
+                            Expanded(
+                                child: Divider(
+                                    height: 1.h,
+                                    color: colors.border.secondary)),
+                          ],
+                        ),
+                        Gap(20.h),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              l.otp_wrong_number,
+                              style: text.bodySmall
+                                  .copyWith(color: colors.text.placeholder),
+                            ),
+                            Gap(6.w),
+                            GestureDetector(
+                              onTap: () => ctx.router.maybePop(),
+                              child: Text(
+                                l.otp_change_phone,
+                                style: text.bodySmall.bold().copyWith(
+                                    color: colors.secondary.main),
                               ),
-                            ],
-                          ),
-                          Gap(12.h),
-                          OtpCodeField(
-                            value: state.code,
-                            hasError: state.isFailure,
-                            onChanged: cubit.updateCode,
-                          ),
-                          Gap(14.h),
-                          Center(
-                            child: state.secondsRemaining > 0
-                                ? Text.rich(
-                                    TextSpan(children: [
-                                      TextSpan(
-                                        text: '${l.otp_resend_in} ',
-                                        style: text.bodySmall.copyWith(
-                                            color: colors.text.placeholder),
-                                      ),
-                                      TextSpan(
-                                        text: _formatCountdown(
-                                            state.secondsRemaining),
-                                        style: text.bodySmall.bold().copyWith(
-                                            color: colors.primary.text),
-                                      ),
-                                    ]),
-                                  )
-                                : GestureDetector(
-                                    onTap: () => cubit.resend(
-                                        Localizations.localeOf(ctx)
-                                            .languageCode),
-                                    child: Text(
-                                      l.otp_resend_action,
-                                      style: text.bodySmall.bold().copyWith(
-                                          color: colors.secondary.main),
-                                    ),
-                                  ),
-                          ),
-                          Gap(15.h),
-                          _ExpiryNotice(text: l.otp_expiry_notice(expiryMinutes)),
-                          Gap(15.h),
-                          MasrafyGradientButton(
-                            label: l.otp_verify_cta,
-                            isLoading: state.isBusy,
-                            onPressed: state.canVerify ? cubit.verify : null,
-                          ),
-                          Gap(40.h),
-                          Row(
-                            children: [
-                              Expanded(
-                                  child: Divider(
-                                      height: 1.h,
-                                      color: colors.border.secondary)),
-                              Padding(
-                                padding:
-                                    EdgeInsets.symmetric(horizontal: 10.w),
-                                child: Text(
-                                  l.otp_didnt_receive,
-                                  style: text.caption.semiBold().copyWith(
-                                        color: colors.primary.text,
-                                        letterSpacing: 0.8,
-                                      ),
-                                ),
-                              ),
-                              Expanded(
-                                  child: Divider(
-                                      height: 1.h,
-                                      color: colors.border.secondary)),
-                            ],
-                          ),
-                          Gap(20.h),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                l.otp_wrong_number,
-                                style: text.bodySmall
-                                    .copyWith(color: colors.text.placeholder),
-                              ),
-                              Gap(6.w),
-                              GestureDetector(
-                                onTap: () => ctx.router.maybePop(),
-                                child: Text(
-                                  l.otp_change_phone,
-                                  style: text.bodySmall.bold().copyWith(
-                                      color: colors.secondary.main),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),

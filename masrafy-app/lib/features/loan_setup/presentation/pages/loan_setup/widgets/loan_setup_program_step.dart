@@ -39,13 +39,15 @@ class LoanSetupProgramStep extends StatelessWidget {
     final programs = state.programsForSelection;
 
     return LoanSetupStepScaffold(
-      title: l.loan_setup_step_program_title,
-      subtitle: breadcrumb(l, state.category, state.incomeType),
+      title: l.loan_setup_step_program_heading,
+      subtitle: programs.isEmpty ? '' : l.loan_setup_step_program_helper,
+      chips: [
+        categoryLabel(l, state.category),
+        if (state.incomeType != null) incomeTypeLabel(l, state.incomeType!),
+      ],
       stepIndex: state.stepIndex,
       totalSteps: state.totalSteps,
       onBack: () => cubit.back(),
-      heading: l.loan_setup_step_program_heading,
-      helper: programs.isEmpty ? null : l.loan_setup_step_program_helper,
       child: programs.isEmpty
           ? Text(
               l.loan_setup_no_programs,
@@ -57,7 +59,7 @@ class LoanSetupProgramStep extends StatelessWidget {
                 for (var i = 0; i < programs.length; i++) ...[
                   if (i > 0) Gap(12.h),
                   MasrafyStaggerIn(
-                    index: i,
+                    index: i + 2,
                     child: MasrafyChoiceCard(
                       title: programs[i].label(isArabic: isArabic),
                       trailingLabel:

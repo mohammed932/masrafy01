@@ -4,7 +4,8 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:app/core/widgets/common/masrafy_gradient_header.dart';
 
-/// Collapsing [SliverPersistentHeaderDelegate] for the brand gradient hero.
+/// Collapsing [SliverPersistentHeaderDelegate] for the screen header (the
+/// Fresh flat header — historically a gradient hero, hence the name).
 ///
 /// As the user scrolls, `shrinkOffset` grows from 0 (fully expanded) to
 /// `maxExtent - minExtent` (fully collapsed). We map that to a normalized
@@ -28,6 +29,8 @@ class MasrafySliverGradientHeaderDelegate
     this.keyboardProgress = 0,
     this.onBack,
     this.action,
+    this.stepLabel,
+    this.badge,
     this.bottom,
   });
 
@@ -58,6 +61,14 @@ class MasrafySliverGradientHeaderDelegate
   /// Optional trailing affordance pinned top-end over the gradient (forwarded to
   /// [MasrafyGradientHeader.action]).
   final Widget? action;
+
+  /// "Step 1 of 4", top-end (forwarded to [MasrafyGradientHeader.stepLabel]).
+  final String? stepLabel;
+
+  /// Tile above the title (forwarded to [MasrafyGradientHeader.badge]); its
+  /// height must already be in [expandedHeight] via
+  /// `MasrafyGradientHeader.expandedHeightFor(badgeHeight:)`.
+  final Widget? badge;
 
   /// Optional widget rendered under the subtitle inside the gradient (e.g. the
   /// questionnaire's segmented progress bar). It lives in the header's expanded
@@ -100,6 +111,8 @@ class MasrafySliverGradientHeaderDelegate
         subtitle: subtitle,
         onBack: onBack,
         action: action,
+        stepLabel: stepLabel,
+        badge: badge,
         bottom: bottom,
         heightInPixels: currentHeight,
         collapseProgress: t,
@@ -118,6 +131,8 @@ class MasrafySliverGradientHeaderDelegate
         oldDelegate.keyboardProgress != keyboardProgress ||
         oldDelegate.onBack != onBack ||
         oldDelegate.action != action ||
+        oldDelegate.stepLabel != stepLabel ||
+        oldDelegate.badge != badge ||
         oldDelegate.bottom != bottom;
   }
 }

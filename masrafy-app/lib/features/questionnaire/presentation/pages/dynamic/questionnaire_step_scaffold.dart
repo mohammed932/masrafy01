@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/widgets/common/masrafy_gradient_header.dart';
 import 'package:app/core/widgets/keyboard/masrafy_keyboard_inset.dart';
 import 'package:app/core/widgets/slivers/masrafy_sliver_gradient_header_delegate.dart';
 import 'package:app/core/widgets/steppers/masrafy_segmented_progress.dart';
+import 'package:app/l10n/generated/app_localizations.dart';
 
 /// Collapse-on-scroll host for one questionnaire step (one backend group).
-/// Each step is its OWN [CustomScrollView] with a pinned gradient hero (group
-/// title + shared subtitle + back + segmented progress) over a rounded sheet
-/// holding the step's questions. Per-step independent scroll views give each
+/// Each step is its OWN [CustomScrollView] with a pinned flat Fresh header
+/// (glass back button, "Step n of N", group title, shared subtitle, segmented
+/// progress) over the step's questions on the same Mist page. Per-step independent scroll views give each
 /// step its own collapse offset, so a short step always opens fully expanded —
 /// a single `NestedScrollView` would pre-collapse short steps (Principle
 /// XXXIII / A35, scrollable wizard step). Generic sibling of the bespoke
@@ -46,7 +47,7 @@ class QuestionnaireStepScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
+    final l = AppLocalizations.of(context);
     final topInset = MediaQuery.viewPaddingOf(context).top;
     final collapsedHeight = topInset + kToolbarHeight + 14;
 
@@ -74,6 +75,7 @@ class QuestionnaireStepScaffold extends StatelessWidget {
             title: title,
             subtitle: subtitle,
             onBack: onBack,
+            stepLabel: l.common_step_of(stepIndex + 1, totalSteps),
             bottom: MasrafySegmentedProgress(
               total: totalSteps,
               current: stepIndex,
@@ -84,32 +86,19 @@ class QuestionnaireStepScaffold extends StatelessWidget {
               subtitle: subtitle,
               hasBack: true,
               bottomExtent: 18.h + 4.h, // Gap(18) + progress bar height
-              minHeight: 180.h,
             ),
             collapsedHeight: collapsedHeight,
             keyboardProgress: keyboardProgress,
           ),
         ),
-        SliverToBoxAdapter(
-          // Pull the rounded sheet up over the hero's bottom edge, leaving a
-          // small breathing band above the first field.
-          child: Transform.translate(
-            offset: Offset(0, -28.h),
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: colors.bg.layout,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: Radius.circular(28.r),
-                  topEnd: Radius.circular(28.r),
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(24.w, 40.h, 24.w, 24.h),
-                child: child,
-              ),
-            ),
+        SliverPadding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            MasrafyFresh.screenEdge,
+            8.h,
+            MasrafyFresh.screenEdge,
+            24.h,
           ),
+          sliver: SliverToBoxAdapter(child: child),
         ),
       ],
     );

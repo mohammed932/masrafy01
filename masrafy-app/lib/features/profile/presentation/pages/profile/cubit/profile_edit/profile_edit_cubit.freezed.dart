@@ -3,7 +3,7 @@
 // ignore_for_file: type=lint
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
-part of 'profile_edit_personal_cubit.dart';
+part of 'profile_edit_cubit.dart';
 
 // **************************************************************************
 // FreezedGenerator
@@ -15,9 +15,10 @@ final _privateConstructorUsedError = UnsupportedError(
     'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models');
 
 /// @nodoc
-mixin _$ProfileEditPersonalState {
+mixin _$ProfileEditState {
   String get firstName => throw _privateConstructorUsedError;
   String get lastName => throw _privateConstructorUsedError;
+  String get email => throw _privateConstructorUsedError;
   DateTime? get birthday => throw _privateConstructorUsedError;
   String? get photoUrl => throw _privateConstructorUsedError;
   Uint8List? get photoBytes => throw _privateConstructorUsedError;
@@ -45,22 +46,23 @@ mixin _$ProfileEditPersonalState {
   Failure? get saveError => throw _privateConstructorUsedError;
   bool get saved => throw _privateConstructorUsedError;
 
-  /// Create a copy of ProfileEditPersonalState
+  /// Create a copy of ProfileEditState
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
-  $ProfileEditPersonalStateCopyWith<ProfileEditPersonalState> get copyWith =>
+  $ProfileEditStateCopyWith<ProfileEditState> get copyWith =>
       throw _privateConstructorUsedError;
 }
 
 /// @nodoc
-abstract class $ProfileEditPersonalStateCopyWith<$Res> {
-  factory $ProfileEditPersonalStateCopyWith(ProfileEditPersonalState value,
-          $Res Function(ProfileEditPersonalState) then) =
-      _$ProfileEditPersonalStateCopyWithImpl<$Res, ProfileEditPersonalState>;
+abstract class $ProfileEditStateCopyWith<$Res> {
+  factory $ProfileEditStateCopyWith(ProfileEditState value,
+          $Res Function(ProfileEditState) then) =
+      _$ProfileEditStateCopyWithImpl<$Res, ProfileEditState>;
   @useResult
   $Res call(
       {String firstName,
       String lastName,
+      String email,
       DateTime? birthday,
       String? photoUrl,
       Uint8List? photoBytes,
@@ -82,23 +84,24 @@ abstract class $ProfileEditPersonalStateCopyWith<$Res> {
 }
 
 /// @nodoc
-class _$ProfileEditPersonalStateCopyWithImpl<$Res,
-        $Val extends ProfileEditPersonalState>
-    implements $ProfileEditPersonalStateCopyWith<$Res> {
-  _$ProfileEditPersonalStateCopyWithImpl(this._value, this._then);
+class _$ProfileEditStateCopyWithImpl<$Res,
+        $Val extends ProfileEditState>
+    implements $ProfileEditStateCopyWith<$Res> {
+  _$ProfileEditStateCopyWithImpl(this._value, this._then);
 
   // ignore: unused_field
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
 
-  /// Create a copy of ProfileEditPersonalState
+  /// Create a copy of ProfileEditState
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
     Object? firstName = null,
     Object? lastName = null,
+    Object? email = null,
     Object? birthday = freezed,
     Object? photoUrl = freezed,
     Object? photoBytes = freezed,
@@ -126,6 +129,10 @@ class _$ProfileEditPersonalStateCopyWithImpl<$Res,
       lastName: null == lastName
           ? _value.lastName
           : lastName // ignore: cast_nullable_to_non_nullable
+              as String,
+      email: null == email
+          ? _value.email
+          : email // ignore: cast_nullable_to_non_nullable
               as String,
       birthday: freezed == birthday
           ? _value.birthday
@@ -204,17 +211,18 @@ class _$ProfileEditPersonalStateCopyWithImpl<$Res,
 }
 
 /// @nodoc
-abstract class _$$ProfileEditPersonalStateImplCopyWith<$Res>
-    implements $ProfileEditPersonalStateCopyWith<$Res> {
-  factory _$$ProfileEditPersonalStateImplCopyWith(
-          _$ProfileEditPersonalStateImpl value,
-          $Res Function(_$ProfileEditPersonalStateImpl) then) =
-      __$$ProfileEditPersonalStateImplCopyWithImpl<$Res>;
+abstract class _$$ProfileEditStateImplCopyWith<$Res>
+    implements $ProfileEditStateCopyWith<$Res> {
+  factory _$$ProfileEditStateImplCopyWith(
+          _$ProfileEditStateImpl value,
+          $Res Function(_$ProfileEditStateImpl) then) =
+      __$$ProfileEditStateImplCopyWithImpl<$Res>;
   @override
   @useResult
   $Res call(
       {String firstName,
       String lastName,
+      String email,
       DateTime? birthday,
       String? photoUrl,
       Uint8List? photoBytes,
@@ -236,22 +244,23 @@ abstract class _$$ProfileEditPersonalStateImplCopyWith<$Res>
 }
 
 /// @nodoc
-class __$$ProfileEditPersonalStateImplCopyWithImpl<$Res>
-    extends _$ProfileEditPersonalStateCopyWithImpl<$Res,
-        _$ProfileEditPersonalStateImpl>
-    implements _$$ProfileEditPersonalStateImplCopyWith<$Res> {
-  __$$ProfileEditPersonalStateImplCopyWithImpl(
-      _$ProfileEditPersonalStateImpl _value,
-      $Res Function(_$ProfileEditPersonalStateImpl) _then)
+class __$$ProfileEditStateImplCopyWithImpl<$Res>
+    extends _$ProfileEditStateCopyWithImpl<$Res,
+        _$ProfileEditStateImpl>
+    implements _$$ProfileEditStateImplCopyWith<$Res> {
+  __$$ProfileEditStateImplCopyWithImpl(
+      _$ProfileEditStateImpl _value,
+      $Res Function(_$ProfileEditStateImpl) _then)
       : super(_value, _then);
 
-  /// Create a copy of ProfileEditPersonalState
+  /// Create a copy of ProfileEditState
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
     Object? firstName = null,
     Object? lastName = null,
+    Object? email = null,
     Object? birthday = freezed,
     Object? photoUrl = freezed,
     Object? photoBytes = freezed,
@@ -271,7 +280,7 @@ class __$$ProfileEditPersonalStateImplCopyWithImpl<$Res>
     Object? saveError = freezed,
     Object? saved = null,
   }) {
-    return _then(_$ProfileEditPersonalStateImpl(
+    return _then(_$ProfileEditStateImpl(
       firstName: null == firstName
           ? _value.firstName
           : firstName // ignore: cast_nullable_to_non_nullable
@@ -279,6 +288,10 @@ class __$$ProfileEditPersonalStateImplCopyWithImpl<$Res>
       lastName: null == lastName
           ? _value.lastName
           : lastName // ignore: cast_nullable_to_non_nullable
+              as String,
+      email: null == email
+          ? _value.email
+          : email // ignore: cast_nullable_to_non_nullable
               as String,
       birthday: freezed == birthday
           ? _value.birthday
@@ -358,10 +371,11 @@ class __$$ProfileEditPersonalStateImplCopyWithImpl<$Res>
 
 /// @nodoc
 
-class _$ProfileEditPersonalStateImpl extends _ProfileEditPersonalState {
-  const _$ProfileEditPersonalStateImpl(
+class _$ProfileEditStateImpl extends _ProfileEditState {
+  const _$ProfileEditStateImpl(
       {this.firstName = '',
       this.lastName = '',
+      this.email = '',
       this.birthday,
       this.photoUrl,
       this.photoBytes,
@@ -388,6 +402,9 @@ class _$ProfileEditPersonalStateImpl extends _ProfileEditPersonalState {
   @override
   @JsonKey()
   final String lastName;
+  @override
+  @JsonKey()
+  final String email;
   @override
   final DateTime? birthday;
   @override
@@ -443,18 +460,19 @@ class _$ProfileEditPersonalStateImpl extends _ProfileEditPersonalState {
 
   @override
   String toString() {
-    return 'ProfileEditPersonalState(firstName: $firstName, lastName: $lastName, birthday: $birthday, photoUrl: $photoUrl, photoBytes: $photoBytes, photoUploading: $photoUploading, photoError: $photoError, frontUploaded: $frontUploaded, backUploaded: $backUploaded, frontUploading: $frontUploading, backUploading: $backUploading, docsStatus: $docsStatus, frontUrl: $frontUrl, backUrl: $backUrl, frontBytes: $frontBytes, backBytes: $backBytes, docError: $docError, saving: $saving, saveError: $saveError, saved: $saved)';
+    return 'ProfileEditState(firstName: $firstName, lastName: $lastName, email: $email, birthday: $birthday, photoUrl: $photoUrl, photoBytes: $photoBytes, photoUploading: $photoUploading, photoError: $photoError, frontUploaded: $frontUploaded, backUploaded: $backUploaded, frontUploading: $frontUploading, backUploading: $backUploading, docsStatus: $docsStatus, frontUrl: $frontUrl, backUrl: $backUrl, frontBytes: $frontBytes, backBytes: $backBytes, docError: $docError, saving: $saving, saveError: $saveError, saved: $saved)';
   }
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
-            other is _$ProfileEditPersonalStateImpl &&
+            other is _$ProfileEditStateImpl &&
             (identical(other.firstName, firstName) ||
                 other.firstName == firstName) &&
             (identical(other.lastName, lastName) ||
                 other.lastName == lastName) &&
+            (identical(other.email, email) || other.email == email) &&
             (identical(other.birthday, birthday) ||
                 other.birthday == birthday) &&
             (identical(other.photoUrl, photoUrl) ||
@@ -494,6 +512,7 @@ class _$ProfileEditPersonalStateImpl extends _ProfileEditPersonalState {
         runtimeType,
         firstName,
         lastName,
+        email,
         birthday,
         photoUrl,
         const DeepCollectionEquality().hash(photoBytes),
@@ -514,20 +533,21 @@ class _$ProfileEditPersonalStateImpl extends _ProfileEditPersonalState {
         saved
       ]);
 
-  /// Create a copy of ProfileEditPersonalState
+  /// Create a copy of ProfileEditState
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
-  _$$ProfileEditPersonalStateImplCopyWith<_$ProfileEditPersonalStateImpl>
-      get copyWith => __$$ProfileEditPersonalStateImplCopyWithImpl<
-          _$ProfileEditPersonalStateImpl>(this, _$identity);
+  _$$ProfileEditStateImplCopyWith<_$ProfileEditStateImpl>
+      get copyWith => __$$ProfileEditStateImplCopyWithImpl<
+          _$ProfileEditStateImpl>(this, _$identity);
 }
 
-abstract class _ProfileEditPersonalState extends ProfileEditPersonalState {
-  const factory _ProfileEditPersonalState(
+abstract class _ProfileEditState extends ProfileEditState {
+  const factory _ProfileEditState(
       {final String firstName,
       final String lastName,
+      final String email,
       final DateTime? birthday,
       final String? photoUrl,
       final Uint8List? photoBytes,
@@ -545,13 +565,15 @@ abstract class _ProfileEditPersonalState extends ProfileEditPersonalState {
       final Failure? docError,
       final bool saving,
       final Failure? saveError,
-      final bool saved}) = _$ProfileEditPersonalStateImpl;
-  const _ProfileEditPersonalState._() : super._();
+      final bool saved}) = _$ProfileEditStateImpl;
+  const _ProfileEditState._() : super._();
 
   @override
   String get firstName;
   @override
   String get lastName;
+  @override
+  String get email;
   @override
   DateTime? get birthday;
   @override
@@ -597,10 +619,10 @@ abstract class _ProfileEditPersonalState extends ProfileEditPersonalState {
   @override
   bool get saved;
 
-  /// Create a copy of ProfileEditPersonalState
+  /// Create a copy of ProfileEditState
   /// with the given fields replaced by the non-null parameter values.
   @override
   @JsonKey(includeFromJson: false, includeToJson: false)
-  _$$ProfileEditPersonalStateImplCopyWith<_$ProfileEditPersonalStateImpl>
+  _$$ProfileEditStateImplCopyWith<_$ProfileEditStateImpl>
       get copyWith => throw _privateConstructorUsedError;
 }

@@ -40,8 +40,9 @@ abstract class MasrafyButtonBase extends StatelessWidget {
     final effectiveOnPressed = (enabled && !isLoading) ? onPressed : null;
     final fg = labelColor(colors);
 
+    // Fresh secondary-size button (the 48-tall pair under a saved offer).
     return SizedBox(
-      height: 40.h,
+      height: 48.h,
       width: width,
       child: buildButton(
         context,
@@ -61,7 +62,10 @@ abstract class MasrafyButtonBase extends StatelessWidget {
                   ],
                   Text(
                     label,
-                    style: text.body.semiBold().copyWith(color: fg),
+                    style: text.body.bold().copyWith(
+                          fontSize: 15.sp,
+                          color: fg,
+                        ),
                   ),
                 ],
               ),

@@ -1,12 +1,13 @@
-part of 'profile_edit_personal_cubit.dart';
+part of 'profile_edit_cubit.dart';
 
-/// Edit Personal Info form state. Derivations (`canSave`, draft mapping) live
+/// Edit profile form state. Derivations (`canSave`, the merged profile) live
 /// here, not on the cubit (Principle XXXI).
 @freezed
-class ProfileEditPersonalState with _$ProfileEditPersonalState {
-  const factory ProfileEditPersonalState({
+class ProfileEditState with _$ProfileEditState {
+  const factory ProfileEditState({
     @Default('') String firstName,
     @Default('') String lastName,
+    @Default('') String email,
     DateTime? birthday,
     String? photoUrl,
     Uint8List? photoBytes,
@@ -33,9 +34,9 @@ class ProfileEditPersonalState with _$ProfileEditPersonalState {
     @Default(false) bool saving,
     Failure? saveError,
     @Default(false) bool saved,
-  }) = _ProfileEditPersonalState;
+  }) = _ProfileEditState;
 
-  const ProfileEditPersonalState._();
+  const ProfileEditState._();
 
   /// Thumbnail for each National-ID tile (Principle XXXI — derivation on the
   /// state, not in the page).
@@ -50,25 +51,34 @@ class ProfileEditPersonalState with _$ProfileEditPersonalState {
       docsStatus == RequestState.loading ||
       docsStatus == RequestState.error;
 
-  /// Name + birthday are required. National-ID re-upload is optional when
-  /// editing. (Password is changed on its own dedicated screen.) Blocked while
-  /// any upload or the save itself is in flight.
+  /// Both National-ID sides are confirmed on file by the server (or captured
+  /// in this session). A half-answered or unanswered pair is not a green light.
+  bool get idOnFile =>
+      docsStatus == RequestState.loaded && frontUploaded && backUploaded;
+
+  /// The email is either left blank (it is optional) or well-formed.
+  bool get emailValid =>
+      email.trim().isEmpty || Validators.email(email) == null;
+
+  /// Names + birthday are required, the email valid. National-ID re-upload is
+  /// optional when editing. (Password is changed on its own dedicated
+  /// screen.) Blocked while any upload or the save itself is in flight.
   bool get canSave =>
       firstName.trim().isNotEmpty &&
       lastName.trim().isNotEmpty &&
       birthday != null &&
+      emailValid &&
       !photoUploading &&
       !frontUploading &&
       !backUploading &&
       !saving;
 
-  ProfilePersonalDraft toDraft() => ProfilePersonalDraft(
+  /// [base] with this form's saved edits laid over it — what the page pops
+  /// back to Profile for an instant merge before its `/me` re-read.
+  ProfileData applyTo(ProfileData base) => base.copyWith(
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        birthday: birthday!,
-        photoUrl: photoUrl,
-        photoBytes: photoBytes,
-        frontUploaded: frontUploaded,
-        backUploaded: backUploaded,
+        email: email.trim().isEmpty ? base.email : email.trim(),
+        photoBytes: photoBytes ?? base.photoBytes,
       );
 }
