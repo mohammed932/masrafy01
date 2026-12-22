@@ -181,6 +181,7 @@ class OfferModel {
     required this.requestedTenorMonths,
     required this.effectiveTenorMonths,
     required this.requiredDocuments,
+    this.optionalDocuments = const [],
     required this.matchReasons,
     this.feesBreakdown,
     this.maxLoanAvailableEGP,
@@ -206,6 +207,10 @@ class OfferModel {
   final int requestedTenorMonths;
   final int effectiveTenorMonths;
   final List<String> requiredDocuments;
+
+  /// v37.6.0 — documents the bank takes but does not insist on. Absent on a
+  /// server older than the field → none.
+  final List<String> optionalDocuments;
   final List<String> matchReasons;
   final Map<String, dynamic>? feesBreakdown;
 
@@ -254,6 +259,7 @@ class OfferModel {
       requestedTenorMonths: _toInt(json['requestedTenorMonths']),
       effectiveTenorMonths: _toInt(json['effectiveTenorMonths']),
       requiredDocuments: _toStringList(json['requiredDocuments']),
+      optionalDocuments: _toStringList(json['optionalDocuments']),
       matchReasons: _toStringList(json['matchReasons']),
       feesBreakdown: json['feesBreakdown'] is Map<String, dynamic>
           ? json['feesBreakdown'] as Map<String, dynamic>
@@ -294,6 +300,7 @@ class OfferModel {
         requestedTenorMonths: requestedTenorMonths,
         effectiveTenorMonths: effectiveTenorMonths,
         requiredDocuments: requiredDocuments,
+        optionalDocuments: optionalDocuments,
         matchReasons: matchReasons,
         feesBreakdown: feesBreakdown,
         maxLoanAvailableEGP: maxLoanAvailableEGP,

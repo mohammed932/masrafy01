@@ -2,9 +2,10 @@ part of 'offer_details.imports.dart';
 
 /// Offer details — full breakdown for a single match (Fresh). A flat header
 /// (back, "{type} Loan", the masked bank, and a save/unsave heart), then the
-/// monthly payment as the hero card (count-up figure, fixed-APR pill, and a
-/// principal / interest split bar that sweeps in), three key figures, the
-/// National ID status row, "Your request", any further figures, the fees list
+/// monthly payment as the hero card (fixed-APR pill, count-up figure and the
+/// term chip), the repayment breakdown (a principal / interest bar that sweeps
+/// in over "you borrow + interest = total you repay"), the National ID status
+/// row, "Your request", any further figures, the fees list
 /// and the bank's documents — each rising in turn — and the Apply CTA pinned
 /// at the bottom. The single route-level widget for this file
 /// (Principle XXXVI). Apply proceeds with the offer and lands on Applications;
@@ -160,21 +161,12 @@ class _OfferDetailsView extends StatelessWidget {
         value: feeAmount('adminFeeEGP') ?? l.offer_admin_fees_value,
         valueColor: colors.warning.text,
       ),
-      (
-        label: l.offer_interest_charge,
-        value: l.offer_interest_charge_value_rate(_trimRate(offer.ratePct)),
-        valueColor: colors.warning.text,
-      ),
-      for (final fee in [
-        (key: 'stampDutyEGP', label: l.offer_stamp_duty),
-        (key: 'lifeInsuranceEGP', label: l.offer_life_insurance),
-      ])
-        if (feeAmount(fee.key) case final amount?)
-          (
-            label: fee.label,
-            value: amount,
-            valueColor: colors.warning.text,
-          ),
+      if (feeAmount('stampDutyEGP') case final amount?)
+        (
+          label: l.offer_stamp_duty,
+          value: amount,
+          valueColor: colors.warning.text,
+        ),
       if (carInsuranceAnnual != null) ...[
         (
           label: l.offer_car_insurance,
@@ -191,11 +183,6 @@ class _OfferDetailsView extends StatelessWidget {
               valueColor: colors.warning.text,
             ),
       ],
-      (
-        label: l.offer_early_settlement,
-        value: l.offer_early_settlement_value,
-        valueColor: colors.success.text,
-      ),
     ];
 
     final principal = offer.totalLoanPrincipal;
@@ -203,8 +190,10 @@ class _OfferDetailsView extends StatelessWidget {
     final canApply = !offer.alreadyApplied && offer.applicationId.isNotEmpty;
 
     // Figures beyond the three the card row carries: what lands in the
-    // account, what this salary supports, and where the offer sits against
-    // the debt cap. Only the ones the engine stated are listed.
+    // account and where the offer sits against the debt cap. Only the ones
+    // the engine stated are listed. The income ceiling is NOT a tile here:
+    // beside the offer it read as a second, bigger offer (and on a car loan
+    // it can never be taken); the headroom note below says it in words.
     final moreTiles = <Widget>[
       // The one number on this screen the customer can actually spend: the
       // booked principal minus the fees financed into it.
@@ -214,15 +203,7 @@ class _OfferDetailsView extends StatelessWidget {
           value: grouped.format(offer.cashReceived),
           caption: l.offer_cash_received_caption,
           valueColor: colors.success.text,
-        ),
-      if (offer.maxLoan != null)
-        OfferStatTile(
-          label: l.offer_max_borrow,
-          value: grouped.format(offer.maxLoan),
-          caption: offer.dbrCapPct == null
-              ? l.offer_egp_extra
-              : l.offer_max_borrow_caption(_trimRate(offer.dbrCapPct!)),
-          valueColor: colors.success.text,
+          icon: Icons.account_balance_wallet_outlined,
         ),
       if (offer.dbrPct != null)
         OfferStatTile(
@@ -251,46 +232,16 @@ class _OfferDetailsView extends StatelessWidget {
           _PaymentHero(
             monthly: offer.monthly,
             rate: rate,
-            principal: principal,
-            interest: offer.totalInterest,
+            termMonths: offer.termMonths,
           ),
         ),
         Gap(12.h),
         rise(
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: OfferStatTile(
-                    label: l.offer_duration,
-                    value: '${offer.termMonths}',
-                    caption: l.offer_months,
-                    valueColor: colors.text.heading,
-                  ),
-                ),
-                Gap(10.w),
-                Expanded(
-                  child: OfferStatTile(
-                    label: l.offer_total_interest,
-                    value: grouped.format(offer.totalInterest),
-                    countTo: offer.totalInterest,
-                    caption: l.offer_egp_extra,
-                    valueColor: colors.warning.text,
-                  ),
-                ),
-                Gap(10.w),
-                Expanded(
-                  child: OfferStatTile(
-                    label: l.results_total,
-                    value: grouped.format(offer.totalLoan),
-                    countTo: offer.totalLoan,
-                    caption: l.offer_egp_repaid,
-                    valueColor: colors.success.text,
-                  ),
-                ),
-              ],
-            ),
+          _RepaymentBreakdown(
+            principal: principal,
+            interest: offer.totalInterest,
+            total: offer.totalLoan,
+            termMonths: offer.termMonths,
           ),
         ),
         Gap(12.h),
@@ -345,9 +296,13 @@ class _OfferDetailsView extends StatelessWidget {
             child: OfferFeesCard(rows: feeRows),
           ),
         ),
-        if (offer.requiredDocuments.isNotEmpty) ...[
+        if (offer.requiredDocuments.isNotEmpty ||
+            offer.optionalDocuments.isNotEmpty) ...[
           Gap(24.h),
-          rise(OfferRequiredDocumentsCard(documentKeys: offer.requiredDocuments)),
+          rise(OfferRequiredDocumentsCard(
+            documentKeys: offer.requiredDocuments,
+            optionalKeys: offer.optionalDocuments,
+          )),
         ],
       ],
     );
@@ -550,11 +505,12 @@ class _OfferDetailsView extends StatelessWidget {
   }
 
   /// The bank's own papers come next: every document the offer lists (the
-  /// National ID aside — it lives on the profile) is uploaded against the
-  /// application before it is sent. Backing out of that screen sends nothing;
+  /// National ID aside — it lives on the profile) is offered for upload against
+  /// the application before it is sent; the required ones must be in, the
+  /// optional ones may be skipped. Backing out of that screen sends nothing;
   /// an offer that lists no other paper goes straight on.
   Future<void> _collectDocumentsThenSelect(BuildContext context) async {
-    final needsUpload = offer.requiredDocuments
+    final needsUpload = [...offer.requiredDocuments, ...offer.optionalDocuments]
         .any((key) => !kProfileHeldDocumentKeys.contains(key));
     if (needsUpload) {
       final done = await context.router.push<bool>(
@@ -567,6 +523,7 @@ class _OfferDetailsView extends StatelessWidget {
             offer.rank,
           ),
           requiredDocuments: offer.requiredDocuments,
+          optionalDocuments: offer.optionalDocuments,
         ),
       );
       if (done != true || !context.mounted) return;
@@ -584,20 +541,17 @@ class _OfferDetailsView extends StatelessWidget {
 
 /// The monthly payment as the screen's hero: a blue-tinted card with the
 /// fixed-APR pill, the figure counting up to the server's exact number, and
-/// a bar that sweeps in to show how much of what is repaid is the loan itself
-/// and how much is interest.
+/// the term it runs for as a chip under it.
 class _PaymentHero extends StatelessWidget {
   const _PaymentHero({
     required this.monthly,
     required this.rate,
-    required this.principal,
-    required this.interest,
+    required this.termMonths,
   });
 
   final int monthly;
   final String rate;
-  final int principal;
-  final int interest;
+  final int termMonths;
 
   @override
   Widget build(BuildContext context) {
@@ -605,12 +559,9 @@ class _PaymentHero extends StatelessWidget {
     final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
     final grouped = NumberFormat.decimalPattern();
-    final total = principal + interest;
-    final share = total > 0 ? (principal / total).clamp(0.0, 1.0) : 1.0;
-    final reduce = MasrafyFresh.reduceMotion(context);
 
     return Container(
-      padding: EdgeInsetsDirectional.fromSTEB(20.w, 18.h, 20.w, 18.h),
+      padding: EdgeInsetsDirectional.fromSTEB(22.w, 22.h, 22.w, 22.h),
       decoration: MasrafyFresh.card(
         colors,
         radius: 26.r,
@@ -626,22 +577,24 @@ class _PaymentHero extends StatelessWidget {
                 child: Text(
                   l.offer_monthly_payment,
                   style: text.bodySmall.bold().copyWith(
-                        fontSize: 14.sp,
+                        fontSize: 13.sp,
                         color: colors.text.label,
                       ),
                 ),
               ),
               Gap(8.w),
               Container(
-                padding:
-                    EdgeInsetsDirectional.symmetric(horizontal: 11.w, vertical: 5.h),
+                padding: EdgeInsetsDirectional.symmetric(
+                  horizontal: 10.w,
+                  vertical: 5.h,
+                ),
                 decoration: BoxDecoration(
                   color: colors.primary.main,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   l.offer_apr_pill(rate),
-                  style: text.caption.extraBold().copyWith(
+                  style: text.caption.bold().copyWith(
                         fontSize: 12.sp,
                         color: colors.white,
                       ),
@@ -649,7 +602,7 @@ class _PaymentHero extends StatelessWidget {
               ),
             ],
           ),
-          Gap(12.h),
+          Gap(16.h),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
@@ -660,7 +613,7 @@ class _PaymentHero extends StatelessWidget {
                 Text(
                   l.offer_currency,
                   style: text.heading5.bold().copyWith(
-                        fontSize: 20.sp,
+                        fontSize: 18.sp,
                         color: colors.text.secondary,
                       ),
                 ),
@@ -670,24 +623,107 @@ class _PaymentHero extends StatelessWidget {
                   format: grouped.format,
                   style: text.display.copyWith(
                     fontSize: 44.sp,
-                    height: 1.05,
-                    letterSpacing: -0.88.sp,
+                    height: 1,
+                    letterSpacing: -1.32.sp,
                     color: colors.text.heading,
                   ),
                 ),
               ],
             ),
           ),
-          if (interest > 0) ...[
-            Gap(16.h),
-            TweenAnimationBuilder<double>(
+          Gap(16.h),
+          _TermChip(label: l.offer_term_chip(termMonths)),
+        ],
+      ),
+    );
+  }
+}
+
+/// "for 12 months" — the term as a white pill on the hero, a calendar glyph
+/// in the brand blue before it.
+class _TermChip extends StatelessWidget {
+  const _TermChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    return Container(
+      constraints: BoxConstraints(minHeight: 30.h),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 12.w, vertical: 5.h),
+      decoration: BoxDecoration(
+        color: colors.bg.container,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.primary.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.calendar_today_outlined,
+            size: 15.r,
+            color: colors.primary.main,
+          ),
+          Gap(6.w),
+          Flexible(
+            child: Text(
+              label,
+              style: text.bodySmall.bold().copyWith(
+                    fontSize: 13.sp,
+                    color: colors.text.heading,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the monthly payment adds up to, as a sum the customer can check: a
+/// bar that sweeps in to show how much of the repayment is the loan and how
+/// much is interest, then "you borrow" + "interest over N months" = "total
+/// you repay". Every figure is the server's own — the total is never
+/// re-added here.
+class _RepaymentBreakdown extends StatelessWidget {
+  const _RepaymentBreakdown({
+    required this.principal,
+    required this.interest,
+    required this.total,
+    required this.termMonths,
+  });
+
+  final int principal;
+  final int interest;
+  final int total;
+  final int termMonths;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final l = AppLocalizations.of(context);
+    final grouped = NumberFormat.decimalPattern();
+    final whole = principal + interest;
+    final share = whole > 0 ? (principal / whole).clamp(0.0, 1.0) : 1.0;
+    final reduce = MasrafyFresh.reduceMotion(context);
+    const tabular = [FontFeature.tabularFigures()];
+
+    return Container(
+      padding: EdgeInsetsDirectional.all(16.r),
+      decoration: MasrafyFresh.card(colors, radius: 20.r),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ExcludeSemantics(
+            child: TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: reduce ? 1 : 0, end: 1),
               duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
+              curve: MasrafyFresh.ease,
               builder: (_, t, __) => LayoutBuilder(
                 builder: (_, c) {
-                  final gap = 4.w;
-                  final avail = c.maxWidth - gap;
                   Widget bar(double width, Color color) => Container(
                         width: width,
                         height: 8.h,
@@ -696,6 +732,14 @@ class _PaymentHero extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                       );
+                  // An interest-free offer is all loan: one bar, no gap.
+                  if (interest <= 0) {
+                    return Row(
+                      children: [bar(c.maxWidth * t, colors.primary.main)],
+                    );
+                  }
+                  final gap = 3.w;
+                  final avail = c.maxWidth - gap;
                   return Row(
                     children: [
                       bar(avail * share * t, colors.primary.main),
@@ -706,57 +750,105 @@ class _PaymentHero extends StatelessWidget {
                 },
               ),
             ),
-            Gap(10.h),
-            // Wraps rather than truncating: both figures are exact money and
-            // must be read whole, even at large text sizes.
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12.w,
-              runSpacing: 6.h,
-              children: [
-                _Legend(
-                  color: colors.primary.main,
-                  label: l.offer_principal_legend(grouped.format(principal)),
+          ),
+          Gap(14.h),
+          _BreakdownLine(
+            dot: colors.primary.main,
+            label: l.offer_you_borrow,
+            value: principal,
+            format: grouped.format,
+            style: text.body.bold().copyWith(
+                  fontSize: 14.sp,
+                  color: colors.text.heading,
+                  fontFeatures: tabular,
                 ),
-                _Legend(
-                  color: colors.warning.main,
-                  label: l.offer_interest_legend(grouped.format(interest)),
+          ),
+          Gap(10.h),
+          _BreakdownLine(
+            dot: colors.warning.main,
+            label: l.offer_interest_over(termMonths),
+            value: interest,
+            format: grouped.format,
+            style: text.body.bold().copyWith(
+                  fontSize: 14.sp,
+                  color: colors.warning.text,
+                  fontFeatures: tabular,
                 ),
-              ],
-            ),
-          ],
+          ),
+          Gap(12.h),
+          Divider(height: 1, thickness: 1, color: colors.border.split),
+          Gap(12.h),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  l.offer_total_you_repay,
+                  style: text.body.extraBold().copyWith(
+                        fontSize: 15.sp,
+                        color: colors.text.heading,
+                      ),
+                ),
+              ),
+              Gap(10.w),
+              MasrafyCountUp(
+                value: total,
+                format: (n) => l.results_amount_egp(grouped.format(n)),
+                style: text.heading5.extraBold().copyWith(
+                      fontSize: 18.sp,
+                      height: 1.2,
+                      color: colors.success.text,
+                      fontFeatures: tabular,
+                    ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label});
+/// One addend of the breakdown: a dot in the bar's hue, what it is, and the
+/// figure counting up at the line's end.
+class _BreakdownLine extends StatelessWidget {
+  const _BreakdownLine({
+    required this.dot,
+    required this.label,
+    required this.value,
+    required this.format,
+    required this.style,
+  });
 
-  final Color color;
+  final Color dot;
   final String label;
+  final int value;
+  final String Function(int) format;
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8.r,
-          height: 8.r,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          width: 10.r,
+          height: 10.r,
+          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
         ),
-        Gap(6.w),
-        Text(
-          label,
-          style: text.caption.copyWith(
-            fontSize: 12.sp,
-            color: colors.text.secondary,
+        Gap(10.w),
+        Expanded(
+          child: Text(
+            label,
+            style: text.body.copyWith(
+              fontSize: 14.sp,
+              color: colors.text.label,
+            ),
           ),
         ),
+        Gap(10.w),
+        MasrafyCountUp(value: value, format: format, style: style),
       ],
     );
   }
@@ -824,7 +916,7 @@ class _Note extends StatelessWidget {
 }
 
 /// Shape-matched skeleton for the fetched variant (Principle XXXIV): the same
-/// header row, then the payment hero / three figures / National ID row / fees
+/// header row, then the payment hero / repayment breakdown / National ID row / fees
 /// blocks the loaded screen draws.
 class _OfferDetailsShimmer extends StatelessWidget {
   const _OfferDetailsShimmer();
@@ -854,19 +946,10 @@ class _OfferDetailsShimmer extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Payment hero.
-                      const MasrafyShimmerBox(height: 180, radius: 26),
+                      const MasrafyShimmerBox(height: 196, radius: 26),
                       Gap(12.h),
-                      // Duration · interest · total.
-                      Row(
-                        children: [
-                          for (var i = 0; i < 3; i++) ...[
-                            if (i > 0) Gap(10.w),
-                            const Expanded(
-                              child: MasrafyShimmerBox(height: 92, radius: 18),
-                            ),
-                          ],
-                        ],
-                      ),
+                      // Borrow + interest = total you repay.
+                      const MasrafyShimmerBox(height: 156, radius: 20),
                       Gap(12.h),
                       // National ID row.
                       const MasrafyShimmerBox(height: 72, radius: 20),

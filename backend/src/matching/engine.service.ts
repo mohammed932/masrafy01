@@ -214,6 +214,7 @@ export class EngineService {
       effectiveTenorMonths: quote.effectiveTenorMonths,
       feesBreakdown: quote.feesBreakdown,
       requiredDocuments: args.program.requiredDocuments,
+      optionalDocuments: args.program.optionalDocuments ?? [],
       matchReasons: buildMatchReasons(args.profile, args.program),
       cascadeTrace: quote.cascadeTrace,
       qualitativeReviewBadge: args.program.eligibility.requiresQualitativeReview,

@@ -263,6 +263,14 @@ function percent(value: string): string {
               }
             </ul>
           }
+          @if ((match.optionalDocuments ?? []).length > 0) {
+            <h5 class="sub-h" i18n="@@sim.detail.docs_optional">Optional documents</h5>
+            <ul class="docs">
+              @for (d of match.optionalDocuments ?? []; track d) {
+                <li class="doc">{{ d }}</li>
+              }
+            </ul>
+          }
           <a
             class="jump"
             [routerLink]="['/banks/programs', p.programCode]"

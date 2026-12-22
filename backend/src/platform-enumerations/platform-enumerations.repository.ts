@@ -826,12 +826,23 @@ export abstract class PlatformEnumerationsRepository {
   ): Promise<ProgramNameIncomeRuleRow>;
 
   /**
-   * Write (or clear, with `null`) a surrogate product's starting debt-burden caps.
+   * Write (or clear, with `null`) a surrogate product's debt-burden caps.
    *
-   * Its own method on the cap defaults' terms: copied into a new bank program's form, never
-   * read at quote time, so a write here moves no live quote.
+   * Only the product's row: the bank programs that mirror it (v37.7.0) are rewritten by the
+   * bank-programs service, in its own transaction, after this returns.
    */
   abstract setSurrogateProductDbrDefaults(
+    key: string,
+    dbr: DbrDefaults | null,
+    updatedBy: string,
+  ): Promise<ProgramNameIncomeRuleRow>;
+
+  /**
+   * Write (or clear, with `null`) a catalog PROGRAM NAME's own debt-burden caps (v37.7.0) —
+   * the catalog's figure for a name that sells no surrogate product. Only the name's row, on
+   * the terms of `setSurrogateProductDbrDefaults` above.
+   */
+  abstract setProgramNameDbrDefaults(
     key: string,
     dbr: DbrDefaults | null,
     updatedBy: string,
@@ -979,7 +990,8 @@ export abstract class PlatformEnumerationsRepository {
 }
 
 /**
- * A surrogate product's starting debt-burden caps (`platform_enumeration.dbrDefaults`).
+ * The program catalog's debt-burden caps (`platform_enumeration.dbrDefaults`) — a surrogate
+ * product's, or (v37.7.0) a program name's own.
  *
  * The bank program's own `eligibility` field names, so the bank form copies them as they are.
  * Both halves optional: a product may state only the flat cap, only per-applicant caps, or

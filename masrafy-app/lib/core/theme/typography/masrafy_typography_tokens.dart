@@ -25,10 +25,11 @@ class MasrafyFontFamily {
     fallback: [arabicFace],
   );
 
-  /// The bundled Arabic face (pubspec `fonts:`). Its Latin glyphs are IBM
-  /// Plex Sans, so digits, "EGP" and bank codes inside an Arabic line share
-  /// its weight and baseline instead of mixing two faces.
-  static const arabicFace = 'IBM Plex Sans Arabic';
+  /// The bundled Arabic face (pubspec `fonts:`, SIL OFL 1.1 —
+  /// resources/fonts/cairo/OFL.txt). Cairo carries its own Latin glyphs, so
+  /// digits, "EGP" and bank codes inside an Arabic line share its weight and
+  /// baseline instead of mixing two faces.
+  static const arabicFace = 'Cairo';
 
   /// Arabic UI. Before this the Arabic text had no font of its own and iOS
   /// drew it in Geeza Pro: uneven strokes, cramped joins at body sizes.

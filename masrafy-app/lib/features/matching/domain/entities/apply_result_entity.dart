@@ -111,6 +111,7 @@ class OfferEntity extends Equatable {
     required this.requestedTenorMonths,
     required this.effectiveTenorMonths,
     required this.requiredDocuments,
+    this.optionalDocuments = const [],
     required this.matchReasons,
     this.feesBreakdown,
     this.maxLoanAvailableEGP,
@@ -136,6 +137,9 @@ class OfferEntity extends Equatable {
   final int requestedTenorMonths;
   final int effectiveTenorMonths;
   final List<String> requiredDocuments;
+
+  /// v37.6.0 — documents the bank takes but does not insist on.
+  final List<String> optionalDocuments;
   final List<String> matchReasons;
   final Map<String, dynamic>? feesBreakdown;
 
@@ -202,6 +206,7 @@ class OfferEntity extends Equatable {
         requestedTenorMonths,
         effectiveTenorMonths,
         requiredDocuments,
+        optionalDocuments,
         matchReasons,
         feesBreakdown,
         maxLoanAvailableEGP,

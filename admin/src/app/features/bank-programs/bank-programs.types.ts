@@ -1086,6 +1086,13 @@ export interface PlanDefaults {
  */
 export type PlansSource = 'product' | 'own';
 
+/**
+ * v37.7.0 — whose debt-burden caps a bank program holds: `'catalog'` mirrors the program
+ * catalog's (the product's when the name sells one, the name's own otherwise) and is rewritten
+ * on every catalog save; `'own'` is this bank's override.
+ */
+export type DbrSource = 'catalog' | 'own';
+
 export interface ProgramNameIncomeRule {
   programNameKey: string;
   labelAr: string;
@@ -1094,6 +1101,15 @@ export interface ProgramNameIncomeRule {
   incomeRule: IncomeAssumptionConfig | null;
   valueSources: ValueSourceMap;
   programs: ProgramUnderName[];
+  /** v37.7.0 — the name's own DBR caps; the catalog's only while it sells no product. */
+  dbrDefaults?: DbrDefaults | null;
+  /**
+   * v37.7.0 — the program catalog's DBR caps for this name, as a bank program mirrors them
+   * (the product's when the name sells one). `null` = no flat cap stated; nothing can follow.
+   */
+  catalogDbr?: DbrDefaults | null;
+  /** v37.7.0 — every bank program under the name, by whose caps it holds. */
+  dbrPrograms?: { following: string[]; own: string[] };
   /**
    * The surrogate product this name takes its calculation from, or `null` when it states
    * its own rule.
@@ -1896,11 +1912,15 @@ export interface BankProgramCreatePayload {
   carCondition?: CarCondition;
   /** Whose plan tables this program reads. Omit for this bank's own. */
   plansSource?: PlansSource;
+  /** v37.7.0 — `'catalog'`: the server writes the catalog's DBR caps into `eligibility`. */
+  dbrSource?: DbrSource;
   /** v36.4.0 — the bank's cases; `[]` clears them (full replacement). */
   cases?: ProgramCase[];
   operatorNotes?: string;
   operatorTips?: string[];
   requiredDocuments?: string[];
+  /** v37.6.0 — documents the bank accepts but does not insist on. */
+  optionalDocuments?: string[];
   tenor: TenorConfig;
   loanLimits: LoanLimitsConfig;
   pricing: PricingConfig;
@@ -1944,12 +1964,16 @@ export interface BankProgramResponse {
   carCondition?: CarCondition | null;
   /** Whose plan tables this program reads. Absent reads as `'own'`. */
   plansSource?: PlansSource | null;
+  /** v37.7.0 — whose DBR caps `eligibility` holds. Absent (older server) reads as `'own'`. */
+  dbrSource?: DbrSource;
   /** v36.4.0 — the bank's cases, first match wins. Absent on an older server. */
   cases?: ProgramCase[];
   version: number;
   operatorNotes?: string | null;
   operatorTips: string[];
   requiredDocuments: string[];
+  /** v37.6.0 — absent on a server older than the column. */
+  optionalDocuments?: string[];
   tenor: TenorConfig;
   loanLimits: LoanLimitsConfig;
   /**

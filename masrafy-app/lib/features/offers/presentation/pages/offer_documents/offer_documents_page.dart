@@ -18,6 +18,7 @@ class OfferDocumentsPage extends StatelessWidget {
     required this.applicationId,
     required this.bankLabel,
     required this.requiredDocuments,
+    this.optionalDocuments = const [],
   });
 
   final String applicationId;
@@ -28,6 +29,9 @@ class OfferDocumentsPage extends StatelessWidget {
   /// `required_document` registry keys, as the bank program lists them.
   final List<String> requiredDocuments;
 
+  /// The keys the bank marked optional — shown, never waited for.
+  final List<String> optionalDocuments;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<OfferDocumentsCubit>(
@@ -35,6 +39,7 @@ class OfferDocumentsPage extends StatelessWidget {
         ..start(
           applicationId: applicationId,
           requiredDocuments: requiredDocuments,
+          optionalDocuments: optionalDocuments,
         ),
       child: _OfferDocumentsView(bankLabel: bankLabel),
     );
@@ -157,6 +162,7 @@ class _DocumentsList extends StatelessWidget {
             index: slot++,
             child: _DocumentRow(
               label: state.labelOf(key, isArabic: isArabic),
+              optional: state.isOptional(key),
               subtitle: switch (state.statusOf(key)) {
                 OfferDocumentStatus.missing => l.offer_docs_take_photo,
                 OfferDocumentStatus.uploading => l.offer_docs_uploading,
@@ -288,12 +294,17 @@ class _DocumentRow extends StatelessWidget {
     required this.subtitle,
     required this.status,
     required this.onTap,
+    this.optional = false,
   });
 
   final String label;
   final String subtitle;
   final OfferDocumentStatus status;
   final VoidCallback? onTap;
+
+  /// The bank takes it but does not insist: tagged "Optional", never counted
+  /// as left to upload.
+  final bool optional;
 
   @override
   Widget build(BuildContext context) {
@@ -358,11 +369,19 @@ class _DocumentRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: text.bodyLarge.bold().copyWith(
-                        color: colors.text.heading,
-                      ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8.w,
+                  runSpacing: 4.h,
+                  children: [
+                    Text(
+                      label,
+                      style: text.bodyLarge.bold().copyWith(
+                            color: colors.text.heading,
+                          ),
+                    ),
+                    if (optional) const MasrafyOptionalTag(),
+                  ],
                 ),
                 Gap(2.h),
                 AnimatedSwitcher(
@@ -402,7 +421,10 @@ class _DocumentRow extends StatelessWidget {
       ),
     );
 
-    final spoken = '$label, $subtitle';
+    final l = AppLocalizations.of(context);
+    final spoken = optional
+        ? '$label, ${l.offer_docs_optional}, $subtitle'
+        : '$label, $subtitle';
     return onTap == null
         ? Semantics(label: spoken, excludeSemantics: true, child: row)
         : MasrafyPressable(
@@ -426,6 +448,10 @@ class _SubmitBar extends StatelessWidget {
     final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
     final left = state.total - state.uploadedCount;
+    // Required ones all in, an optional one still not: say the application can
+    // go, without claiming "everything" is in.
+    final optionalPending = state.optionalKeys
+        .any((k) => state.statusOf(k) != OfferDocumentStatus.uploaded);
 
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
@@ -446,7 +472,9 @@ class _SubmitBar extends StatelessWidget {
                 key: ValueKey(left),
                 padding: EdgeInsets.only(bottom: 10.h),
                 child: Text(
-                  l.offer_docs_left(left < 0 ? 0 : left),
+                  left <= 0 && optionalPending
+                      ? l.offer_docs_required_in
+                      : l.offer_docs_left(left < 0 ? 0 : left),
                   textAlign: TextAlign.center,
                   style: text.bodySmall.copyWith(
                     fontSize: 13.sp,

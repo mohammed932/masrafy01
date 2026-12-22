@@ -119,6 +119,7 @@ class MatchOffer {
     this.programFriendlyName = '',
     this.bankIsFeatured = false,
     this.requiredDocuments = const [],
+    this.optionalDocuments = const [],
     this.feesBreakdown,
     this.loanAmount,
     this.cashReceived,
@@ -163,6 +164,10 @@ class MatchOffer {
   final String programFriendlyName;
   final bool bankIsFeatured;
   final List<String> requiredDocuments;
+
+  /// v37.6.0 — documents the bank takes but does not insist on: listed with an
+  /// "Optional" tag, never waited for.
+  final List<String> optionalDocuments;
 
   /// Raw engine fee breakdown (shape TBD) — carried for the details screen.
   final Map<String, dynamic>? feesBreakdown;
@@ -268,6 +273,7 @@ class MatchOffer {
       programFriendlyName: e.programFriendlyName,
       bankIsFeatured: e.bankIsFeatured,
       requiredDocuments: e.requiredDocuments,
+      optionalDocuments: e.optionalDocuments,
       feesBreakdown: e.feesBreakdown,
       // `requestedLoanAmountEGP` is the backend's name for the CASH leg
       // (offered − financed fees), not for what the customer asked; the ask

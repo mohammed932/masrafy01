@@ -232,6 +232,14 @@ interface FeeLine {
           <span class="docs-list">{{ o.requiredDocuments | humanize }}</span>
         </p>
       }
+      @if ((o.optionalDocuments ?? []).length > 0) {
+        <p class="docs">
+          <span class="docs-title" i18n="@@app.detail.selected.docs_optional"
+            >Optional documents</span
+          >
+          <span class="docs-list">{{ o.optionalDocuments ?? [] | humanize }}</span>
+        </p>
+      }
     </section>
   `,
   styles: [

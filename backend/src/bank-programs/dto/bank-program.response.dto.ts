@@ -1,6 +1,7 @@
 import type { ProgramType } from './create-bank-program.dto';
 import type { ProgramCaseWire } from '../validation/program-cases.validator';
 import type { PlansSource } from '../../matching/pipeline/plan-inherit';
+import type { DbrSource } from '../dbr-mirror';
 import type { RateDefaults } from '../../matching/pipeline/rate-inherit';
 import type { IScoreTiers } from '../../matching/pipeline/iscore';
 
@@ -38,6 +39,12 @@ export class BankProgramResponseDto {
    * and floor tables — on a form the operator had only opened.
    */
   plansSource!: PlansSource;
+  /**
+   * v37.7.0 — whose debt-burden caps `eligibility` holds: `'catalog'` (a mirror of the program
+   * catalog's, rewritten on every catalog save) or `'own'` (this bank's override). Never absent,
+   * for the reason `plansSource` gives: the wizard posts it back on a full-replacement save.
+   */
+  dbrSource!: DbrSource;
   /** v37.1.0 — `new` / `used` / `any` on a car program, null otherwise. */
   carCondition!: 'new' | 'used' | 'any' | null;
   /** v36.4.0 — the bank's cases, in the operator's vocabulary. `[]` = none. */
@@ -45,6 +52,8 @@ export class BankProgramResponseDto {
   operatorNotes?: string | null;
   operatorTips!: string[];
   requiredDocuments!: string[];
+  /** v37.6.0 — documents the bank accepts but does not insist on. `[]` = none. */
+  optionalDocuments!: string[];
 
   tenor!: Record<string, unknown>;
   loanLimits!: Record<string, unknown>;

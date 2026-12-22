@@ -87,6 +87,7 @@ export function toBankProgramSnapshot(
     isShariaCompliant: p.isShariaCompliant,
     version: p.version,
     requiredDocuments: (p.requiredDocuments as string[]) ?? [],
+    optionalDocuments: (p.optionalDocuments as string[] | undefined) ?? [],
     createdAt: p.createdAt,
     // The DURATION, the program's own when it states one and the product's when it does
     // not. Merged here, on the one line the engine reads a term from, so a snapshot cannot

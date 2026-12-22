@@ -203,6 +203,7 @@ export class AdminApplicationsController {
       // applicant was shown, by the priority they stated.
       rankIndex: o.rankIndex,
       requiredDocuments: o.requiredDocuments,
+      optionalDocuments: o.optionalDocuments,
       matchReasons: o.matchReasons,
       cascadeTrace: o.cascadeTrace,
       qualitativeReviewBadge: o.qualitativeReviewBadge,

@@ -274,12 +274,13 @@ export class BankProgramsController {
   @Put('surrogate-products/:key/dbr-defaults')
   @Roles('super_admin')
   @ApiOperation({
-    summary: "Set a surrogate product's starting debt-burden caps",
+    summary: "Set a surrogate product's debt-burden caps",
     description:
-      'The flat DBR cap and one cap per kind of applicant (salaried / self_employed / ' +
-      'retired) that every NEW bank program under this product starts from. COPIED, like the ' +
-      'cap defaults: a program takes them once into its own form, and the engine never reads ' +
-      'them, so a change here moves no live quote. The flat cap is required.',
+      'The flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
+      'self_employed / retired) for every bank program selling this product. MIRRORED ' +
+      "(v37.7.0): each program under a linked name that follows the catalog (`dbrSource = " +
+      "'catalog'`) is rewritten to these figures in the same save, so a change moves their " +
+      'live quotes; a program on its own figures is never written.',
   })
   @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
   @ApiResponse({
@@ -943,6 +944,39 @@ export class BankProgramsController {
   ) {
     return ok(
       await this.service.setProgramNameIncomeRule(programNameKey, body, this.actor(user, req)),
+    );
+  }
+
+  @Put('program-names/:programNameKey/dbr-defaults')
+  @Roles('super_admin')
+  @ApiOperation({
+    summary: "Set a catalog program name's own debt-burden caps",
+    description:
+      'v37.7.0 — the flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
+      'self_employed / retired) for a name that sells no surrogate product. MIRRORED: every ' +
+      "bank program under the name that follows the catalog (`dbrSource = 'catalog'`) is " +
+      'rewritten to these figures in the same save, so a change moves their live quotes; a ' +
+      'program on its own figures is never written.',
+  })
+  @ApiResponse({ status: 404, description: 'PROGRAM_NAME_KEY_UNKNOWN' })
+  @ApiResponse({
+    status: 422,
+    description:
+      "PROGRAM_NAME_RULE_LINKED — the name sells a surrogate product; that product's caps are " +
+      "the catalog's. Edit the product instead.",
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'VALIDATION_FAILED — a cap outside (0, 100] or an unknown kind of applicant.',
+  })
+  async setProgramNameDbrDefaults(
+    @Param('programNameKey') programNameKey: string,
+    @Body() body: SetSurrogateProductDbrDefaultsDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(
+      await this.service.setProgramNameDbrDefaults(programNameKey, body, this.actor(user, req)),
     );
   }
 

@@ -221,6 +221,12 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-23 v37.6.1 — the Program catalog's Surrogate panel shows a loan-type chip only where a no-payslip product is sold (`surrogateCategories` on the board, from live rows, not hardcoded); Mortgage / Business Loan chips gone while nothing sells there.
+
+- 2026-12-23 v37.6.0 — a bank program's documents are Required or Optional (`optionalDocuments` on `bank_program` + `bank_offer`, migration `20261222110000`): the wizard has a Required | Optional switch per document; the app tags optional ones and sends once the required ones are in; no quote moves.
+
+- 2026-12-22 v37.5.2 — the app draws Arabic in Cairo (bundled static 400–800, OFL) instead of IBM Plex Sans Arabic, also as the Arabic fallback on English screens.
+
 - 2026-12-22 v37.5.1 — the National ID is asked for as its two sides only: the single `national_id` document is gone from the registry and every bank program lists `NATIONAL_ID_FRONT` + `NATIONAL_ID_BACK` in its place (migration `20261222100000`); offers already made keep theirs; no quote moves.
 
 - 2026-12-22 v37.5.0 — a fixed question's "Asked on" mark is the only rule: an Income-proof one never reaches a no-payslip program (nor Surrogate-only a payslip one), with what hangs under it; "How much do you need?" and "Do you have other income?" are now Both (migration `20261222090000`), so Car Buyers asks the amount and every no-payslip program asks about other income; no quote moves.

@@ -16,8 +16,8 @@ import '../../../models/match_results_args.dart';
 
 /// A single match card in the offers list (Fresh). Leads with the masked BANK
 /// and the loan type + term, then Rate / Monthly / Total in three soft cells,
-/// the max-borrow band, the lines that say why the amount stopped where it
-/// did, and the View-offer CTA. The top pick is the blue-tinted, lifted card
+/// the lines that say why the amount stopped where it did, and the View-offer
+/// CTA. The top pick is the blue-tinted, lifted card
 /// with the solid Bank-blue CTA; the rest are white glass cards with a quiet
 /// outlined CTA. Flow-local (Principle XXXII); UI-only.
 class MatchOfferCard extends StatelessWidget {
@@ -94,17 +94,12 @@ class MatchOfferCard extends StatelessWidget {
               ),
             ],
           ),
-          if (offer.maxLoan != null) ...[
-            Gap(8.h),
-            _MaxBorrowBand(
-              label: l.results_max_borrow,
-              value: l.results_max_borrow_value(grouped.format(offer.maxLoan)),
-              emphasised: offer.hasUnusedHeadroom,
-            ),
-          ],
+          // No max-borrow line: beside the offer the income ceiling read as a second, bigger
+          // offer (and on a car loan it can never be taken). The offer page's headroom note
+          // says it in words.
+          //
           // A no-payslip offer's figures come from the unit, and nothing else on this card
-          // says so — the max-borrow band above reads as "what your salary supports" to a
-          // customer who never gave us one.
+          // says so.
           if (offer.collateralCeiling != null) ...[
             Gap(8.h),
             Text(
@@ -166,59 +161,6 @@ class MatchOfferCard extends StatelessWidget {
   /// 9.5 → "9.5", 10.0 → "10".
   static String _trimRate(double rate) =>
       rate == rate.truncateToDouble() ? rate.truncate().toString() : rate.toString();
-}
-
-/// Full-width affordability line under the KPI row: the ceiling this salary
-/// supports at this program. Deliberately its own band rather than a fourth KPI
-/// cell — the number runs to seven digits and would be unreadable at cell width.
-/// Tinted when the customer asked for less than they qualify for, which is the
-/// one case nothing else on the card reveals.
-class _MaxBorrowBand extends StatelessWidget {
-  const _MaxBorrowBand({
-    required this.label,
-    required this.value,
-    required this.emphasised,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasised;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MasrafyColorTheme.of(context);
-    final text = MasrafyTextTheme.of(context);
-    final accent = emphasised ? colors.success.text : colors.text.heading;
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 12.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        color: emphasised
-            ? MasrafyFresh.tint(colors.success.main, alpha: 0.1)
-            : colors.fill.quaternary,
-        borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: text.caption.copyWith(
-                color: colors.text.secondary,
-                fontSize: 12.sp,
-              ),
-            ),
-          ),
-          Gap(8.w),
-          Text(
-            value,
-            style: text.bodySmall.extraBold().copyWith(color: accent),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The quiet CTA of a card that is not the top pick: a white plate with a

@@ -807,6 +807,7 @@ function updateDtoOf(
     ...(program.operatorNotes ? { operatorNotes: program.operatorNotes } : {}),
     operatorTips: program.operatorTips,
     requiredDocuments: program.requiredDocuments,
+    optionalDocuments: program.optionalDocuments,
     tenor: (patch.tenor ?? program.tenor) as never,
     loanLimits: (patch.loanLimits ?? program.loanLimits) as never,
     pricing: (patch.pricing ?? program.pricing) as never,

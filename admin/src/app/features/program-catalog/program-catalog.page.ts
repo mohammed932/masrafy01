@@ -1493,9 +1493,20 @@ export class ProgramCatalogPage implements OnInit {
     () => this.search().trim() !== '' || this.categoryFilter() !== 'all',
   );
 
-  protected readonly categoryChips = computed<RailTabItem[]>(() =>
-    this.chipsFor(this.board().categoryCounts, this.surrogateCountLabel),
-  );
+  /**
+   * Only the loan types a no-payslip product is actually sold under get a chip — a "Mortgage 0"
+   * chip offered a filter that can never show anything. The picked one stays even if its last
+   * product went, so a pasted `?cat=` link never lands on a filter with no chip lit.
+   */
+  protected readonly categoryChips = computed<RailTabItem[]>(() => {
+    const board = this.board();
+    const picked = this.categoryFilter();
+    return this.chipsFor(
+      board.categoryCounts,
+      this.surrogateCountLabel,
+      LOAN_CATEGORIES.filter((cat) => board.surrogateCategories.includes(cat) || cat === picked),
+    );
+  });
 
   protected readonly proofCategoryChips = computed<RailTabItem[]>(() =>
     this.chipsFor(this.board().proofCategoryCounts, this.proofCountLabel),
@@ -1505,6 +1516,7 @@ export class ProgramCatalogPage implements OnInit {
   private chipsFor(
     counts: Readonly<Record<CategoryFilter, number>>,
     countLabel: string,
+    categories: readonly LoanCategory[] = LOAN_CATEGORIES,
   ): RailTabItem[] {
     return [
       {
@@ -1513,7 +1525,7 @@ export class ProgramCatalogPage implements OnInit {
         count: counts.all,
         countLabel,
       },
-      ...LOAN_CATEGORIES.map((cat) => ({
+      ...categories.map((cat) => ({
         id: cat,
         label: categoryLabel(cat),
         count: counts[cat],

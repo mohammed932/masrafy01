@@ -24,6 +24,7 @@ export interface ApplicationOfferDto {
   requestedTenorMonths: number;
   effectiveTenorMonths: number;
   requiredDocuments: string[];
+  optionalDocuments: string[];
   matchReasons: string[];
   feesBreakdown: unknown;
   cascadeTrace: unknown;

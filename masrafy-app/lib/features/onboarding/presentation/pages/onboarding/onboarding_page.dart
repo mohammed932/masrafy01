@@ -61,7 +61,14 @@ class _OnboardingViewState extends State<_OnboardingView> {
                     alignment: AlignmentDirectional.centerEnd,
                     child: _LangToggle(
                       label: l.onboarding_lang_toggle,
-                      onTap: () => MasrafyToast.info(ctx, l.common_coming_soon),
+                      // Flips the app-wide LocaleCubit (persisted, RTL
+                      // follows) — same switch as Settings → Language.
+                      onTap: () {
+                        final localeCubit = ctx.read<LocaleCubit>();
+                        localeCubit.change(
+                          localeCubit.state.languageCode == 'ar' ? 'en' : 'ar',
+                        );
+                      },
                     ),
                   ),
                 ),

@@ -129,8 +129,9 @@ flutter:
     - resources/icons/nav/
     - resources/icons/social/
 
-  # Arabic face (SIL OFL 1.1 — resources/fonts/ibm_plex_sans_arabic/OFL.txt).
-  # Without a bundled Arabic font iOS fell back to Geeza Pro.
+  # Arabic face: Cairo (SIL OFL 1.1 — resources/fonts/cairo/OFL.txt); static
+  # instances of Cairo[slnt,wght] (slnt 0). Without a bundled Arabic font iOS
+  # fell back to Geeza Pro.
   # Latin face of the "Fresh" design system (SIL OFL 1.1 —
   # resources/fonts/manrope/OFL.txt); static instances of Manrope[wght].
   fonts:
@@ -146,13 +147,15 @@ flutter:
           weight: 700
         - asset: resources/fonts/manrope/Manrope-ExtraBold.ttf
           weight: 800
-    - family: IBM Plex Sans Arabic
+    - family: Cairo
       fonts:
-        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf
+        - asset: resources/fonts/cairo/Cairo-Regular.ttf
           weight: 400
-        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf
+        - asset: resources/fonts/cairo/Cairo-Medium.ttf
           weight: 500
-        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf
+        - asset: resources/fonts/cairo/Cairo-SemiBold.ttf
           weight: 600
-        - asset: resources/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf
+        - asset: resources/fonts/cairo/Cairo-Bold.ttf
           weight: 700
+        - asset: resources/fonts/cairo/Cairo-ExtraBold.ttf
+          weight: 800

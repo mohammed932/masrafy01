@@ -315,6 +315,11 @@ model BankProgram {
   operatorNotes     String?         @db.VarChar(4000)
   operatorTips      String[]        @db.VarChar(500)
   requiredDocuments String[]        @db.VarChar(80)
+  /// `required_document` keys the bank ACCEPTS but does not insist on (v37.6.0): the app lists
+  /// them marked "Optional" and sends the application without them. Never shares a key with
+  /// `requiredDocuments` (the service drops an overlap; required wins). Not counted by the
+  /// `fastest_approval` "fewest documents" sort — that counts what the customer MUST hand over.
+  optionalDocuments String[]        @default([])
 
   // JSONB sub-configurations (research.md R1). Hydrated to typed values in repo layer.
   tenor               Json
@@ -339,6 +344,16 @@ model BankProgram {
   /// the tables, it selects whose apply. A stated grid on the program still wins slot by
   /// slot, so "took the product's plans and typed my own rate" is expressible.
   plansSource String? @db.VarChar(16)
+  /// v37.7.0 — whose DEBT-BURDEN caps this program holds: `'catalog'` = a mirror of the
+  /// program catalog's (the surrogate product's `dbrDefaults` when the name sells one, else
+  /// the program name's own), `'own'` / NULL = this bank's override.
+  ///
+  /// A MIRROR, written through, not inherited at quote time: `eligibility.dbrCapPercent` and
+  /// `dbrCapPercentByEmploymentType` always hold the figures the engine reads, and a save of
+  /// the catalog figures rewrites them on every program marked `'catalog'`. So the engine, the
+  /// snapshot mapper and every reader of `eligibility` stay unchanged. NULL on every program
+  /// written before v37.7.0, which keeps each one on the figures it already quotes.
+  dbrSource String? @db.VarChar(8)
   /// v37.1.0 — a car program finances `new` cars, `used` cars or `any`; null off a car program.
   carCondition String? @db.VarChar(8)
   /// v36.4.0 — the bank's CASES: `[{ id, allOf: [{ factKey, key }], effects, refuse? }]`,
@@ -544,6 +559,10 @@ model BankOffer {
   /// comes from `MATCHING_ENGINE_VERSION` in `src/matching/types.ts`.
   engineVersion           String   @db.VarChar(32)
   requiredDocuments       String[] @db.VarChar(80)
+  /// The program's optional documents, frozen with the offer like `requiredDocuments`
+  /// (Principle I / A6). `[]` on every offer made before v37.6.0 — which is what those offers
+  /// meant: every document their bank listed was required.
+  optionalDocuments       String[] @default([])
   matchReasons            String[] @db.VarChar(80)
   cascadeTrace            Json
   qualitativeReviewBadge  Boolean  @default(false)
@@ -925,20 +944,20 @@ model PlatformEnumeration {
   /// the grid's rows in place and every box empty. That is the state every product
   /// ships in.
   capDefaults         Json?
-  /// `surrogate_product` ONLY — the DEBT-BURDEN caps every NEW bank program selling this
-  /// product starts from. Shape: `{ "dbrCapPercent"?: string,
+  /// The program catalog's DEBT-BURDEN caps: on a `surrogate_product` row, the caps of every
+  /// name selling it; on a `program_name` row (v37.7.0), the name's own — read only while the
+  /// name sells no product. Shape: `{ "dbrCapPercent"?: string,
   /// "dbrCapPercentByEmploymentType"?: { salaried?, self_employed?, retired?: string } }` —
-  /// the bank program's own `eligibility` field names, so the copy is a plain assignment.
+  /// the bank program's own `eligibility` field names, so the mirror is a plain assignment.
   ///
-  /// COPIED, NOT INHERITED, on `capDefaults`' terms one field up. A bank program's flat cap
-  /// is required and always stated, so there is no "states none" for a product figure to
-  /// fill at quote time; it is the bank's policy, typed once per program. This only saves an
-  /// operator typing the same 50% / 40% into every bank's form. A change here moves no live
-  /// quote.
+  /// MIRRORED, not inherited at quote time (v37.7.0; copied once at create before it). A bank
+  /// program marked `dbrSource = 'catalog'` holds these figures in its own `eligibility`, and
+  /// a save here rewrites them on every such program in the same transaction — so a change
+  /// here MOVES the live quotes of those programs. A program on `'own'` (every program written
+  /// before v37.7.0) keeps its figures and is never written from here.
   ///
-  /// The flat cap is REQUIRED on every write (the product page will not save without it);
-  /// the per-applicant caps are optional. NULL = never stated (every product before
-  /// v36.2.0), and a new program opens on the form's own default.
+  /// The flat cap is REQUIRED on every write (neither page saves without it); the
+  /// per-applicant caps are optional. NULL = never stated, and no program can follow it.
   dbrDefaults         Json?
   /// `surrogate_product` ONLY — the loan duration every bank program selling this
   /// product falls back to. Shape: `{ "minMonths": number, "maxMonths": number }`.

@@ -33,22 +33,28 @@ class OfferDocumentsCubit extends Cubit<OfferDocumentsState> {
   final PlatformEnumerationsUseCase _enumerations;
   final MasrafyImagePicker _picker = MasrafyImagePicker();
 
-  /// Open the screen on [applicationId] for the bank's [requiredDocuments].
+  /// Open the screen on [applicationId] for the bank's [requiredDocuments]
+  /// and [optionalDocuments]. A key in both is required.
   Future<void> start({
     required String applicationId,
     required List<String> requiredDocuments,
+    List<String> optionalDocuments = const [],
   }) async {
     final keys = <String>[];
-    for (final key in requiredDocuments) {
+    final optional = <String>[];
+    for (final key in [...requiredDocuments, ...optionalDocuments]) {
       if (kProfileHeldDocumentKeys.contains(key) || keys.contains(key)) {
         continue;
       }
       keys.add(key);
+      if (!requiredDocuments.contains(key)) optional.add(key);
     }
     emit(state.copyWith(
       applicationId: applicationId,
       documentKeys: keys,
-      asksNationalId: requiredDocuments.any(kProfileHeldDocumentKeys.contains),
+      optionalKeys: optional,
+      asksNationalId: [...requiredDocuments, ...optionalDocuments]
+          .any(kProfileHeldDocumentKeys.contains),
     ));
     final res = await _enumerations.byType(EnumerationTypes.requiredDocument);
     res.fold(

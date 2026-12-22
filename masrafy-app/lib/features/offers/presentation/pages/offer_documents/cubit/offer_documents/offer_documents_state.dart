@@ -23,8 +23,12 @@ class OfferDocumentsState with _$OfferDocumentsState {
     @Default('') String applicationId,
 
     /// The offer's documents to upload here, in the order the bank listed them —
-    /// the profile-held National ID keys removed.
+    /// the profile-held National ID keys removed. Required first, then optional.
     @Default(<String>[]) List<String> documentKeys,
+
+    /// The keys in [documentKeys] the bank marked optional: listed, never
+    /// waited for.
+    @Default(<String>[]) List<String> optionalKeys,
 
     /// Whether the bank also asked for the National ID (shown as on file).
     @Default(false) bool asksNationalId,
@@ -47,16 +51,24 @@ class OfferDocumentsState with _$OfferDocumentsState {
   OfferDocumentStatus statusOf(String key) =>
       statuses[key] ?? OfferDocumentStatus.missing;
 
-  int get total => documentKeys.length;
+  bool isOptional(String key) => optionalKeys.contains(key);
 
-  int get uploadedCount => documentKeys
+  /// The documents the application cannot be sent without.
+  List<String> get requiredKeys =>
+      documentKeys.where((k) => !isOptional(k)).toList();
+
+  /// Counts the REQUIRED documents only: an optional one never holds the
+  /// application back, so it is not part of "n of N" or "n left".
+  int get total => requiredKeys.length;
+
+  int get uploadedCount => requiredKeys
       .where((k) => statusOf(k) == OfferDocumentStatus.uploaded)
       .length;
 
   bool get isUploading =>
       statuses.values.any((s) => s == OfferDocumentStatus.uploading);
 
-  /// Every document is in and nothing is still in flight.
+  /// Every required document is in and nothing is still in flight.
   bool get canSubmit => uploadedCount == total && !isUploading;
 
   /// 0…1 for the progress bar.

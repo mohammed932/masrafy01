@@ -3626,24 +3626,6 @@ abstract class AppLocalizations {
   /// **'ج.م / شهر'**
   String get offer_egp_month;
 
-  /// No description provided for @offer_duration.
-  ///
-  /// In ar, this message translates to:
-  /// **'المدة'**
-  String get offer_duration;
-
-  /// No description provided for @offer_months.
-  ///
-  /// In ar, this message translates to:
-  /// **'أشهر'**
-  String get offer_months;
-
-  /// No description provided for @offer_total_interest.
-  ///
-  /// In ar, this message translates to:
-  /// **'إجمالي الفائدة'**
-  String get offer_total_interest;
-
   /// No description provided for @offer_total_interest_caption.
   ///
   /// In ar, this message translates to:
@@ -3653,7 +3635,7 @@ abstract class AppLocalizations {
   /// No description provided for @offer_cash_received.
   ///
   /// In ar, this message translates to:
-  /// **'المبلغ اللي هتستلمه'**
+  /// **'الكاش في إيدك'**
   String get offer_cash_received;
 
   /// No description provided for @offer_cash_received_caption.
@@ -3661,12 +3643,6 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'بعد خصم الرسوم'**
   String get offer_cash_received_caption;
-
-  /// No description provided for @offer_egp_extra.
-  ///
-  /// In ar, this message translates to:
-  /// **'ج.م إضافية'**
-  String get offer_egp_extra;
 
   /// No description provided for @offer_national_id.
   ///
@@ -4712,6 +4688,36 @@ abstract class AppLocalizations {
   /// **'نمِّ نشاطك التجاري'**
   String get home_cat_business_hint;
 
+  /// No description provided for @home_choice_label.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيارك'**
+  String get home_choice_label;
+
+  /// No description provided for @home_choice_personal.
+  ///
+  /// In ar, this message translates to:
+  /// **'قرض شخصي'**
+  String get home_choice_personal;
+
+  /// No description provided for @home_choice_mortgage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمويل عقاري'**
+  String get home_choice_mortgage;
+
+  /// No description provided for @home_choice_car.
+  ///
+  /// In ar, this message translates to:
+  /// **'قرض سيارة'**
+  String get home_choice_car;
+
+  /// No description provided for @home_choice_business.
+  ///
+  /// In ar, this message translates to:
+  /// **'قرض أعمال'**
+  String get home_choice_business;
+
   /// No description provided for @saved_offers_count.
   ///
   /// In ar, this message translates to:
@@ -4748,23 +4754,29 @@ abstract class AppLocalizations {
   /// **'{pct}% عائد سنوي ثابت'**
   String offer_apr_pill(String pct);
 
-  /// No description provided for @offer_principal_legend.
+  /// No description provided for @offer_term_chip.
   ///
   /// In ar, this message translates to:
-  /// **'أصل القرض {amount} ج.م'**
-  String offer_principal_legend(String amount);
+  /// **'لمدة {count} شهرًا'**
+  String offer_term_chip(int count);
 
-  /// No description provided for @offer_interest_legend.
+  /// No description provided for @offer_you_borrow.
   ///
   /// In ar, this message translates to:
-  /// **'الفوائد {amount}'**
-  String offer_interest_legend(String amount);
+  /// **'مبلغ القرض'**
+  String get offer_you_borrow;
 
-  /// No description provided for @offer_egp_repaid.
+  /// No description provided for @offer_interest_over.
   ///
   /// In ar, this message translates to:
-  /// **'ج.م إجمالي السداد'**
-  String get offer_egp_repaid;
+  /// **'+ الفوائد على {count} شهرًا'**
+  String offer_interest_over(int count);
+
+  /// No description provided for @offer_total_you_repay.
+  ///
+  /// In ar, this message translates to:
+  /// **'= إجمالي ما ستسدده'**
+  String get offer_total_you_repay;
 
   /// No description provided for @offer_national_id_waiting.
   ///
@@ -4825,6 +4837,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'{done} من {total}'**
   String offer_docs_count(int done, int total);
+
+  /// No description provided for @offer_docs_optional.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختياري'**
+  String get offer_docs_optional;
+
+  /// No description provided for @offer_docs_card_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'المستندات'**
+  String get offer_docs_card_title;
+
+  /// No description provided for @offer_docs_required_in.
+  ///
+  /// In ar, this message translates to:
+  /// **'المستندات المطلوبة جاهزة — يمكنك الإرسال'**
+  String get offer_docs_required_in;
 
   /// No description provided for @profile_edit_title.
   ///

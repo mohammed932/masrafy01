@@ -1912,25 +1912,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get offer_egp_month => 'ج.م / شهر';
 
   @override
-  String get offer_duration => 'المدة';
-
-  @override
-  String get offer_months => 'أشهر';
-
-  @override
-  String get offer_total_interest => 'إجمالي الفائدة';
-
-  @override
   String get offer_total_interest_caption => 'فائدة على مدة القرض';
 
   @override
-  String get offer_cash_received => 'المبلغ اللي هتستلمه';
+  String get offer_cash_received => 'الكاش في إيدك';
 
   @override
   String get offer_cash_received_caption => 'بعد خصم الرسوم';
-
-  @override
-  String get offer_egp_extra => 'ج.م إضافية';
 
   @override
   String get offer_national_id => 'الرقم القومي';
@@ -2549,6 +2537,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get home_cat_business_hint => 'نمِّ نشاطك التجاري';
 
   @override
+  String get home_choice_label => 'اختيارك';
+
+  @override
+  String get home_choice_personal => 'قرض شخصي';
+
+  @override
+  String get home_choice_mortgage => 'تمويل عقاري';
+
+  @override
+  String get home_choice_car => 'قرض سيارة';
+
+  @override
+  String get home_choice_business => 'قرض أعمال';
+
+  @override
   String saved_offers_count(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2580,17 +2583,20 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String offer_principal_legend(String amount) {
-    return 'أصل القرض $amount ج.م';
+  String offer_term_chip(int count) {
+    return 'لمدة $count شهرًا';
   }
 
   @override
-  String offer_interest_legend(String amount) {
-    return 'الفوائد $amount';
+  String get offer_you_borrow => 'مبلغ القرض';
+
+  @override
+  String offer_interest_over(int count) {
+    return '+ الفوائد على $count شهرًا';
   }
 
   @override
-  String get offer_egp_repaid => 'ج.م إجمالي السداد';
+  String get offer_total_you_repay => '= إجمالي ما ستسدده';
 
   @override
   String get offer_national_id_waiting => 'في انتظار بطاقتك الشخصية';
@@ -2634,6 +2640,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String offer_docs_count(int done, int total) {
     return '$done من $total';
   }
+
+  @override
+  String get offer_docs_optional => 'اختياري';
+
+  @override
+  String get offer_docs_card_title => 'المستندات';
+
+  @override
+  String get offer_docs_required_in =>
+      'المستندات المطلوبة جاهزة — يمكنك الإرسال';
 
   @override
   String get profile_edit_title => 'تعديل الملف الشخصي';

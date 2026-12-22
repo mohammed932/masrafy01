@@ -531,9 +531,10 @@ export class BankProgramsApiService {
   }
 
   /**
-   * The debt-burden caps every NEW bank program under this product starts from. Copied into
-   * the bank form on a create only, so a change here moves no live quote. The flat cap is
-   * REQUIRED; the per-applicant caps are optional.
+   * The product's debt-burden caps — the program catalog's for every name selling it. MIRRORED
+   * (v37.7.0): each bank program that follows the catalog is rewritten to them in the same
+   * save, so a change moves their live quotes. The flat cap is REQUIRED; the per-applicant caps
+   * are optional.
    */
   async setSurrogateProductDbrDefaults(
     key: string,
@@ -542,6 +543,22 @@ export class BankProgramsApiService {
     return firstValueFrom(
       this.http.put<SuccessEnvelope<SurrogateProductDetail>>(
         `${this.base}/surrogate-products/${encodeURIComponent(key)}/dbr-defaults`,
+        payload,
+      ),
+    );
+  }
+
+  /**
+   * v37.7.0 — a program NAME's own debt-burden caps (a name selling no product), mirrored into
+   * every bank program under it that follows the catalog. Same body as the product's.
+   */
+  async setProgramNameDbrDefaults(
+    programNameKey: string,
+    payload: { dbr: DbrDefaults & { dbrCapPercent: string } },
+  ): Promise<SuccessEnvelope<ProgramNameIncomeRule>> {
+    return firstValueFrom(
+      this.http.put<SuccessEnvelope<ProgramNameIncomeRule>>(
+        `${this.base}/program-names/${encodeURIComponent(programNameKey)}/dbr-defaults`,
         payload,
       ),
     );

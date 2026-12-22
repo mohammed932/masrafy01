@@ -864,6 +864,12 @@ export interface BankProgramSnapshot {
   productParentKeys?: Readonly<Record<string, string>>;
   version: number;
   requiredDocuments: string[];
+  /**
+   * v37.6.0 — documents the bank accepts but does not insist on. Optional so a snapshot
+   * built by hand (a draft check, the calculator's generic program) need not state it;
+   * absent = none.
+   */
+  optionalDocuments?: string[];
   createdAt: Date;
 
   tenor: TenorConfig;
@@ -993,6 +999,8 @@ export interface Offer {
   effectiveTenorMonths: number;
   feesBreakdown: FeesBreakdown;
   requiredDocuments: string[];
+  /** v37.6.0 — the program's optional documents, frozen with the offer. */
+  optionalDocuments: string[];
   matchReasons: string[];
   cascadeTrace: CascadeTrace;
   qualitativeReviewBadge: boolean;

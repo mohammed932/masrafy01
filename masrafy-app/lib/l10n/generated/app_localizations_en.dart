@@ -859,7 +859,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get home_cat_mortgage => 'Mortgage';
 
   @override
-  String get home_cat_car => 'Auto loan';
+  String get home_cat_car => 'Car loan';
 
   @override
   String get home_cat_business => 'Business';
@@ -1953,25 +1953,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offer_egp_month => 'EGP / month';
 
   @override
-  String get offer_duration => 'Duration';
-
-  @override
-  String get offer_months => 'months';
-
-  @override
-  String get offer_total_interest => 'Total interest';
-
-  @override
   String get offer_total_interest_caption => 'interest over the term';
 
   @override
-  String get offer_cash_received => 'Cash you receive';
+  String get offer_cash_received => 'Cash in hand';
 
   @override
   String get offer_cash_received_caption => 'after fees';
-
-  @override
-  String get offer_egp_extra => 'EGP paid extra';
 
   @override
   String get offer_national_id => 'National ID';
@@ -2599,6 +2587,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get home_cat_business_hint => 'Grow your business';
 
   @override
+  String get home_choice_label => 'Your choice';
+
+  @override
+  String get home_choice_personal => 'Personal loan';
+
+  @override
+  String get home_choice_mortgage => 'Mortgage';
+
+  @override
+  String get home_choice_car => 'Car loan';
+
+  @override
+  String get home_choice_business => 'Business loan';
+
+  @override
   String saved_offers_count(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2628,17 +2631,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String offer_principal_legend(String amount) {
-    return 'Principal EGP $amount';
+  String offer_term_chip(int count) {
+    return 'for $count months';
   }
 
   @override
-  String offer_interest_legend(String amount) {
-    return 'Interest $amount';
+  String get offer_you_borrow => 'You borrow';
+
+  @override
+  String offer_interest_over(int count) {
+    return '+ Interest over $count months';
   }
 
   @override
-  String get offer_egp_repaid => 'EGP repaid';
+  String get offer_total_you_repay => '= Total you repay';
 
   @override
   String get offer_national_id_waiting => 'Waiting for your personal ID';
@@ -2680,6 +2686,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String offer_docs_count(int done, int total) {
     return '$done of $total';
   }
+
+  @override
+  String get offer_docs_optional => 'Optional';
+
+  @override
+  String get offer_docs_card_title => 'Documents';
+
+  @override
+  String get offer_docs_required_in =>
+      'The required documents are in — you can send it';
 
   @override
   String get profile_edit_title => 'Edit profile';

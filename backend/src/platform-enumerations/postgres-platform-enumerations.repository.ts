@@ -1863,6 +1863,24 @@ export class PostgresPlatformEnumerationsRepository
     return toProgramNameIncomeRuleRow(row);
   }
 
+  /** A program name's own debt-burden caps (v37.7.0); `Prisma.DbNull` clears, as above. */
+  async setProgramNameDbrDefaults(
+    key: string,
+    dbr: DbrDefaults | null,
+    updatedBy: string,
+  ): Promise<ProgramNameIncomeRuleRow> {
+    const row = await this.prisma.platformEnumeration.update({
+      where: { idx_platform_enumeration_type_key: { type: 'program_name', key } },
+      data: {
+        dbrDefaults:
+          dbr === null ? Prisma.DbNull : ({ ...dbr } as unknown as Prisma.InputJsonValue),
+        updatedBy,
+      },
+      select: PostgresPlatformEnumerationsRepository.RULE_ROW_SELECT,
+    });
+    return toProgramNameIncomeRuleRow(row);
+  }
+
   /**
    * A surrogate product's default loan duration — the months every program under it falls
    * back to.
@@ -3211,7 +3229,12 @@ export class PostgresPlatformEnumerationsRepository
         // an uploaded document IS one. Deleting under either leaves a string
         // nothing can render a label for.
         const [programs, documents] = await Promise.all([
-          this.prisma.bankProgram.count({ where: { requiredDocuments: { has: key } } }),
+          // Required or optional (v37.6.0): either way the program names the key.
+          this.prisma.bankProgram.count({
+            where: {
+              OR: [{ requiredDocuments: { has: key } }, { optionalDocuments: { has: key } }],
+            },
+          }),
           this.prisma.document.count({ where: { documentType: key } }),
         ]);
         return [
@@ -3293,6 +3316,43 @@ export class PostgresPlatformEnumerationsRepository
    */
   async deleteById(id: string): Promise<void> {
     await this.prisma.platformEnumeration.delete({ where: { id } });
+  }
+
+  // ---- Nested lists (v37.7.0) -----------------------------------------------
+
+  /** The values of `types` filed under any of `parentKeys` — deprecated ones included. */
+  async findFiledUnder(
+    types: readonly string[],
+    parentKeys: readonly string[],
+  ): Promise<EnumerationRow[]> {
+    if (types.length === 0 || parentKeys.length === 0) return [];
+    const rows = await this.prisma.platformEnumeration.findMany({
+      where: { type: { in: [...types] }, parentKey: { in: [...parentKeys] } },
+    });
+    return rows.map(toEnumerationRow);
+  }
+
+  /** Many values in one statement: all go, or none does. */
+  async deleteByIds(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.prisma.platformEnumeration.deleteMany({ where: { id: { in: [...ids] } } });
+    this.cache.clear();
+  }
+
+  /**
+   * Whole lists, their values with them, in one transaction. `types` deepest LAST, so the
+   * kinds are dropped deepest first and no definition ever names a parent that is gone.
+   */
+  async deleteLevels(types: readonly string[]): Promise<void> {
+    if (types.length === 0) return;
+    await this.prisma.$transaction([
+      this.prisma.platformEnumeration.deleteMany({ where: { type: { in: [...types] } } }),
+      ...[...types]
+        .reverse()
+        .map((key) => this.prisma.enumerationTypeDef.delete({ where: { key } })),
+    ]);
+    this.cache.clear();
+    this.invalidateTypeDefinitions();
   }
 }
 

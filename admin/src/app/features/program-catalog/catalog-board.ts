@@ -134,6 +134,14 @@ export interface CatalogBoard {
    * types is counted under each, so the four can sum past `all`.
    */
   readonly proofCategoryCounts: Readonly<Record<CategoryFilter, number>>;
+  /**
+   * The loan types the no-payslip panel offers a chip for: those some product (or some
+   * no-payslip name taking no product's calculation) is sold under, read from EVERY live
+   * row, not the searched set — so typing in the search box never makes a chip disappear.
+   * Data, not a list: a no-payslip product made under Mortgage tomorrow brings its chip
+   * back with it (no hardcoded capable-category list — Principle II / A26).
+   */
+  readonly surrogateCategories: readonly LoanCategory[];
 }
 
 export interface BuildBoardInput {
@@ -325,6 +333,11 @@ export function buildBoard(input: BuildBoardInput): CatalogBoard {
   ).sort(byLabel(input.isAr));
 
   const linked = new Set(input.products.flatMap((p) => p.usedBy));
+  const surrogateCategories = LOAN_CATEGORIES.filter(
+    (cat) =>
+      cards.some((c) => productIsFor(c, cat)) ||
+      live.some((r) => isNoPayslip(r) && !linked.has(r.key) && soldWith(r, 'no_payslip', cat)),
+  );
   const searchedUnlinked: UnlinkedName[] = liveMatching
     .filter((r) => isNoPayslip(r) && !linked.has(r.key))
     .map((row) => ({
@@ -373,5 +386,6 @@ export function buildBoard(input: BuildBoardInput): CatalogBoard {
     counts: { payslip, no_payslip: noPayslip },
     categoryCounts,
     proofCategoryCounts,
+    surrogateCategories,
   };
 }

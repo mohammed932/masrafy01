@@ -610,7 +610,12 @@ export class QuestionnaireService {
    * Silent for an unmirrored kind, which is every builtin and every list on the Manage-values
    * rail.
    */
-  async assertMirroredListSurvives(typeKey: string, removingKey: string): Promise<void> {
+  async assertMirroredListSurvives(
+    typeKey: string,
+    removingKey: string | readonly string[],
+  ): Promise<void> {
+    // Several at once (v37.7.0): a value going with everything filed under it.
+    const removing = new Set<string>(typeof removingKey === 'string' ? [removingKey] : removingKey);
     const defs = await this.enums.typeDefinitions();
     const questionId = defs.get(typeKey)?.mirrorQuestionId ?? null;
     if (questionId === null) return;
@@ -622,11 +627,11 @@ export class QuestionnaireService {
     if (!question || question.isActive === false || !isChoiceType(question.type)) return;
 
     const rows = await this.mirroredOptionRows(typeKey);
-    const remaining = rows.filter((row) => row.code !== removingKey).length;
+    const remaining = rows.filter((row) => !removing.has(row.code)).length;
     if (remaining < MIN_CHOICE_OPTIONS) {
       throw new MirroredListMinValuesException({
         type: typeKey,
-        key: removingKey,
+        key: [...removing][0] ?? '',
         questionCode: question.code,
         remaining,
         minimum: MIN_CHOICE_OPTIONS,
@@ -782,6 +787,58 @@ export class QuestionnaireService {
     const deleted = await this.repo.updateQuestion(id, { isActive: false });
     await this.publish(actor);
     return deleted;
+  }
+
+  /**
+   * Switch off the questions a deleted car-list LEVEL asked (v37.7.0) — several at once, and
+   * judged together: a question gated on one of them is no blocker when it goes too (the
+   * model under the brand). Every check runs before any write, so a refusal leaves all of them
+   * as they were; `dryRun` runs the checks only, for the delete dialog. A FIXED question is
+   * never switched off this way — that stays the super admin's typed delete.
+   */
+  /** The live questions among `ids`, in pool order — what a car-list level delete names. */
+  async activeQuestionsByIds(
+    ids: readonly string[],
+  ): Promise<{ id: string; code: string; questionAr: string; questionEn: string }[]> {
+    if (ids.length === 0) return [];
+    const wanted = new Set(ids);
+    return (await this.repo.questions())
+      .filter((q) => wanted.has(q.id) && q.isActive)
+      .map((q) => ({ id: q.id, code: q.code, questionAr: q.questionAr, questionEn: q.questionEn }));
+  }
+
+  async retireListQuestions(
+    ids: readonly string[],
+    actor: string,
+    opts: { dryRun?: boolean } = {},
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const wanted = new Set(ids);
+    const going = (await this.repo.questions()).filter((q) => wanted.has(q.id) && q.isActive);
+    if (going.length === 0) return;
+    const codes = new Set(going.map((q) => q.code));
+    for (const question of going) {
+      const others = (await this.repo.dependentsOf(question.code)).filter((c) => !codes.has(c));
+      if (others.length > 0) {
+        throw new DomainException(ERROR_CODES.QUESTION_IN_USE, { dependents: others });
+      }
+      if (question.fixedServedOn !== null) {
+        throw new DomainException(ERROR_CODES.QUESTION_FIXED_LOCKED, {
+          questionId: question.id,
+          code: question.code,
+          questionAr: question.questionAr,
+          questionEn: question.questionEn,
+        });
+      }
+      await this.contract?.assertWrite({
+        kind: 'question',
+        questionId: question.id,
+        patch: { isActive: false },
+      });
+    }
+    if (opts.dryRun === true) return;
+    for (const question of going) await this.repo.updateQuestion(question.id, { isActive: false });
+    await this.publish(actor);
   }
 
   /**

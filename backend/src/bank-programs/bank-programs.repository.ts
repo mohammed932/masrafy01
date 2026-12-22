@@ -45,6 +45,8 @@ export interface BankProgramCreate {
   isShariaCompliant?: boolean;
   /** `'product'` or `'own'`; `null`/absent both mean `'own'` (`plansSourceOf`). */
   plansSource?: string | null;
+  /** v37.7.0 — `'catalog'` (mirrors the program catalog's DBR caps) or `'own'`; null = own. */
+  dbrSource?: string | null;
   /** v37.1.0 — `new` / `used` / `any` on a car program, null otherwise. */
   carCondition?: string | null;
   /** v36.4.0 — stored cases, or `null` for none. */
@@ -52,6 +54,7 @@ export interface BankProgramCreate {
   operatorNotes?: string | null;
   operatorTips?: readonly string[];
   requiredDocuments?: readonly string[];
+  optionalDocuments?: readonly string[];
   tenor: JsonBlob;
   loanLimits: JsonBlob;
   pricing: JsonBlob;
@@ -79,11 +82,14 @@ export interface BankProgramUpdate {
   /** `null` writes "this bank's own", which is what an absent field on a full-replacement
    * PUT has to mean — otherwise a program could take the product's plans and never go back. */
   plansSource?: string | null;
+  /** v37.7.0 — `null` writes "this bank's own", for the reason `plansSource` gives. */
+  dbrSource?: string | null;
   carCondition?: string | null;
   cases?: JsonBlob | null;
   operatorNotes?: string | null;
   operatorTips?: readonly string[];
   requiredDocuments?: readonly string[];
+  optionalDocuments?: readonly string[];
   tenor?: JsonBlob;
   loanLimits?: JsonBlob;
   pricing?: JsonBlob;
@@ -296,6 +302,7 @@ export class BankProgramRepository {
         active: input.active ?? true,
         isShariaCompliant: input.isShariaCompliant ?? false,
         plansSource: input.plansSource ?? null,
+        dbrSource: input.dbrSource ?? null,
         carCondition: input.carCondition ?? null,
         ...(input.cases != null ? { cases: input.cases as Prisma.InputJsonValue } : {}),
         operatorNotes: input.operatorNotes ?? null,
@@ -305,6 +312,9 @@ export class BankProgramRepository {
         requiredDocuments: [
           ...(input.requiredDocuments ?? []),
         ] as Prisma.BankProgramCreateInput['requiredDocuments'],
+        optionalDocuments: [
+          ...(input.optionalDocuments ?? []),
+        ] as Prisma.BankProgramCreateInput['optionalDocuments'],
         tenor: input.tenor as unknown as Prisma.InputJsonValue,
         loanLimits: input.loanLimits as unknown as Prisma.InputJsonValue,
         pricing: input.pricing as unknown as Prisma.InputJsonValue,
@@ -350,6 +360,7 @@ export class BankProgramRepository {
     if (data.active !== undefined) prismaData.active = data.active;
     if (data.isShariaCompliant !== undefined) prismaData.isShariaCompliant = data.isShariaCompliant;
     if (data.plansSource !== undefined) prismaData.plansSource = data.plansSource;
+    if (data.dbrSource !== undefined) prismaData.dbrSource = data.dbrSource;
     if (data.carCondition !== undefined) prismaData.carCondition = data.carCondition;
     if (data.cases !== undefined) {
       prismaData.cases = data.cases === null ? Prisma.DbNull : (data.cases as Prisma.InputJsonValue);
@@ -364,6 +375,11 @@ export class BankProgramRepository {
       prismaData.requiredDocuments = [
         ...data.requiredDocuments,
       ] as Prisma.BankProgramUpdateInput['requiredDocuments'];
+    }
+    if (data.optionalDocuments !== undefined) {
+      prismaData.optionalDocuments = [
+        ...data.optionalDocuments,
+      ] as Prisma.BankProgramUpdateInput['optionalDocuments'];
     }
     if (data.tenor !== undefined) prismaData.tenor = data.tenor as unknown as Prisma.InputJsonValue;
     if (data.loanLimits !== undefined) {
@@ -398,6 +414,57 @@ export class BankProgramRepository {
       }
       throw err;
     }
+  }
+
+  /**
+   * The programs that MIRROR the program catalog's debt-burden caps, under any of these names
+   * (v37.7.0). Read inside the catalog save's transaction, so the rewrite below acts on the
+   * rows as they stand when it runs.
+   */
+  async findDbrFollowers(
+    programNameKeys: readonly string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Array<{ id: string; programCode: string; eligibility: unknown }>> {
+    if (programNameKeys.length === 0) return [];
+    const client = tx ?? this.prisma;
+    return client.bankProgram.findMany({
+      where: { programNameKey: { in: [...programNameKeys] }, dbrSource: 'catalog' },
+      select: { id: true, programCode: true, eligibility: true },
+      orderBy: { programCode: 'asc' },
+    });
+  }
+
+  /**
+   * Rewrite one follower's eligibility with the catalog's caps. Bumps `version` like every
+   * program save (R14), so a form open on the old figures gets CONFLICT_STALE_DATA rather than
+   * writing them back over the catalog's.
+   */
+  async writeMirroredEligibility(
+    id: string,
+    eligibility: JsonBlob,
+    updatedBy: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    const client = tx ?? this.prisma;
+    await client.bankProgram.update({
+      where: { id },
+      data: {
+        eligibility: eligibility as unknown as Prisma.InputJsonValue,
+        updatedBy,
+        version: { increment: 1 },
+      },
+    });
+  }
+
+  /** Every program under one catalog name with whose DBR caps it holds — for the catalog screen. */
+  async dbrSourcesUnderName(
+    programNameKey: string,
+  ): Promise<Array<{ programCode: string; dbrSource: string | null }>> {
+    return this.prisma.bankProgram.findMany({
+      where: { programNameKey },
+      select: { programCode: true, dbrSource: true },
+      orderBy: { programCode: 'asc' },
+    });
   }
 
   async toggleWithVersion(

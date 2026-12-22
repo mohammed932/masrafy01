@@ -6135,6 +6135,17 @@ RAV4</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.iscore.no_score" datatype="html"><source>No I-Score</source><target>لا يوجد I-Score</target></trans-unit>
       <trans-unit id="bpd.iscore.no_score" datatype="html"><source>No I-Score → <x id="pct" equiv-text="this.n(noScore)"/>%</source><target>لا يوجد I-Score ← <x id="pct" equiv-text="this.n(noScore)"/>%</target></trans-unit>
       <trans-unit id="bpd.iscore.from_program" datatype="html"><source>· overridden for this bank</source><target>· مخصّصة لهذا البنك</target></trans-unit>
+      <trans-unit id="bank_programs.field.documents" datatype="html"><source>Documents</source><target>المستندات</target></trans-unit>
+      <trans-unit id="bank_programs.field.documents_placeholder" datatype="html"><source>Pick documents</source><target>اختر المستندات</target></trans-unit>
+      <trans-unit id="bank_programs.documents.required" datatype="html"><source>Required</source><target>مطلوب</target></trans-unit>
+      <trans-unit id="bank_programs.documents.optional" datatype="html"><source>Optional</source><target>اختياري</target></trans-unit>
+      <trans-unit id="bank_programs.documents.optional_hint" datatype="html"><source>The customer can send the application without an optional document. Required ones must all be uploaded first.</source><target>يستطيع العميل إرسال الطلب بدون المستند الاختياري. أما المستندات المطلوبة فيجب رفعها كلها أولًا.</target></trans-unit>
+      <trans-unit id="bank_programs.review.documents_optional" datatype="html"><source>Optional documents</source><target>المستندات الاختيارية</target></trans-unit>
+      <trans-unit id="bpd.field.documents_required" datatype="html"><source>Required</source><target>مطلوبة</target></trans-unit>
+      <trans-unit id="bpd.field.documents_optional" datatype="html"><source>Optional</source><target>اختيارية</target></trans-unit>
+      <trans-unit id="app.detail.selected.docs_optional" datatype="html"><source>Optional documents</source><target>مستندات اختيارية</target></trans-unit>
+      <trans-unit id="sim.detail.docs_optional" datatype="html"><source>Optional documents</source><target>المستندات الاختيارية</target></trans-unit>
+      <trans-unit id="bank_programs.review.documents" datatype="html"><source>Required documents</source><target>المستندات المطلوبة</target></trans-unit>
     </body>
   </file>
 </xliff>

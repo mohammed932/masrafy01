@@ -22,6 +22,10 @@ mixin _$OfferDocumentsState {
   /// the profile-held National ID keys removed.
   List<String> get documentKeys => throw _privateConstructorUsedError;
 
+  /// The keys in [documentKeys] the bank marked optional: listed, never
+  /// waited for.
+  List<String> get optionalKeys => throw _privateConstructorUsedError;
+
   /// Whether the bank also asked for the National ID (shown as on file).
   bool get asksNationalId => throw _privateConstructorUsedError;
 
@@ -53,6 +57,7 @@ abstract class $OfferDocumentsStateCopyWith<$Res> {
   $Res call(
       {String applicationId,
       List<String> documentKeys,
+      List<String> optionalKeys,
       bool asksNationalId,
       Map<String, PlatformEnumerationEntity> labels,
       Map<String, OfferDocumentStatus> statuses,
@@ -77,6 +82,7 @@ class _$OfferDocumentsStateCopyWithImpl<$Res, $Val extends OfferDocumentsState>
   $Res call({
     Object? applicationId = null,
     Object? documentKeys = null,
+    Object? optionalKeys = null,
     Object? asksNationalId = null,
     Object? labels = null,
     Object? statuses = null,
@@ -91,6 +97,10 @@ class _$OfferDocumentsStateCopyWithImpl<$Res, $Val extends OfferDocumentsState>
       documentKeys: null == documentKeys
           ? _value.documentKeys
           : documentKeys // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      optionalKeys: null == optionalKeys
+          ? _value.optionalKeys
+          : optionalKeys // ignore: cast_nullable_to_non_nullable
               as List<String>,
       asksNationalId: null == asksNationalId
           ? _value.asksNationalId
@@ -127,6 +137,7 @@ abstract class _$$OfferDocumentsStateImplCopyWith<$Res>
   $Res call(
       {String applicationId,
       List<String> documentKeys,
+      List<String> optionalKeys,
       bool asksNationalId,
       Map<String, PlatformEnumerationEntity> labels,
       Map<String, OfferDocumentStatus> statuses,
@@ -149,6 +160,7 @@ class __$$OfferDocumentsStateImplCopyWithImpl<$Res>
   $Res call({
     Object? applicationId = null,
     Object? documentKeys = null,
+    Object? optionalKeys = null,
     Object? asksNationalId = null,
     Object? labels = null,
     Object? statuses = null,
@@ -163,6 +175,10 @@ class __$$OfferDocumentsStateImplCopyWithImpl<$Res>
       documentKeys: null == documentKeys
           ? _value._documentKeys
           : documentKeys // ignore: cast_nullable_to_non_nullable
+              as List<String>,
+      optionalKeys: null == optionalKeys
+          ? _value._optionalKeys
+          : optionalKeys // ignore: cast_nullable_to_non_nullable
               as List<String>,
       asksNationalId: null == asksNationalId
           ? _value.asksNationalId
@@ -194,6 +210,7 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
   const _$OfferDocumentsStateImpl(
       {this.applicationId = '',
       final List<String> documentKeys = const <String>[],
+      final List<String> optionalKeys = const <String>[],
       this.asksNationalId = false,
       final Map<String, PlatformEnumerationEntity> labels =
           const <String, PlatformEnumerationEntity>{},
@@ -202,6 +219,7 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
       this.error,
       this.errorSeq = 0})
       : _documentKeys = documentKeys,
+        _optionalKeys = optionalKeys,
         _labels = labels,
         _statuses = statuses,
         super._();
@@ -222,6 +240,20 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
     if (_documentKeys is EqualUnmodifiableListView) return _documentKeys;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_documentKeys);
+  }
+
+  /// The keys in [documentKeys] the bank marked optional: listed, never
+  /// waited for.
+  final List<String> _optionalKeys;
+
+  /// The keys in [documentKeys] the bank marked optional: listed, never
+  /// waited for.
+  @override
+  @JsonKey()
+  List<String> get optionalKeys {
+    if (_optionalKeys is EqualUnmodifiableListView) return _optionalKeys;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_optionalKeys);
   }
 
   /// Whether the bank also asked for the National ID (shown as on file).
@@ -262,7 +294,7 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
 
   @override
   String toString() {
-    return 'OfferDocumentsState(applicationId: $applicationId, documentKeys: $documentKeys, asksNationalId: $asksNationalId, labels: $labels, statuses: $statuses, error: $error, errorSeq: $errorSeq)';
+    return 'OfferDocumentsState(applicationId: $applicationId, documentKeys: $documentKeys, optionalKeys: $optionalKeys, asksNationalId: $asksNationalId, labels: $labels, statuses: $statuses, error: $error, errorSeq: $errorSeq)';
   }
 
   @override
@@ -274,6 +306,8 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
                 other.applicationId == applicationId) &&
             const DeepCollectionEquality()
                 .equals(other._documentKeys, _documentKeys) &&
+            const DeepCollectionEquality()
+                .equals(other._optionalKeys, _optionalKeys) &&
             (identical(other.asksNationalId, asksNationalId) ||
                 other.asksNationalId == asksNationalId) &&
             const DeepCollectionEquality().equals(other._labels, _labels) &&
@@ -288,6 +322,7 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
       runtimeType,
       applicationId,
       const DeepCollectionEquality().hash(_documentKeys),
+      const DeepCollectionEquality().hash(_optionalKeys),
       asksNationalId,
       const DeepCollectionEquality().hash(_labels),
       const DeepCollectionEquality().hash(_statuses),
@@ -308,6 +343,7 @@ abstract class _OfferDocumentsState extends OfferDocumentsState {
   const factory _OfferDocumentsState(
       {final String applicationId,
       final List<String> documentKeys,
+      final List<String> optionalKeys,
       final bool asksNationalId,
       final Map<String, PlatformEnumerationEntity> labels,
       final Map<String, OfferDocumentStatus> statuses,
@@ -322,6 +358,11 @@ abstract class _OfferDocumentsState extends OfferDocumentsState {
   /// the profile-held National ID keys removed.
   @override
   List<String> get documentKeys;
+
+  /// The keys in [documentKeys] the bank marked optional: listed, never
+  /// waited for.
+  @override
+  List<String> get optionalKeys;
 
   /// Whether the bank also asked for the National ID (shown as on file).
   @override

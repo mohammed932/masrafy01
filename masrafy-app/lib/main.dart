@@ -93,10 +93,10 @@ ThemeMode _materialThemeMode(ColorThemes mode) => switch (mode) {
 /// widgets (text fields, dialogs, ripples) stay on-brand, and registers the
 /// [MasrafyTextTheme] extension consumed via `MasrafyTextTheme.of(context)`.
 ///
-/// [languageCode] picks the face: Arabic gets the bundled IBM Plex Sans
-/// Arabic, English the bundled Manrope (Fresh design system) with Plex as its
-/// Arabic fallback — on the extension AND on Material's text themes so a bare
-/// `Text` or a `TextField` draws in it too.
+/// [languageCode] picks the face: Arabic gets the bundled Cairo, English the
+/// bundled Manrope (Fresh design system) with Cairo as its Arabic fallback —
+/// on the extension AND on Material's text themes so a bare `Text` or a
+/// `TextField` draws in it too.
 ThemeData _buildTheme(MasrafyColorTheme colors, String languageCode) {
   final family = MasrafyFontFamily.forLanguage(languageCode);
   final scheme = ColorScheme.fromSeed(

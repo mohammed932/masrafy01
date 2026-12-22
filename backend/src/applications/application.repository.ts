@@ -75,6 +75,7 @@ export interface CreateBankOfferInput {
   rankIndex: number;
   engineVersion: string;
   requiredDocuments: string[];
+  optionalDocuments: string[];
   matchReasons: string[];
   cascadeTrace: JsonValueInput;
   qualitativeReviewBadge: boolean;

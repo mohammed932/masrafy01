@@ -99,6 +99,7 @@ type PersistedOfferRow = {
   effectiveTenorMonths: number;
   engineVersion: string;
   requiredDocuments: string[];
+  optionalDocuments: string[];
   matchReasons: string[];
   feesBreakdown: unknown;
   cascadeTrace: unknown;
@@ -708,6 +709,7 @@ export class ApplicationsService {
       rankIndex,
       engineVersion: MATCHING_ENGINE_VERSION,
       requiredDocuments: offer.requiredDocuments,
+      optionalDocuments: offer.optionalDocuments,
       matchReasons: offer.matchReasons,
       cascadeTrace: offer.cascadeTrace as unknown as JsonValueInput,
       qualitativeReviewBadge: offer.qualitativeReviewBadge,
@@ -773,6 +775,7 @@ export class ApplicationsService {
       requestedTenorMonths: o.requestedTenorMonths,
       effectiveTenorMonths: o.effectiveTenorMonths,
       requiredDocuments: o.requiredDocuments,
+      optionalDocuments: o.optionalDocuments,
       matchReasons: o.matchReasons,
       feesBreakdown: o.feesBreakdown,
       cascadeTrace: o.cascadeTrace,

@@ -12,7 +12,8 @@ import 'package:app/core/widgets/common/masrafy_count_up.dart';
 /// interest, green total), and a muted caption under it ("EGP extra").
 ///
 /// When [countTo] is set the figure counts up to it on first draw, landing on
-/// [value] exactly. Flow-local (Principle XXXII); UI-only.
+/// [value] exactly. When [icon] is set it sits in a small badge washed in the
+/// figure's hue, beside the label. Flow-local (Principle XXXII); UI-only.
 class OfferStatTile extends StatelessWidget {
   const OfferStatTile({
     super.key,
@@ -21,6 +22,7 @@ class OfferStatTile extends StatelessWidget {
     required this.caption,
     required this.valueColor,
     this.countTo,
+    this.icon,
   });
 
   final String label;
@@ -30,6 +32,9 @@ class OfferStatTile extends StatelessWidget {
 
   /// The whole number [value] is a formatted copy of — set to animate.
   final int? countTo;
+
+  /// Optional glyph beside the label, tinted like the figure.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -47,13 +52,31 @@ class OfferStatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label.toUpperCase(),
-            maxLines: 2,
-            style: text.eyebrow.copyWith(
-              fontSize: 10.sp,
-              color: colors.text.tertiary,
-            ),
+          Row(
+            children: [
+              if (icon != null) ...[
+                Container(
+                  width: 26.r,
+                  height: 26.r,
+                  decoration: BoxDecoration(
+                    color: valueColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Icon(icon, size: 15.r, color: valueColor),
+                ),
+                Gap(8.w),
+              ],
+              Expanded(
+                child: Text(
+                  label.toUpperCase(),
+                  maxLines: 2,
+                  style: text.eyebrow.copyWith(
+                    fontSize: 10.sp,
+                    color: colors.text.tertiary,
+                  ),
+                ),
+              ),
+            ],
           ),
           Gap(6.h),
           FittedBox(

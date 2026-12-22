@@ -699,7 +699,11 @@ import { CAR_FIGURE_LABEL, CAR_FIGURE_UNIT, carBandText, carExceptionSentence } 
               </h2>
               <dl class="kv">
                 <div class="row">
-                  <dt i18n="@@bpd.field.required_documents">Documents</dt>
+                  @if ((p.optionalDocuments ?? []).length > 0) {
+                    <dt i18n="@@bpd.field.documents_required">Required</dt>
+                  } @else {
+                    <dt i18n="@@bpd.field.required_documents">Documents</dt>
+                  }
                   <dd class="chips">
                     @for (d of enumLabels('required_document', p.requiredDocuments); track d) {
                       <span class="enum-chip">{{ d }}</span>
@@ -710,6 +714,19 @@ import { CAR_FIGURE_LABEL, CAR_FIGURE_UNIT, carBandText, carExceptionSentence } 
                     }
                   </dd>
                 </div>
+                @if ((p.optionalDocuments ?? []).length > 0) {
+                  <div class="row">
+                    <dt i18n="@@bpd.field.documents_optional">Optional</dt>
+                    <dd class="chips">
+                      @for (
+                        d of enumLabels('required_document', p.optionalDocuments ?? []);
+                        track d
+                      ) {
+                        <span class="enum-chip">{{ d }}</span>
+                      }
+                    </dd>
+                  </div>
+                }
               </dl>
             </section>
 
@@ -1486,6 +1503,10 @@ export class BankProgramDetailPage {
   protected dbrHint(p: BankProgramResponse): string {
     if (p.eligibility.skipDbrCheck) {
       return $localize`:@@bpd.dbr.skipped:not checked on this program`;
+    }
+    // v37.7.0 — a mirror of the program catalog's caps, rewritten whenever the catalog changes.
+    if (p.dbrSource === 'catalog') {
+      return $localize`:@@bpd.dbr.catalog:from the program catalog`;
     }
     if ((p.eligibility.dbrCapPercentByEmploymentType ?? {}) && this.dbrByEmploymentRows(p).length) {
       return $localize`:@@bpd.dbr.by_employment:some employment types differ`;

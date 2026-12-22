@@ -88,6 +88,8 @@ import type {
   TenorDefaults,
   PlanDefaults,
   PlansSource,
+  DbrSource,
+  DbrDefaults,
   LoanLimitsConfig,
   FeesConfig,
 } from '../bank-programs.types';
@@ -158,6 +160,7 @@ import {
   type StepId,
 } from './wizard-step-plan';
 import { FigureFieldComponent } from '@shared/income-rule/figure-field.component';
+import { DbrCapsComponent } from '@shared/income-rule/dbr-caps.component';
 import { IncomeBandsEditorComponent } from '@shared/income-rule/income-bands-editor.component';
 import { BanksApiService } from '../../banks/banks.api.service';
 import { followsCatalogName, type PickedNameLabels } from './friendly-name-seed';
@@ -452,6 +455,7 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
     NzSelectModule,
     NzSwitchModule,
     FigureFieldComponent,
+    DbrCapsComponent,
     IncomeBandsEditorComponent,
     IScoreTableComponent,
     IncomeBasisCardsComponent,
@@ -2298,88 +2302,176 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                   </div>
                 </header>
                 <div class="card-body">
-                  <!-- One number: a hand-sized field rather than one stretching half
-                 the card. -->
-                  <div class="dbr-grid">
-                    <nz-form-item class="dbr-cap" [class.is-muted]="skipDbr">
-                      <nz-form-label [nzFor]="'dbrCapPercent'" nzRequired>
-                        <span i18n="@@bank_programs.field.dbr_cap">DBR cap</span>
-                      </nz-form-label>
-                      <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                        <nz-input-group nzAddOnAfter="%" class="rate-group">
-                          <input
-                            nz-input
-                            id="dbrCapPercent"
-                            formControlName="dbrCapPercent"
-                            inputmode="decimal"
-                            placeholder="50.0000"
-                          />
-                        </nz-input-group>
-                        <p class="field-hint" i18n="@@bank_programs.field.dbr_cap.hint">
-                          Counts every instalment the customer already carries.
+                  <!-- WHOSE CAPS (v37.7.0). The program catalog states them -- the product's
+                       page for a no-payslip name, the name's own page otherwise -- and a
+                       program follows them until the bank overrides. Following, the figures
+                       are shown, not typed: a change there rewrites this program. Overriding
+                       copies them into this bank's own boxes, and nothing typed here ever
+                       reaches the catalog. Said only once a name is picked and its catalog
+                       read has landed, so the sentence is never a guess. -->
+                  @if (programNameKeyValue() && catalogRule()) {
+                    <div class="dbr-source" [class.is-own]="!dbrFollows()">
+                      @if (dbrFollows()) {
+                        <p class="dbr-emp-note" i18n="@@bank_programs.dbr.follows">
+                          These are the program catalog's figures for {{ catalogNameLabel() }}, and
+                          this program follows them: a change there changes this program too.
                         </p>
-                      </nz-form-control>
-                    </nz-form-item>
-                  </div>
-
-                  <!-- A cap that depends on WHO the applicant is rather than on what they
-                       earn — the "50% salaried / 40% self-employed" half the sheets state.
-                       It beats the band table when set, which is what the sheet means. -->
-                  <div class="dbr-bands" [class.is-muted]="skipDbr">
-                    <h3
-                      class="dbr-bands-title"
-                      id="dbrEmpTitle"
-                      i18n="@@bank_programs.eligibility.dbr_by_employment"
-                    >
-                      Caps by kind of applicant
-                    </h3>
-                    <!-- The sentence branches because the old one was FALSE half the time:
-                         it said "falls through to the bands above" on a program with no band
-                         table, which is the default. Where a blank row lands is a fact this
-                         card already knows, so it says the true half. -->
-                    <p class="dbr-emp-note">
-                      @if (dbrBands().length > 0) {
-                        <ng-container
-                          i18n="@@bank_programs.eligibility.dbr_by_employment.note_bands"
-                          >A figure here wins for that kind of applicant whatever they earn. Leave a
-                          row blank and the income bands above apply.</ng-container
-                        >
+                        <p class="take-default-line">
+                          <button
+                            type="button"
+                            class="take-default"
+                            (click)="overrideCatalogDbr()"
+                            i18n="@@bank_programs.eligibility.iscore.override"
+                          >
+                            Override for this bank
+                          </button>
+                          <span class="dbr-source-sep" aria-hidden="true">·</span>
+                          <a
+                            class="take-default"
+                            [routerLink]="catalogDbrLink()"
+                            [queryParams]="{ step: 3 }"
+                            target="_blank"
+                            rel="noopener"
+                            i18n="@@bank_programs.dbr.open_catalog"
+                            >Open in the program catalog</a
+                          >
+                        </p>
+                      } @else if (catalogDbr(); as cat) {
+                        <p class="dbr-emp-note" i18n="@@bank_programs.dbr.own">
+                          This bank's own figures. Nothing typed here changes the program catalog,
+                          which states {{ cat.dbrCapPercent }}% for {{ catalogNameLabel() }}.
+                        </p>
+                        @if (dbrBands().length > 0) {
+                          <p class="dbr-emp-note" role="status" i18n="@@bank_programs.dbr.bands_dropped">
+                            This program also caps by income. Going back to the catalog's figures
+                            drops those income caps.
+                          </p>
+                        }
+                        <p class="take-default-line">
+                          <button
+                            type="button"
+                            class="take-default"
+                            (click)="followCatalogDbr()"
+                            i18n="@@bank_programs.dbr.back_to_catalog"
+                          >
+                            Back to the program catalog's figures
+                          </button>
+                        </p>
                       } @else {
-                        <ng-container i18n="@@bank_programs.eligibility.dbr_by_employment.note_flat"
-                          >A figure here wins for that kind of applicant whatever they earn. Leave a
-                          row blank and the cap above applies.</ng-container
-                        >
+                        <p class="dbr-emp-note" i18n="@@bank_programs.dbr.no_catalog">
+                          The program catalog states no debt burden for {{ catalogNameLabel() }}
+                          yet, so these figures are this bank's own.
+                        </p>
+                        <p class="take-default-line">
+                          <a
+                            class="take-default"
+                            [routerLink]="catalogDbrLink()"
+                            [queryParams]="{ step: 3 }"
+                            target="_blank"
+                            rel="noopener"
+                            i18n="@@bank_programs.dbr.set_in_catalog"
+                            >Set it in the program catalog</a
+                          >
+                        </p>
                       }
-                    </p>
-                    <!-- Rows, not a three-column auto-fit grid. The grid gave each 6rem field a
-                         14rem cell, so every field trailed half a column of dead space and the
-                         three of them never lined up under one another. -->
-                    <!-- Named by its own heading: a bare list of three percentages announces as
-                         "list, 3 items" with nothing saying what the three are caps ON. Each field
-                         carries the fall-through in words itself, so the list needs no description
-                         on top of that. -->
-                    <ul class="dbr-emp" aria-labelledby="dbrEmpTitle">
-                      @for (bucket of employmentBuckets; track bucket) {
-                        <li class="dbr-emp-row">
-                          <label class="dbr-emp-label" [attr.for]="'dbrEmp-' + bucket">{{
-                            employmentBucketLabel(bucket)
-                          }}</label>
-                          <!-- The house field (v18.1.5): the unit lives INSIDE the box. As a bare
-                               input with a floating "%" beside it, the three of these read as
-                               unlabelled slabs with stray symbols after them — and it was the only
-                               figure input on this card outside the shared control. -->
-                          <app-figure-field
-                            [fieldId]="'dbrEmp-' + bucket"
-                            [value]="dbrByEmployment()[bucket] ?? ''"
-                            (valueChange)="setDbrForEmployment(bucket, $event)"
-                            unit="%"
-                            [placeholder]="dbrEmploymentFallback()"
-                            [placeholderNote]="dbrEmploymentFallbackNote()"
-                          ></app-figure-field>
-                        </li>
-                      }
-                    </ul>
-                  </div>
+                    </div>
+                  }
+
+                  @if (dbrFollows()) {
+                    @if (catalogDbr(); as cat) {
+                      <app-dbr-caps
+                        class="dbr-mirror"
+                        [class.is-muted]="skipDbr"
+                        idPrefix="dbrCatalog"
+                        [readonly]="true"
+                        [cap]="cat.dbrCapPercent ?? ''"
+                        [byEmployment]="cat.dbrCapPercentByEmploymentType ?? {}"
+                      />
+                    }
+                  } @else {
+                    <!-- One number: a hand-sized field rather than one stretching half
+                   the card. -->
+                    <div class="dbr-grid">
+                      <nz-form-item class="dbr-cap" [class.is-muted]="skipDbr">
+                        <nz-form-label [nzFor]="'dbrCapPercent'" nzRequired>
+                          <span i18n="@@bank_programs.field.dbr_cap">DBR cap</span>
+                        </nz-form-label>
+                        <nz-form-control [nzErrorTip]="fieldErrorTpl">
+                          <nz-input-group nzAddOnAfter="%" class="rate-group">
+                            <input
+                              nz-input
+                              id="dbrCapPercent"
+                              formControlName="dbrCapPercent"
+                              inputmode="decimal"
+                              placeholder="50.0000"
+                            />
+                          </nz-input-group>
+                          <p class="field-hint" i18n="@@bank_programs.field.dbr_cap.hint">
+                            Counts every instalment the customer already carries.
+                          </p>
+                        </nz-form-control>
+                      </nz-form-item>
+                    </div>
+
+                    <!-- A cap that depends on WHO the applicant is rather than on what they
+                         earn — the "50% salaried / 40% self-employed" half the sheets state.
+                         It beats the band table when set, which is what the sheet means. -->
+                    <div class="dbr-bands" [class.is-muted]="skipDbr">
+                      <h3
+                        class="dbr-bands-title"
+                        id="dbrEmpTitle"
+                        i18n="@@bank_programs.eligibility.dbr_by_employment"
+                      >
+                        Caps by kind of applicant
+                      </h3>
+                      <!-- The sentence branches because the old one was FALSE half the time:
+                           it said "falls through to the bands above" on a program with no band
+                           table, which is the default. Where a blank row lands is a fact this
+                           card already knows, so it says the true half. -->
+                      <p class="dbr-emp-note">
+                        @if (dbrBands().length > 0) {
+                          <ng-container
+                            i18n="@@bank_programs.eligibility.dbr_by_employment.note_bands"
+                            >A figure here wins for that kind of applicant whatever they earn. Leave a
+                            row blank and the income bands above apply.</ng-container
+                          >
+                        } @else {
+                          <ng-container i18n="@@bank_programs.eligibility.dbr_by_employment.note_flat"
+                            >A figure here wins for that kind of applicant whatever they earn. Leave a
+                            row blank and the cap above applies.</ng-container
+                          >
+                        }
+                      </p>
+                      <!-- Rows, not a three-column auto-fit grid. The grid gave each 6rem field a
+                           14rem cell, so every field trailed half a column of dead space and the
+                           three of them never lined up under one another. -->
+                      <!-- Named by its own heading: a bare list of three percentages announces as
+                           "list, 3 items" with nothing saying what the three are caps ON. Each field
+                           carries the fall-through in words itself, so the list needs no description
+                           on top of that. -->
+                      <ul class="dbr-emp" aria-labelledby="dbrEmpTitle">
+                        @for (bucket of employmentBuckets; track bucket) {
+                          <li class="dbr-emp-row">
+                            <label class="dbr-emp-label" [attr.for]="'dbrEmp-' + bucket">{{
+                              employmentBucketLabel(bucket)
+                            }}</label>
+                            <!-- The house field (v18.1.5): the unit lives INSIDE the box. As a bare
+                                 input with a floating "%" beside it, the three of these read as
+                                 unlabelled slabs with stray symbols after them — and it was the only
+                                 figure input on this card outside the shared control. -->
+                            <app-figure-field
+                              [fieldId]="'dbrEmp-' + bucket"
+                              [value]="dbrByEmployment()[bucket] ?? ''"
+                              (valueChange)="setDbrForEmployment(bucket, $event)"
+                              unit="%"
+                              [placeholder]="dbrEmploymentFallback()"
+                              [placeholderNote]="dbrEmploymentFallbackNote()"
+                            ></app-figure-field>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
 
                   <!-- WHAT THE BUREAU SCORE IS WORTH. On this card and not on the money
                        step, beside the three debt-burden caps, because it is the other half
@@ -2586,14 +2678,16 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                 </header>
                 <div class="grid">
                   <nz-form-item class="span-2">
-                    <nz-form-label i18n="@@bank_programs.field.required_documents"
-                      >Required documents</nz-form-label
+                    <nz-form-label nzFor="documentKeys" i18n="@@bank_programs.field.documents"
+                      >Documents</nz-form-label
                     >
                     <nz-form-control [nzErrorTip]="fieldErrorTpl">
                       <nz-select
-                        formControlName="requiredDocuments"
+                        nzId="documentKeys"
+                        formControlName="documentKeys"
                         nzMode="multiple"
-                        nzPlaceHolder="Pick required documents"
+                        nzPlaceHolder="Pick documents"
+                        i18n-nzPlaceHolder="@@bank_programs.field.documents_placeholder"
                       >
                         @for (o of documentOptions(); track o.value) {
                           <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
@@ -2601,6 +2695,49 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                       </nz-select>
                     </nz-form-control>
                   </nz-form-item>
+                  <!-- v37.6.0 — each picked document is Required (the app sends nothing until
+                       it is in) or Optional (listed, marked, skippable). New picks start
+                       Required: that is what every document meant before. -->
+                  @if (pickedDocuments().length > 0) {
+                    <ul class="span-2 doc-list">
+                      @for (d of pickedDocuments(); track d.key) {
+                        <li class="doc-row">
+                          <span class="doc-name" [id]="'doc-' + d.key">{{ d.label }}</span>
+                          <div
+                            class="seg"
+                            role="radiogroup"
+                            [attr.aria-labelledby]="'doc-' + d.key"
+                          >
+                            <button
+                              type="button"
+                              role="radio"
+                              [attr.aria-checked]="!d.optional"
+                              (click)="setDocumentOptional(d.key, false)"
+                              i18n="@@bank_programs.documents.required"
+                            >
+                              Required
+                            </button>
+                            <button
+                              type="button"
+                              role="radio"
+                              [attr.aria-checked]="d.optional"
+                              (click)="setDocumentOptional(d.key, true)"
+                              i18n="@@bank_programs.documents.optional"
+                            >
+                              Optional
+                            </button>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                    <p
+                      class="span-2 field-hint is-read"
+                      i18n="@@bank_programs.documents.optional_hint"
+                    >
+                      The customer can send the application without an optional document. Required
+                      ones must all be uploaded first.
+                    </p>
+                  }
                 </div>
               </section>
             }
@@ -2831,6 +2968,34 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
       .take-default-line {
         margin: 0 0 var(--space-2);
       }
+      /* Whose caps (v37.7.0): one line of where the figures come from and the one verb that
+         changes it, above the figures it is about. */
+      .dbr-source {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin-block-end: var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md);
+        background: var(--color-surface-row-hover);
+        max-inline-size: 46rem;
+      }
+      .dbr-source .take-default-line {
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .dbr-source-sep {
+        color: var(--color-text-tertiary);
+      }
+      .dbr-mirror {
+        transition: opacity var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      .dbr-mirror.is-muted {
+        opacity: 0.55;
+      }
       .take-default {
         border: 0;
         background: none;
@@ -2986,6 +3151,59 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
          be read; secondary is 5.29:1. */
       .field-hint.is-read {
         color: var(--color-text-secondary);
+      }
+
+      /* v37.6.0 — the picked documents, one row each with its Required / Optional switch. */
+      .doc-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
+      }
+      .doc-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: var(--space-2) var(--space-3);
+        padding: var(--space-2) var(--space-3);
+      }
+      .doc-row + .doc-row {
+        border-block-start: 1px solid var(--color-border-default);
+      }
+      .doc-name {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+        color: var(--color-text-primary);
+      }
+      .seg {
+        display: inline-flex;
+        flex-shrink: 0;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        background: var(--color-surface-default);
+        padding: var(--space-1) var(--space-3);
+        cursor: pointer;
+        font: inherit;
+        font-size: var(--text-sm);
+        color: var(--color-text-primary);
+      }
+      .seg button + button {
+        border-inline-start: 1px solid var(--color-border-default);
+      }
+      .seg button[aria-checked='true'] {
+        background: var(--color-brand-primary);
+        color: var(--color-text-on-brand);
+        font-weight: var(--font-weight-semibold);
+      }
+      .seg button:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: -2px;
       }
 
       /* The cover control sits BELOW the fee grid rather than inside it: it is a table, not
@@ -4855,6 +5073,28 @@ export class BankProgramFormPage implements OnInit {
       .membersFor('required_document')()
       .map((m) => ({ value: m.key, label: this.localeIsAr ? m.labelAr : m.labelEn })),
   );
+  /** Marks one picked document Optional (or back to Required). */
+  setDocumentOptional(key: string, optional: boolean): void {
+    const ctl = this.form.controls.documents.controls.optionalDocuments;
+    const rest = ctl.value.filter((k) => k !== key);
+    ctl.setValue(optional ? [...rest, key] : rest);
+    ctl.markAsDirty();
+  }
+
+  /**
+   * The picked list split into the two stored ones, each in the operator's order. A key marked
+   * Optional and then unpicked is in neither.
+   */
+  private splitDocuments(dc: { documentKeys: string[]; optionalDocuments: string[] }): {
+    required: string[];
+    optional: string[];
+  } {
+    const optional = new Set(dc.optionalDocuments);
+    return {
+      required: dc.documentKeys.filter((k) => !optional.has(k)),
+      optional: dc.documentKeys.filter((k) => optional.has(k)),
+    };
+  }
   /**
    * The loan type this form is operating under, or `null` when it has not been
    * decided (create reached without `?category=`). Read-only by design: the
@@ -5134,7 +5374,13 @@ export class BankProgramFormPage implements OnInit {
       }),
     }),
     documents: this.fb.nonNullable.group({
-      requiredDocuments: new FormControl<string[]>([], { nonNullable: true }),
+      /**
+       * Every document the bank lists, in the operator's order — required AND optional. The
+       * save splits it by `optionalDocuments` into the two stored lists (v37.6.0).
+       */
+      documentKeys: new FormControl<string[]>([], { nonNullable: true }),
+      /** The picked keys marked Optional. A key no longer picked is ignored on save. */
+      optionalDocuments: new FormControl<string[]>([], { nonNullable: true }),
       operatorNotes: new FormControl<string | null>(null),
       operatorTips: this.fb.nonNullable.array<string>([]),
     }),
@@ -5176,6 +5422,21 @@ export class BankProgramFormPage implements OnInit {
   // Plain min/max month inputs (consistent with the rest of the form, e.g. the
   // age fields). tenor.minMonths/maxMonths remain the source of truth; these
   // signals only drive the "≈ N years" hint shown under each input.
+  private readonly documentsValue = toSignal(this.form.controls.documents.valueChanges, {
+    initialValue: this.form.controls.documents.getRawValue(),
+  });
+  /** The picked documents in the operator's order, each with its Required / Optional mark. */
+  readonly pickedDocuments = computed(() => {
+    const v = this.documentsValue();
+    const labels = new Map(this.documentOptions().map((o) => [o.value, o.label]));
+    const optional = new Set(v.optionalDocuments ?? []);
+    return (v.documentKeys ?? []).map((key) => ({
+      key,
+      label: labels.get(key) ?? key,
+      optional: optional.has(key),
+    }));
+  });
+
   private readonly tenorValue = toSignal(this.form.controls.tenor.valueChanges, {
     initialValue: this.form.controls.tenor.getRawValue(),
   });
@@ -5495,7 +5756,7 @@ export class BankProgramFormPage implements OnInit {
     // the signals the editor writes to — a computed view would be read-only, and the
     // operator has to be able to type straight into it.
     this.seedFromCatalog();
-    this.seedDbrFromProduct();
+    this.syncDbrWithCatalog();
     this.seedMoneyFromProduct();
     this.seedCapFromProduct();
     this.recordSingleWay();
@@ -6108,9 +6369,11 @@ export class BankProgramFormPage implements OnInit {
             label: $localize`:@@bank_programs.review.dbr:DBR cap`,
             value: v.eligibility.skipDbrCheck
               ? $localize`:@@bank_programs.review.dbr_skipped:Check skipped`
-              : bands > 0
-                ? $localize`:@@bank_programs.review.dbr_banded:${pct(v.eligibility.dbrCapPercent)}:cap: · ${bands}:bands: income bands`
-                : pct(v.eligibility.dbrCapPercent),
+              : this.dbrFollows()
+                ? $localize`:@@bank_programs.review.dbr_catalog:${pct(v.eligibility.dbrCapPercent)}:cap: · from the program catalog`
+                : bands > 0
+                  ? $localize`:@@bank_programs.review.dbr_banded:${pct(v.eligibility.dbrCapPercent)}:cap: · ${bands}:bands: income bands`
+                  : pct(v.eligibility.dbrCapPercent),
           },
           // Only when stated. It is the narrowest of the four caps and it beats the row above,
           // so a review that reads back 50% with no mention of it would be reading back a cap
@@ -6141,7 +6404,11 @@ export class BankProgramFormPage implements OnInit {
         rows: [
           {
             label: $localize`:@@bank_programs.review.documents:Required documents`,
-            value: this.labelsFor('required_document', v.documents.requiredDocuments),
+            value: this.labelsFor('required_document', this.splitDocuments(v.documents).required),
+          },
+          {
+            label: $localize`:@@bank_programs.review.documents_optional:Optional documents`,
+            value: this.labelsFor('required_document', this.splitDocuments(v.documents).optional),
           },
         ],
       },
@@ -6280,9 +6547,9 @@ export class BankProgramFormPage implements OnInit {
    * outside this list are refused by the DTO, because a cap the engine never looks up reads
    * as configured on this screen and is dead at quote time.
    */
-  // No 'retired' row: nobody is asked the job, so no applicant reaches the engine as retired
-  // (the app sends `salaried`, a business loan `business_owner`). A stored figure is kept.
-  readonly employmentBuckets = ['salaried', 'self_employed'] as const;
+  // Three rows, as the program catalog states them (v37.7.0, the operator's call): the
+  // 'retired' row is back so a bank's override reads the catalog's three rows one for one.
+  readonly employmentBuckets = ['salaried', 'self_employed', 'retired'] as const;
   readonly dbrByEmployment = signal<Record<string, string>>({});
 
   protected employmentBucketLabel(bucket: string): string {
@@ -6325,21 +6592,99 @@ export class BankProgramFormPage implements OnInit {
   /** Set once the operator types in a per-applicant row; the product stops filling them. */
   private dbrEmploymentTouched = false;
 
+  // ── Whose debt-burden caps (v37.7.0) ──────────────────────────────────────────────
+  //
+  // The program catalog states them (the product's page for a no-payslip name, the name's own
+  // page otherwise) and a program FOLLOWS them until the bank overrides. The server is the
+  // authority: a save with `dbrSource: 'catalog'` has the catalog's caps written over whatever
+  // eligibility it carried, and every later catalog save rewrites them again. The form only
+  // shows them and sends the choice.
+
+  /** Whose caps this program holds. A new program follows the catalog when it states some. */
+  protected readonly dbrSource = signal<DbrSource>('own');
+
+  /** The program catalog's caps for the picked name, or `null` when it states none. */
+  protected readonly catalogDbr = computed<DbrDefaults | null>(() => {
+    const cat = this.catalogRule()?.catalogDbr ?? null;
+    return cat?.dbrCapPercent ? cat : null;
+  });
+
+  /** Following AND there is something to follow; otherwise the card is the bank's own boxes. */
+  protected readonly dbrFollows = computed<boolean>(
+    () => this.dbrSource() === 'catalog' && this.catalogDbr() !== null,
+  );
+
+  /** The catalog name, in the dashboard's language, for the card's sentences. */
+  protected readonly catalogNameLabel = computed<string>(() => {
+    const rule = this.catalogRule();
+    if (rule === null) return '';
+    return this.localeIsAr ? rule.labelAr : rule.labelEn;
+  });
+
+  /** Where the catalog's caps are typed: the product's Amount step, or the name's own page. */
+  protected readonly catalogDbrLink = computed<string[]>(() => {
+    const rule = this.catalogRule();
+    if (rule?.surrogateProduct) return ['/program-catalog/products', rule.surrogateProduct.key];
+    return ['/program-catalog', this.programNameKeyValue()];
+  });
+
+  /** Set once the operator chooses here; a name re-pick then never flips the choice back. */
+  private dbrSourceChosen = false;
+
   /**
-   * A NEW program starts its Debt burden card from the product's starting caps
-   * (`surrogateProduct.dbrDefaults`) — COPIED, like the cap amounts, and only on a plain
-   * create: an edit shows what the program holds, and a copy (`?copy=`) keeps its source's
-   * figures. Re-run on every name change, so a different product's caps replace the first
-   * one's — but never over a figure the operator has typed (`dirty` / the touched flag).
+   * "Override for this bank": the catalog's caps become this bank's own boxes, as they are,
+   * and the operator changes what differs. Nothing typed afterwards reaches the catalog.
    */
-  private seedDbrFromProduct(): void {
-    if (this.editProgramCode() || this.route.snapshot.queryParamMap.has('copy')) return;
-    const product = this.catalogRule()?.surrogateProduct?.dbrDefaults ?? null;
-    const cap = this.form.controls.eligibility.controls.dbrCapPercent;
-    if (!cap.dirty) cap.setValue(product?.dbrCapPercent ?? DEFAULT_DBR_CAP_PERCENT);
-    if (!this.dbrEmploymentTouched) {
-      this.dbrByEmployment.set({ ...(product?.dbrCapPercentByEmploymentType ?? {}) });
+  protected overrideCatalogDbr(): void {
+    this.dbrSourceChosen = true;
+    this.showCatalogDbr();
+    this.dbrSource.set('own');
+    this.form.markAsDirty();
+  }
+
+  /** "Back to the program catalog's figures": follow again, income caps dropped. */
+  protected followCatalogDbr(): void {
+    if (this.catalogDbr() === null) return;
+    this.dbrSourceChosen = true;
+    this.dbrSource.set('catalog');
+    this.showCatalogDbr();
+    this.form.markAsDirty();
+  }
+
+  /**
+   * The catalog's caps into the card's controls, so the payload carries what the server will
+   * store anyway and an override starts from exactly what was followed.
+   */
+  private showCatalogDbr(): void {
+    const cat = this.catalogDbr();
+    if (cat === null) return;
+    this.form.controls.eligibility.controls.dbrCapPercent.setValue(cat.dbrCapPercent ?? '');
+    this.dbrByEmployment.set({ ...(cat.dbrCapPercentByEmploymentType ?? {}) });
+    this.dbrBands.set([]);
+  }
+
+  /**
+   * Run on every catalog read (a name pick or re-pick, and the first load). A NEW program
+   * follows when the catalog states caps and starts on the form's default when it does not;
+   * a follower shows the catalog's current figures; a follower whose new name states none
+   * keeps the figures it showed, as its own. An edit or a copy keeps what it was given.
+   */
+  private syncDbrWithCatalog(): void {
+    const isCreate =
+      !this.editProgramCode() && !this.route.snapshot.queryParamMap.has('copy');
+    if (isCreate && !this.dbrSourceChosen) {
+      const cap = this.form.controls.eligibility.controls.dbrCapPercent;
+      if (this.catalogDbr() !== null && !cap.dirty && !this.dbrEmploymentTouched) {
+        this.dbrSource.set('catalog');
+      } else if (this.catalogDbr() === null) {
+        this.dbrSource.set('own');
+        if (!cap.dirty) cap.setValue(DEFAULT_DBR_CAP_PERCENT);
+        if (!this.dbrEmploymentTouched) this.dbrByEmployment.set({});
+      }
     }
+    if (this.dbrSource() !== 'catalog') return;
+    if (this.catalogDbr() === null) this.dbrSource.set('own');
+    else this.showCatalogDbr();
   }
 
   /**
@@ -7466,7 +7811,7 @@ export class BankProgramFormPage implements OnInit {
   // decide is the AMOUNTS, which is one radio pair.
 
   /** The catalog name's rule as the server holds it. `null` = the name states nothing. */
-  private readonly catalogRule = signal<ProgramNameIncomeRule | null>(null);
+  protected readonly catalogRule = signal<ProgramNameIncomeRule | null>(null);
   protected readonly catalogRuleLoading = signal(false);
 
   /**
@@ -8503,7 +8848,8 @@ export class BankProgramFormPage implements OnInit {
     path:
       | 'eligibility.acceptedEmploymentTypes'
       | 'eligibility.acceptedTransferTypes'
-      | 'documents.requiredDocuments',
+      | 'documents.documentKeys'
+      | 'documents.optionalDocuments',
     values: readonly unknown[],
   ): void {
     const ctl = this.form.get(path);
@@ -8794,11 +9140,16 @@ export class BankProgramFormPage implements OnInit {
       // full-replacement PUT — right for a program that states its own tables, and WRONG for
       // one the operator has just put on the product's.
       plansSource: this.plansSource(),
+      // v37.7.0 — stated on every save, for the plans source's reason. 'catalog' has the
+      // server write the catalog's caps into eligibility, whatever this form sends there.
+      dbrSource: this.dbrFollows() ? 'catalog' : 'own',
       // Full replacement, like the plans source: always sent, `[]` clears them.
       cases: this.cases(),
       operatorNotes: dc.operatorNotes ?? undefined,
       operatorTips: dc.operatorTips,
-      requiredDocuments: dc.requiredDocuments,
+      requiredDocuments: this.splitDocuments(dc).required,
+      // Always sent: the PUT is a full replacement, and `[]` is "none optional".
+      optionalDocuments: this.splitDocuments(dc).optional,
       // The carried keys go FIRST so an edited one can never be overwritten by a stale
       // stored copy of itself — the spread order is the guarantee, not the key list.
       tenor: {
@@ -9083,6 +9434,8 @@ export class BankProgramFormPage implements OnInit {
     // Whose plan tables this program reads. ABSENT READS AS `'own'` — every program written
     // before the field existed carries its own figures.
     this.plansSource.set(initial.plansSource === 'product' ? 'product' : 'own');
+    // Whose DBR caps (v37.7.0). An absent value — an older server — reads as own.
+    this.dbrSource.set(initial.dbrSource === 'catalog' ? 'catalog' : 'own');
     this.cases.set(structuredClone(initial.cases ?? []));
     this.toggles.vehicleGrid.set(storedVehicleGrid !== undefined);
     // Presence on the stored row IS the state, exactly as it is for the two above. The signal
@@ -9199,7 +9552,12 @@ export class BankProgramFormPage implements OnInit {
       payoffBuyoutPercent: trimZeros(initial.fees.payoffBuyoutPercent),
     });
     this.documentsGroup.patchValue({ operatorNotes: initial.operatorNotes ?? null });
-    this.setArr('documents.requiredDocuments', initial.requiredDocuments);
+    // One picked list, required first then optional; the marks come from the optional list.
+    this.setArr('documents.documentKeys', [
+      ...initial.requiredDocuments,
+      ...(initial.optionalDocuments ?? []),
+    ]);
+    this.setArr('documents.optionalDocuments', initial.optionalDocuments ?? []);
   }
 
   /**

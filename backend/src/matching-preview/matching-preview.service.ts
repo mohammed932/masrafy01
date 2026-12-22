@@ -122,6 +122,7 @@ export interface PreviewMatch {
   missingFactKeys: string[] | null;
   rejectionReasons: string[];
   requiredDocuments: string[];
+  optionalDocuments: string[];
   /**
    * Admin simulator only: the same applicant quoted at the start of every deposit row a car
    * program states (`deposit-rows.ts`), the applicant's own row marked.
@@ -502,6 +503,7 @@ export class MatchingPreviewService {
           !quote && priced && !priced.ok ? (priced.unavailable.missingFactKeys ?? null) : null,
         rejectionReasons: [],
         requiredDocuments: (p.requiredDocuments as string[]) ?? [],
+        optionalDocuments: (p.optionalDocuments as string[] | undefined) ?? [],
       });
     }
 

@@ -71,6 +71,8 @@ export interface AdminApplicationOffer {
    */
   rankIndex?: number;
   requiredDocuments: string[];
+  /** v37.6.0 — documents the bank accepted but did not insist on. */
+  optionalDocuments?: string[];
   matchReasons: string[];
   cascadeTrace: unknown;
   qualitativeReviewBadge: boolean;

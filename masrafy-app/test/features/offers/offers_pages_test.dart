@@ -43,7 +43,8 @@ void main() {
     // unbounded sliver column), which blanked the whole screen.
     expect(tester.takeException(), isNull);
     expect(find.text('Mortgage Loan'), findsOneWidget);
-    expect(find.text('TOTAL'), findsOneWidget);
+    expect(find.text('= Total you repay'), findsOneWidget);
+    expect(find.text('for 36 months'), findsOneWidget);
     // A mock offer has no application behind it, so there is nothing to
     // proceed on and the Apply CTA is not shown (it used to toast "Coming soon").
     expect(find.text('Apply for this offer'), findsNothing);

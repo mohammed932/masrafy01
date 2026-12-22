@@ -1,8 +1,8 @@
 part of 'home.imports.dart';
 
-/// Home / loan-type selection (Fresh): the brand row with a shortcut to saved
-/// offers, "Your loan advisor is ready" over the big question, the four
-/// loan-type tiles in a 2 × 2 grid, the support card, and the Continue CTA
+/// Home / loan-type selection (Fresh): the brand row with support and saved
+/// offers shortcuts, "Your loan advisor is ready" over the big question, the
+/// four loan-type tiles in a 2 × 2 grid, and the "Your choice · Continue" bar
 /// held above the shell's floating nav. Rendered as the Home tab of
 /// `MainShellPage`, which owns the bottom nav — this is not a route of its own.
 ///
@@ -38,6 +38,14 @@ class _HomeView extends StatelessWidget {
             colors.success.main, l.home_cat_business, l.home_cat_business_hint),
       ];
 
+  /// The picked loan's full name, for the "Your choice" bar.
+  String _choiceName(AppLocalizations l, HomeLoanCategory c) => switch (c) {
+        HomeLoanCategory.personal => l.home_choice_personal,
+        HomeLoanCategory.mortgage => l.home_choice_mortgage,
+        HomeLoanCategory.car => l.home_choice_car,
+        HomeLoanCategory.business => l.home_choice_business,
+      };
+
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
@@ -68,16 +76,18 @@ class _HomeView extends StatelessWidget {
           backgroundColor: colors.bg.layout,
           // The CTA rides above the shell's floating nav, never under content.
           bottomNavigationBar: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 4.h),
+            padding: EdgeInsetsDirectional.fromSTEB(20.w, 8.h, 20.w, 4.h),
             child: MasrafyStaggerIn(
-              index: 7,
-              child: MasrafyGradientButton(
-                label: l.home_continue,
+              index: 6,
+              child: HomeChoiceBar(
+                label: l.home_choice_label,
+                choice: _choiceName(l, state.selected),
+                continueLabel: l.home_continue,
                 // Hands the category to the loan-setup wizard, which asks the
                 // two questions this screen cannot answer: whether the customer
                 // has a payslip, and which catalog names have a live bank
                 // program under that answer.
-                onPressed: !state.canContinue
+                onContinue: !state.canContinue
                     ? null
                     : () => ctx.router.push(
                           LoanSetupRoute(categoryCode: state.selected.code),
@@ -128,6 +138,13 @@ class _HomeView extends StatelessWidget {
                           ),
                         ),
                         MasrafySquareIconButton(
+                          icon: Icons.headset_mic_outlined,
+                          color: colors.info.main,
+                          semanticLabel: l.home_support_title,
+                          onTap: soon,
+                        ),
+                        Gap(8.w),
+                        MasrafySquareIconButton(
                           icon: Icons.favorite_border_rounded,
                           semanticLabel: l.account_row_saved_offers,
                           onTap: () =>
@@ -176,15 +193,6 @@ class _HomeView extends StatelessWidget {
                       Gap(12.w),
                       Expanded(child: card(3)),
                     ],
-                  ),
-                  Gap(22.h),
-                  MasrafyStaggerIn(
-                    index: 6,
-                    child: MasrafySupportCard(
-                      label: l.home_support_label,
-                      title: l.home_support_title,
-                      onTap: soon,
-                    ),
                   ),
                 ],
               ),

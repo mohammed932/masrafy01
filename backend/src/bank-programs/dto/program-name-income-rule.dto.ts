@@ -182,6 +182,22 @@ export interface ProgramNameIncomeRuleResponseDto {
    */
   programs: ProgramUnderNameDto[];
   /**
+   * v37.7.0 — the name's OWN debt-burden caps, or `null`. The catalog's figure only while the
+   * name sells no surrogate product (then the product's apply); the name's page edits it.
+   */
+  dbrDefaults: DbrDefaults | null;
+  /**
+   * v37.7.0 — the program catalog's debt-burden caps for this name, as a bank program mirrors
+   * them: the product's when the name sells one, the name's own otherwise. `null` when the
+   * catalog states no flat cap here, and then no program can follow it.
+   */
+  catalogDbr: DbrDefaults | null;
+  /**
+   * v37.7.0 — every bank program under this name (any income basis), by whose caps it holds:
+   * `following` mirror `catalogDbr`, `own` override it.
+   */
+  dbrPrograms: { following: string[]; own: string[] };
+  /**
    * The surrogate product this name takes its calculation from, with the calculation
    * itself, or `null` when the name states its own rule.
    *
@@ -215,9 +231,8 @@ export interface ProgramNameIncomeRuleResponseDto {
      */
     capDefaults: MaxLoanByFactRow[] | null;
     /**
-     * The debt-burden caps every new program under this name starts from, or `null` when the
-     * product states none. COPIED, like `capDefaults` above: the wizard fills its own DBR
-     * fields from these on a create only, and the engine never reads them.
+     * The product's debt-burden caps, or `null` when it states none. MIRRORED (v37.7.0) into
+     * every program under this name marked `dbrSource = 'catalog'` — see `catalogDbr`.
      */
     dbrDefaults: DbrDefaults | null;
     /**
@@ -519,6 +534,10 @@ export class SurrogateProductDbrDto {
   dbrCapPercentByEmploymentType?: Record<string, string>;
 }
 
+/**
+ * The same body for a program NAME's own caps (v37.7.0): one shape, one validation, so the
+ * name page and the product page can never accept different figures.
+ */
 export class SetSurrogateProductDbrDefaultsDto {
   @ApiProperty({ type: SurrogateProductDbrDto })
   @IsDefined()

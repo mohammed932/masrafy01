@@ -12,6 +12,7 @@ import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/widgets/buttons/masrafy_gradient_button.dart';
+import 'package:app/core/widgets/chips/masrafy_optional_tag.dart';
 import 'package:app/core/widgets/buttons/masrafy_square_icon_button.dart';
 import 'package:app/core/widgets/cards/masrafy_partner_bank_heading.dart';
 import 'package:app/core/widgets/common/masrafy_back_title_header.dart';

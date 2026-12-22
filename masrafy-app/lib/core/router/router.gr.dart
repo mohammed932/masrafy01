@@ -578,6 +578,7 @@ class OfferDocumentsRoute extends _i25.PageRouteInfo<OfferDocumentsRouteArgs> {
     required String applicationId,
     required String bankLabel,
     required List<String> requiredDocuments,
+    List<String> optionalDocuments = const [],
     List<_i25.PageRouteInfo>? children,
   }) : super(
          OfferDocumentsRoute.name,
@@ -586,6 +587,7 @@ class OfferDocumentsRoute extends _i25.PageRouteInfo<OfferDocumentsRouteArgs> {
            applicationId: applicationId,
            bankLabel: bankLabel,
            requiredDocuments: requiredDocuments,
+           optionalDocuments: optionalDocuments,
          ),
          initialChildren: children,
        );
@@ -601,6 +603,7 @@ class OfferDocumentsRoute extends _i25.PageRouteInfo<OfferDocumentsRouteArgs> {
         applicationId: args.applicationId,
         bankLabel: args.bankLabel,
         requiredDocuments: args.requiredDocuments,
+        optionalDocuments: args.optionalDocuments,
       );
     },
   );
@@ -612,6 +615,7 @@ class OfferDocumentsRouteArgs {
     required this.applicationId,
     required this.bankLabel,
     required this.requiredDocuments,
+    this.optionalDocuments = const [],
   });
 
   final _i26.Key? key;
@@ -622,9 +626,11 @@ class OfferDocumentsRouteArgs {
 
   final List<String> requiredDocuments;
 
+  final List<String> optionalDocuments;
+
   @override
   String toString() {
-    return 'OfferDocumentsRouteArgs{key: $key, applicationId: $applicationId, bankLabel: $bankLabel, requiredDocuments: $requiredDocuments}';
+    return 'OfferDocumentsRouteArgs{key: $key, applicationId: $applicationId, bankLabel: $bankLabel, requiredDocuments: $requiredDocuments, optionalDocuments: $optionalDocuments}';
   }
 }
 

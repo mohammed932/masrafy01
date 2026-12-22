@@ -245,6 +245,8 @@ export interface SimulationMatch {
   figuresUnavailableReason: string | null;
   rejectionReasons: string[];
   requiredDocuments: string[];
+  /** v37.6.0 — documents the bank accepts but does not insist on. */
+  optionalDocuments?: string[];
 }
 
 /** Full money block for one simulated program. Decimal strings, never floats. */
