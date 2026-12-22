@@ -1174,23 +1174,36 @@ async function validateKeyTable(
  * reasons in both locale dictionaries, so this adds no error code.
  */
 export function validateIScoreTiers(
-  tiers: { bands?: readonly IncomeBand[] } | null | undefined,
+  tiers: { bands?: readonly IncomeBand[]; noScorePercent?: string } | null | undefined,
 ): IncomeRuleViolation | undefined {
   if (tiers === null || tiers === undefined) return undefined;
-  return validateBands(
+  const bandsViolation = validateBands(
     { strategy: 'steps', bands: tiers.bands } as IncomeAssumptionConfig,
     'steps',
     {
       bandsRequired: true,
       coverAll: true,
+      // ZERO IS A STATED FIGURE on a multiplier: "this score counts no income". The I-Score
+      // classes on Manage values accept 0, the engine prices it, and a bank overriding those
+      // classes starts from a copy of them — refusing 0 here would make that copy unsaveable.
+      zeroAllowed: true,
     },
   );
+  if (bandsViolation !== undefined) return bandsViolation;
+  // The "No I-Score" row, when the table states one. `key` names it the way the editor does.
+  if (tiers.noScorePercent !== undefined) {
+    const figure = toDecimalOrNull(tiers.noScorePercent);
+    if (figure === null || figure.lessThan(ZERO)) {
+      return { kind: 'incomeInvalid', key: 'no_score', incomeEGP: tiers.noScorePercent };
+    }
+  }
+  return undefined;
 }
 
 function validateBands(
   config: IncomeAssumptionConfig,
   strategy: IncomeAssumptionStrategy,
-  opts: { bandsRequired?: boolean; coverAll?: boolean } = {},
+  opts: { bandsRequired?: boolean; coverAll?: boolean; zeroAllowed?: boolean } = {},
 ): IncomeRuleViolation | undefined {
   const bands = config.bands;
   if (!bands || bands.length === 0) {
@@ -1214,7 +1227,10 @@ function validateBands(
     if (from === null) return { kind: 'bandsInvalid', index, reason: 'edge_not_decimal' };
 
     const income = toDecimalOrNull(band.incomeEGP);
-    if (income === null || income.lessThanOrEqualTo(ZERO)) {
+    if (
+      income === null ||
+      (opts.zeroAllowed ? income.lessThan(ZERO) : income.lessThanOrEqualTo(ZERO))
+    ) {
       return { kind: 'incomeInvalid', index, incomeEGP: band.incomeEGP };
     }
 

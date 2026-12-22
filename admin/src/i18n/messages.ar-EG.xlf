@@ -2332,11 +2332,8 @@
       <trans-unit id="bank_programs.eligibility.dbr_by_employment.note_flat" datatype="html"><source>A figure here wins for that kind of applicant whatever they earn. Leave a row blank and the cap above applies.</source><target>الرقم هنا يسبق غيره لهذا النوع من المتقدمين مهما كان دخله. اترك الصف فارغًا فيُطبَّق الحد بالأعلى.</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.iscore" datatype="html"><source>What each I-Score is worth</source><target>قيمة كل درجة آي-سكور</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.iscore.note_inherited" datatype="html"><source>The product&apos;s tiers apply. A score this table does not raise or lower counts the figure in full.</source><target>تُطبَّق شرائح المنتج. الدرجة التي لا يرفعها هذا الجدول ولا يخفضها تُحسب الرقم بالكامل.</target></trans-unit>
-      <trans-unit id="bank_programs.eligibility.iscore.set_own" datatype="html"><source>Set this bank&apos;s own tiers</source><target>حدِّد شرائح هذا البنك</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.iscore.back_to_product" datatype="html"><source>Back to the product&apos;s tiers</source><target>العودة إلى شرائح المنتج</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.iscore.note_none" datatype="html"><source>Leave it empty and every applicant&apos;s figure counts in full, whatever their score. Type a table only where this bank scores differently.</source><target>اتركه فارغًا فيُحسب رقم كل متقدم بالكامل مهما كانت درجته. اكتب جدولًا فقط حيث يختلف تقييم هذا البنك.</target></trans-unit>
-      <trans-unit id="bank_programs.eligibility.iscore.unit" datatype="html"><source>score</source><target>درجة</target></trans-unit>
-      <trans-unit id="bank_programs.eligibility.iscore.value" datatype="html"><source>Percentage (%)</source><target>النسبة المئوية (%)</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.dbr_by_employment.default_bands" datatype="html"><source>Blank — the income bands above apply.</source><target>فارغ — يُطبَّق جدول شرائح الدخل بالأعلى.</target></trans-unit>
       <trans-unit id="bank_programs.eligibility.dbr_by_employment.default_flat" datatype="html"><source>Blank — the cap above applies.</source><target>فارغ — يُطبَّق الحد بالأعلى.</target></trans-unit>
       <trans-unit id="bank_programs.employment.salaried" datatype="html"><source>Salaried</source><target>موظف براتب</target></trans-unit>
@@ -3824,7 +3821,6 @@
       </trans-unit>
       <trans-unit id="bank_programs.review.iscore" datatype="html"><source>I-Score tiers</source><target>شرائح الآي-سكور</target></trans-unit>
       <trans-unit id="bank_programs.review.iscore_product" datatype="html"><source>The product&apos;s · <x id="count" equiv-text="this.productIScoreTiers().length"/> tiers</source><target>شرائح المنتج · <x id="count" equiv-text="this.productIScoreTiers().length"/> شرائح</target></trans-unit>
-      <trans-unit id="bank_programs.review.iscore_own" datatype="html"><source><x id="count" equiv-text="this.iScoreTiers().length"/> tiers</source><target><x id="count" equiv-text="this.iScoreTiers().length"/> شرائح</target></trans-unit>
       <trans-unit id="bank_programs.review.iscore_none" datatype="html"><source>None — every score counts at 100%</source><target>لا توجد — كل درجة تُحتسب بنسبة 100%</target></trans-unit>
       <trans-unit id="bpd.field.iscore" datatype="html"><source>I-Score tiers</source><target>شرائح الآي-سكور</target></trans-unit>
       <trans-unit id="bpd.iscore.from_product" datatype="html"><source>· the product&apos;s tiers</source><target>· شرائح المنتج</target></trans-unit>
@@ -4911,12 +4907,10 @@ RAV4</target></trans-unit>
       <trans-unit id="lookups.field.rangeTo" datatype="html"><source>Highest score</source><target>أعلى درجة</target></trans-unit>
       <trans-unit id="lookups.field.range.hint" datatype="html"><source> Both ends count: 701 to 750 means a score of 701 and a score of 750 are both in this class. A table already saved on a product or a bank program keeps its own ranges. </source><target>الطرفين محسوبين: من 701 إلى 750 يعني إن درجة 701 ودرجة 750 الاتنين في التصنيف ده. أي جدول متحفظ بالفعل على منتج أو برنامج بنك بيحتفظ بنطاقاته.</target></trans-unit>
       <trans-unit id="lookups.field.range.required" datatype="html"><source>Enter a whole score from 0 to 1000.</source><target>اكتب درجة صحيحة من 0 إلى 1000.</target></trans-unit>
-      <trans-unit id="bank_programs.eligibility.iscore.use_classes" datatype="html"><source> Use the standard I-Score classes </source><target>استخدم تصنيفات I-Score القياسية</target></trans-unit>
       <trans-unit id="spd.iscore.use_classes" datatype="html"><source> Use the standard I-Score classes </source><target>استخدم تصنيفات I-Score القياسية</target></trans-unit>
       <trans-unit id="lookups.field.incomePercent" datatype="html"><source>Share of the income counted</source><target>نسبة الدخل المحسوبة</target></trans-unit>
       <trans-unit id="lookups.field.incomePercent.hint" datatype="html"><source> Every bank program that states no I-Score table of its own counts this share of the customer&apos;s income at this score. 100 counts it in full, 0 counts nothing and the program offers no loan. </source><target>كل برنامج بنك مالوش جدول I-Score خاص بيه بيحسب النسبة دي من دخل العميل عند الدرجة دي. 100 يعني الدخل كله، و0 يعني مفيش دخل محسوب والبرنامج مش هيقدّم قرض.</target></trans-unit>
       <trans-unit id="lookups.field.incomePercent.required" datatype="html"><source>Enter a percentage from 0 to 300.</source><target>اكتب نسبة من 0 إلى 300.</target></trans-unit>
-      <trans-unit id="bank_programs.eligibility.iscore.note_shared" datatype="html"><source>Leave it empty and the standard I-Score classes on Manage values apply to this program. Type a table only where this bank scores differently.</source><target>سيبه فاضي وهتتطبق تصنيفات I-Score القياسية من إدارة القيم على البرنامج ده. اكتب جدول بس لو البنك ده بيقيّم بشكل مختلف.</target></trans-unit>
       <trans-unit id="bpd.iscore.from_platform" datatype="html"><source>· the standard I-Score classes</source><target>· تصنيفات I-Score القياسية</target></trans-unit>
       <trans-unit id="spd.iscore.shared_note" datatype="html"><source> Leave it empty and the standard I-Score classes on Manage values apply to every bank selling this product. </source><target>سيبه فاضي وهتتطبق تصنيفات I-Score القياسية من إدارة القيم على كل البنوك اللي بتبيع المنتج ده.</target></trans-unit>
       <trans-unit id="lookups.value.no_score_range" datatype="html"><source>No score given</source><target>لم يتم إدخال تقييم</target></trans-unit>
@@ -6123,6 +6117,25 @@ RAV4</target></trans-unit>
       <trans-unit id="bank_programs.step.issue_car_condition" datatype="html"><source>Say whether this program finances new cars, used cars or both before you continue.</source><target>حدّد إن كان هذا البرنامج يموّل السيارات الجديدة أو المستعملة أو كليهما قبل المتابعة.</target></trans-unit>
       <trans-unit id="bank_detail.program.car_any" datatype="html"><source>New &amp; used cars</source><target>سيارات جديدة ومستعملة</target></trans-unit>
       <trans-unit id="sim.rule_car_condition" datatype="html"><source>Finances the other kind of car (new / used)</source><target>يموّل النوع الآخر من السيارات (جديدة / مستعملة)</target></trans-unit>
+      <trans-unit id="iscore_table.col_class" datatype="html"><source>I-Score class</source><target>تصنيف I-Score</target></trans-unit>
+      <trans-unit id="iscore_table.col_range" datatype="html"><source>Scores</source><target>الدرجات</target></trans-unit>
+      <trans-unit id="iscore_table.col_percent" datatype="html"><source>Income counted</source><target>الدخل المحتسب</target></trans-unit>
+      <trans-unit id="iscore_table.no_score_range" datatype="html"><source>No score reported</source><target>لا توجد درجة</target></trans-unit>
+      <trans-unit id="iscore_table.default_was" datatype="html"><source>Default <x id="INTERPOLATION" equiv-text="{{ row.base }}"/>%</source><target>الافتراضي <x id="INTERPOLATION" equiv-text="{{ row.base }}"/>%</target></trans-unit>
+      <trans-unit id="iscore_table.percent_invalid" datatype="html"><source> Enter a percentage from 0 to 300. </source><target>اكتب نسبة من 0 إلى 300.</target></trans-unit>
+      <trans-unit id="iscore_table.default_note" datatype="html"><source>Default: <x id="pct" equiv-text="row.base"/>%</source><target>الافتراضي: <x id="pct" equiv-text="row.base"/>%</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.note_no_classes" datatype="html"><source> The I-Score classes on Manage values are missing or incomplete, so every score counts in full. Complete them on Manage values first. </source><target>تصنيفات I-Score في إدارة القيم ناقصة أو غير موجودة، لذلك تُحتسب كل درجة بالكامل. أكملها في إدارة القيم أولًا.</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.note_classes" datatype="html"><source>These are the I-Score classes on Manage values, and this program quotes them. Override them only where this bank counts a score differently.</source><target>هذه تصنيفات I-Score في إدارة القيم، وهذا البرنامج يُسعِّر بها. خصِّصها فقط حيث يحتسب هذا البنك الدرجة بشكل مختلف.</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.override" datatype="html"><source> Override for this bank </source><target>تخصيص لهذا البنك</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.note_own" datatype="html"><source> This bank&apos;s own figures. The classes and their scores cannot change here, and nothing typed here changes Manage values. </source><target>نسب هذا البنك الخاصة. لا يمكن تغيير التصنيفات ودرجاتها هنا، ولا يغيّر أي شيء تكتبه هنا إدارة القيم.</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.off_classes" datatype="html"><source> This bank&apos;s table was cut on other score ranges than these classes. Type each figure again, or go back to the defaults. </source><target>جدول هذا البنك مقسّم على نطاقات درجات غير هذه التصنيفات. اكتب كل نسبة من جديد، أو عُد إلى القيم الافتراضية.</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.back_to_classes" datatype="html"><source> Back to the Manage values figures </source><target>العودة إلى نسب إدارة القيم</target></trans-unit>
+      <trans-unit id="bank_programs.review.iscore_overridden" datatype="html"><source>Overridden for this bank</source><target>مخصّصة لهذا البنك</target></trans-unit>
+      <trans-unit id="bank_programs.review.iscore_platform" datatype="html"><source>The I-Score classes on Manage values</source><target>تصنيفات I-Score في إدارة القيم</target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.tier" datatype="html"><source>Tier <x id="n" equiv-text="index + 1"/></source><target>الشريحة <x id="n" equiv-text="index + 1"/></target></trans-unit>
+      <trans-unit id="bank_programs.eligibility.iscore.no_score" datatype="html"><source>No I-Score</source><target>لا يوجد I-Score</target></trans-unit>
+      <trans-unit id="bpd.iscore.no_score" datatype="html"><source>No I-Score → <x id="pct" equiv-text="this.n(noScore)"/>%</source><target>لا يوجد I-Score ← <x id="pct" equiv-text="this.n(noScore)"/>%</target></trans-unit>
+      <trans-unit id="bpd.iscore.from_program" datatype="html"><source>· overridden for this bank</source><target>· مخصّصة لهذا البنك</target></trans-unit>
     </body>
   </file>
 </xliff>

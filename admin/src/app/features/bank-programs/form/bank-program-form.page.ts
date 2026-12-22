@@ -101,6 +101,7 @@ import {
   type StepFigures,
   registryFacts,
   type CarCondition,
+  type IScoreTiers,
 } from '../bank-programs.types';
 import { IncomeAssumptionSectionComponent } from '@shared/income-rule/income-assumption-section.component';
 import {
@@ -120,6 +121,7 @@ import { catalogRuleIsProductBacked, catalogRuleOf } from '@shared/income-rule/c
 import { nameChangeLoss, type NameChangeLoss } from './name-change-losses';
 import {
   bandsToRelock,
+  sameRanges,
   slotShapes,
   slotsMissingDefault,
   withAllDefaults,
@@ -127,7 +129,17 @@ import {
   type SlotDefault,
 } from '@shared/income-rule/catalog-defaults';
 import { gateTitleFor } from '@shared/income-rule/gate-labels';
-import { I_SCORE_CLASS_TYPE, bandsFromIScoreClasses } from '@shared/income-rule/iscore-classes';
+import {
+  I_SCORE_CLASS_TYPE,
+  iScoreClassRows,
+  type IScoreClassRow,
+} from '@shared/income-rule/iscore-classes';
+import {
+  IScoreTableComponent,
+  isIScorePercent,
+  type IScoreTableChange,
+  type IScoreTableRow,
+} from '@shared/income-rule/iscore-table.component';
 import { LookupsApiService } from '@features/lookups/lookups.api.service';
 import {
   filledWayIds,
@@ -146,10 +158,7 @@ import {
   type StepId,
 } from './wizard-step-plan';
 import { FigureFieldComponent } from '@shared/income-rule/figure-field.component';
-import {
-  IncomeBandsEditorComponent,
-  incomeBandsErrorFor,
-} from '@shared/income-rule/income-bands-editor.component';
+import { IncomeBandsEditorComponent } from '@shared/income-rule/income-bands-editor.component';
 import { BanksApiService } from '../../banks/banks.api.service';
 import { followsCatalogName, type PickedNameLabels } from './friendly-name-seed';
 import { newProgramDefaults } from './new-program-defaults';
@@ -444,6 +453,7 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
     NzSwitchModule,
     FigureFieldComponent,
     IncomeBandsEditorComponent,
+    IScoreTableComponent,
     IncomeBasisCardsComponent,
     IncomeAssumptionSectionComponent,
     FactGridEditorComponent,
@@ -2387,76 +2397,94 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                     <h3 class="dbr-bands-title" i18n="@@bank_programs.eligibility.iscore">
                       What each I-Score is worth
                     </h3>
-                    <!-- THREE STATES, because two would be a lie. Blank with a product table
-                         behind it is not "this bank does not score" — it is quoting the
-                         product's tiers, and the engine reads them there. So both directions
-                         are offered as what they are rather than as an empty box and a full
-                         one: taking a copy stops following the product, and giving it back is
-                         the only way to follow again. Neither is left to be inferred from
-                         typing. -->
-                    @if (iScoreInherits()) {
-                      <p class="dbr-emp-note">
-                        <ng-container i18n="@@bank_programs.eligibility.iscore.note_inherited"
-                          >The product's tiers apply. A score this table does not raise or lower
-                          counts the figure in full.</ng-container
-                        >
-                      </p>
-                      <p class="take-default-line">
-                        <button
-                          type="button"
-                          class="take-default"
-                          (click)="stateOwnIScoreTiers()"
-                          i18n="@@bank_programs.eligibility.iscore.set_own"
-                        >
-                          Set this bank's own tiers
-                        </button>
-                      </p>
-                    } @else if (iScoreInheritable()) {
-                      <p class="take-default-line">
-                        <button
-                          type="button"
-                          class="take-default"
-                          (click)="backToProductIScoreTiers()"
-                          i18n="@@bank_programs.eligibility.iscore.back_to_product"
-                        >
-                          Back to the product's tiers
-                        </button>
+                    <!-- THE ROWS ARE THE I-SCORE CLASSES ON MANAGE VALUES -- or the product's
+                         tiers, when the product behind this program states some -- and only the
+                         percentage beside each one is ever this bank's. No row is added,
+                         removed or re-cut here: which score ranges exist is a platform fact. An
+                         override is a COPY of the classes carrying this bank's figures, and
+                         Manage values itself is never written from this screen.
+
+                         Two states, each offered as what it is. Following the defaults, the
+                         table is the fact the engine quotes and a button takes a copy; on a
+                         copy, every figure is a box and a link gives the table back. A new
+                         program starts on the first, so it quotes the classes as they stand. -->
+                    @if (iScoreBaseRows().length === 0) {
+                      <p
+                        class="dbr-emp-note"
+                        i18n="@@bank_programs.eligibility.iscore.note_no_classes"
+                      >
+                        The I-Score classes on Manage values are missing or incomplete, so every
+                        score counts in full. Complete them on Manage values first.
                       </p>
                     } @else {
-                      <p class="dbr-emp-note">
-                        <!-- v30.4.0: empty no longer means "counts in full". It means the SHARED
-                             table — the I-Score classes on Manage values — applies. -->
-                        <ng-container i18n="@@bank_programs.eligibility.iscore.note_shared"
-                          >Leave it empty and the standard I-Score classes on Manage values apply to
-                          this program. Type a table only where this bank scores
-                          differently.</ng-container
-                        >
-                      </p>
+                      @if (iScoreInherits()) {
+                        <p class="dbr-emp-note">
+                          @if (iScoreBaseSource() === 'product') {
+                            <ng-container i18n="@@bank_programs.eligibility.iscore.note_inherited"
+                              >The product's tiers apply. A score this table does not raise or lower
+                              counts the figure in full.</ng-container
+                            >
+                          } @else {
+                            <ng-container i18n="@@bank_programs.eligibility.iscore.note_classes"
+                              >These are the I-Score classes on Manage values, and this program
+                              quotes them. Override them only where this bank counts a score
+                              differently.</ng-container
+                            >
+                          }
+                        </p>
+                        <p class="take-default-line">
+                          <button
+                            type="button"
+                            class="take-default"
+                            (click)="stateOwnIScoreTiers()"
+                            i18n="@@bank_programs.eligibility.iscore.override"
+                          >
+                            Override for this bank
+                          </button>
+                        </p>
+                      } @else {
+                        <p class="dbr-emp-note" i18n="@@bank_programs.eligibility.iscore.note_own">
+                          This bank's own figures. The classes and their scores cannot change here,
+                          and nothing typed here changes Manage values.
+                        </p>
+                        @if (iScoreOffClasses()) {
+                          <p
+                            class="dbr-emp-note"
+                            role="status"
+                            i18n="@@bank_programs.eligibility.iscore.off_classes"
+                          >
+                            This bank's table was cut on other score ranges than these classes. Type
+                            each figure again, or go back to the defaults.
+                          </p>
+                        }
+                        <p class="take-default-line">
+                          @if (iScoreBaseSource() === 'product') {
+                            <button
+                              type="button"
+                              class="take-default"
+                              (click)="backToIScoreDefaults()"
+                              i18n="@@bank_programs.eligibility.iscore.back_to_product"
+                            >
+                              Back to the product's tiers
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="take-default"
+                              (click)="backToIScoreDefaults()"
+                              i18n="@@bank_programs.eligibility.iscore.back_to_classes"
+                            >
+                              Back to the Manage values figures
+                            </button>
+                          }
+                        </p>
+                      }
+                      <app-iscore-table
+                        [rows]="iScoreRows()"
+                        [inherited]="iScoreInherits()"
+                        (valueChange)="setIScoreFigure($event)"
+                      ></app-iscore-table>
                     }
-                    @if (!iScoreInherits() && iScoreClassBands().length > 0) {
-                      <!-- The six bureau classes from Manage values, as a starting table: one
-                           row per class at 100%, so pressing it moves no figure until the
-                           operator types this bank's factors. -->
-                      <p class="take-default-line">
-                        <button
-                          type="button"
-                          class="take-default"
-                          (click)="useIScoreClasses()"
-                          i18n="@@bank_programs.eligibility.iscore.use_classes"
-                        >
-                          Use the standard I-Score classes
-                        </button>
-                      </p>
-                    }
-                    <app-income-bands-editor
-                      [bands]="iScoreTiers()"
-                      (bandsChange)="setIScoreTiers($event)"
-                      [unit]="iScoreRangeUnit"
-                      [valueLabel]="iScoreValueLabel"
-                      [lockedEdges]="iScoreLockedEdges()"
-                      [inherited]="iScoreInherits()"
-                      [coverAll]="true"
-                    ></app-income-bands-editor>
                   </div>
 
                   <!-- The narrowest cap of the four, and the one that beats the other three —
@@ -6095,15 +6123,13 @@ export class BankProgramFormPage implements OnInit {
                 },
               ]
             : []),
-          // Every program type, like the editor it reads back: blank is a real answer
-          // (every score at 100%), and a table followed off the product is said to be one.
+          // Every program type, like the card it reads back: whose table the program quotes,
+          // said in words — the defaults (the product's or Manage values'), or this bank's own.
+          // An override equal to the defaults is saved as none, so it is reported as the
+          // defaults too.
           {
             label: $localize`:@@bank_programs.review.iscore:I-Score tiers`,
-            value: this.iScoreInherits()
-              ? $localize`:@@bank_programs.review.iscore_product:The product's · ${this.productIScoreTiers().length}:count: tiers`
-              : this.iScoreTiers().length > 0
-                ? $localize`:@@bank_programs.review.iscore_own:${this.iScoreTiers().length}:count: tiers`
-                : $localize`:@@bank_programs.review.iscore_none:None — every score counts at 100%`,
+            value: this.iScoreReviewText(),
           },
         ],
       },
@@ -6953,101 +6979,178 @@ export class BankProgramFormPage implements OnInit {
 
   /**
    * THIS BANK's I-Score tiers — the share of the worked-out figure it counts at each bureau
-   * score. Empty = it states none, and the product's apply (or 100% when neither does).
+   * score. Empty = it states none, and the defaults apply: the product's tiers when the product
+   * states some, else the I-Score classes on Manage values.
+   *
+   * When it states some they are an OVERRIDE of those defaults: always cut on the defaults'
+   * own ranges (`setIScoreFigure` writes the rows' edges, never typed ones), so the only thing
+   * a bank ever says here is a percentage per class.
    *
    * A signal rather than a form control, exactly like `dbrBands` above and for the same
-   * reason: the bands editor owns its own row-level validation and emits whole lists, and a
-   * `FormArray` of range rows would be a second statement of what the rows are.
+   * reason: the table owns its own row-level validation and emits single figures.
    */
   readonly iScoreTiers = signal<IncomeBand[]>([]);
 
   /**
-   * The RANGE column's unit is a SCORE, not money — this is the one band table on the
-   * platform whose edges are not EGP, and unlabelled it reads as pounds like every other
-   * range on every other screen.
+   * This bank's "No I-Score" figure — the share counted when the applicant gave no score.
+   * `''` while it states none. Stored beside the bands as `noScorePercent`; without it an
+   * override would quietly count a blank score at 100% where Manage values says 85.
    */
-  protected readonly iScoreRangeUnit = $localize`:@@bank_programs.eligibility.iscore.unit:score`;
-  protected readonly iScoreValueLabel = $localize`:@@bank_programs.eligibility.iscore.value:Percentage (%)`;
+  readonly iScoreNoScorePercent = signal<string>('');
 
-  /** The tiers this program would read if it stated none. */
+  /** The tiers the product states, when this program's catalog name sells one. */
   readonly productIScoreTiers = computed<IncomeBand[]>(
     () => this.catalogRule()?.surrogateProduct?.iScoreDefaults?.bands ?? [],
   );
 
-  /** Could this program read a table if it stated none? */
+  /** Does the product behind this program state a table of its own? */
   readonly iScoreInheritable = computed<boolean>(() => this.productIScoreTiers().length > 0);
 
+  /** The I-Score classes on Manage values, as rows — loaded once, `[]` if unreachable. */
+  protected readonly iScoreClasses = signal<IScoreClassRow[]>([]);
+
   /**
-   * Is it reading the product's right now — i.e. has this bank stated nothing?
+   * Whose table this program quotes while it states none — the server's own order
+   * (`effectiveIScoreTiers`): the product's, else the shared classes. `null` when neither is
+   * there to quote, and then every score counts in full.
+   */
+  readonly iScoreBaseSource = computed<'product' | 'platform' | null>(() => {
+    if (this.iScoreInheritable()) return 'product';
+    return this.iScoreClasses().length > 0 ? 'platform' : null;
+  });
+
+  /** The rows of the table: the defaults, one per class, each with its default figure. */
+  readonly iScoreBaseRows = computed<IScoreClassRow[]>(() => {
+    const source = this.iScoreBaseSource();
+    if (source === 'platform') return this.iScoreClasses();
+    if (source !== 'product') return [];
+    const product = this.catalogRule()?.surrogateProduct?.iScoreDefaults ?? null;
+    return tierRowsFor(product?.bands ?? [], product?.noScorePercent ?? null, this.iScoreClasses());
+  });
+
+  /**
+   * Is it following the defaults right now — i.e. has this bank stated nothing?
    *
    * Reads the SIGNAL and not the stored row, so the card follows the operator's two verbs
    * immediately rather than after a save, exactly as `tenorInherits` below does.
    */
   readonly iScoreInherits = computed<boolean>(
-    () => this.iScoreInheritable() && this.iScoreTiers().length === 0,
+    () => this.iScoreBaseRows().length > 0 && this.iScoreTiers().length === 0,
   );
+
+  /** The rows on screen, each carrying this bank's figure matched BY RANGE, never by position. */
+  readonly iScoreRows = computed<IScoreTableRow[]>(() => {
+    const own = new Map(this.iScoreTiers().map((band) => [bandEdgeKey(band), band.incomeEGP]));
+    return this.iScoreBaseRows().map((row) => ({
+      key: row.key,
+      label: row.label,
+      range: row.range,
+      base: row.percent,
+      value:
+        row.band === null ? this.iScoreNoScorePercent() : (own.get(bandEdgeKey(row.band)) ?? ''),
+    }));
+  });
 
   /**
-   * The RANGES are the product's and only the percentages are this bank's, when a product
-   * states a table. A bank re-cutting the score bands would be a second opinion about what
-   * a bureau score means, which is a platform fact — so the edges lock and the value column
-   * does not (the same bargain `lockedBandsFor` strikes in the rule editor).
-   *
-   * `null` when no product states one: then the bank is authoring the whole table.
+   * A stored table cut on other ranges than the rows on screen — typed before the ranges were
+   * locked, or the classes re-cut on Manage values since. Its figures cannot be placed on the
+   * rows, so the card says so rather than quietly showing the defaults in their place.
    */
-  readonly iScoreLockedEdges = computed<IncomeBand[] | null>(() =>
-    this.iScoreInheritable() ? this.productIScoreTiers() : null,
-  );
+  readonly iScoreOffClasses = computed<boolean>(() => {
+    const own = this.iScoreTiers();
+    if (own.length === 0) return false;
+    const base = this.iScoreBaseRows().flatMap((row) => (row.band === null ? [] : [row.band]));
+    return base.length > 0 && !sameRanges(own, base);
+  });
 
-  /** Take a copy of the product's tiers for this bank to edit. */
+  /**
+   * Does the override say exactly what the defaults say? Then it is no override, and the save
+   * sends nothing — so the program goes on following Manage values (or the product) instead of
+   * freezing a copy of them nobody changed.
+   */
+  readonly iScoreMatchesDefaults = computed<boolean>(() => {
+    if (this.iScoreTiers().length === 0 || this.iScoreOffClasses()) return false;
+    const rows = this.iScoreRows();
+    return (
+      rows.length > 0 &&
+      rows.every((row) => isIScorePercent(row.value) && Number(row.value) === Number(row.base))
+    );
+  });
+
+  /** The review step's line for the I-Score card. */
+  private iScoreReviewText(): string {
+    const own = this.iScoreTiers().length > 0 && !this.iScoreMatchesDefaults();
+    if (own) return $localize`:@@bank_programs.review.iscore_overridden:Overridden for this bank`;
+    switch (this.iScoreBaseSource()) {
+      case 'product':
+        return $localize`:@@bank_programs.review.iscore_product:The product's · ${this.productIScoreTiers().length}:count: tiers`;
+      case 'platform':
+        return $localize`:@@bank_programs.review.iscore_platform:The I-Score classes on Manage values`;
+      default:
+        return $localize`:@@bank_programs.review.iscore_none:None — every score counts at 100%`;
+    }
+  }
+
+  /** Take a copy of the defaults for this bank to override. */
   protected stateOwnIScoreTiers(): void {
-    const source = this.productIScoreTiers();
-    if (source.length === 0) return;
-    // A COPY, deliberately: from here the bank states its own and stops following the
-    // product, which is what the operator asked for by pressing the button.
-    this.iScoreTiers.set(source.map((band) => ({ ...band })));
+    const rows = this.iScoreBaseRows();
+    if (rows.length === 0) return;
+    // A COPY, deliberately: from here the bank states its own figures, which is what the
+    // operator asked for by pressing the button. The ranges are the rows' and stay so.
+    this.iScoreTiers.set(
+      rows.flatMap((row) => (row.band === null ? [] : [{ ...row.band, incomeEGP: row.percent }])),
+    );
+    this.iScoreNoScorePercent.set(rows.find((row) => row.band === null)?.percent ?? '');
     this.form.markAsDirty();
   }
 
-  /** Give the table back, so the product's applies again. */
-  protected backToProductIScoreTiers(): void {
+  /** Give the table back, so the defaults apply again. */
+  protected backToIScoreDefaults(): void {
     // EMPTIED, not stored as an empty array: the save omits the key entirely when this is
-    // empty, and an absent key is what makes the product's table apply.
+    // empty, and an absent key is what makes the defaults apply.
     this.iScoreTiers.set([]);
+    this.iScoreNoScorePercent.set('');
     this.form.markAsDirty();
   }
 
-  protected setIScoreTiers(bands: IncomeBand[]): void {
+  /** One figure typed: the whole table is rewritten on the rows' own ranges. */
+  protected setIScoreFigure(change: IScoreTableChange): void {
+    const shown = this.iScoreRows();
+    const bands: IncomeBand[] = [];
+    this.iScoreBaseRows().forEach((row, index) => {
+      if (row.band === null) {
+        if (row.key === change.key) this.iScoreNoScorePercent.set(change.value);
+        return;
+      }
+      const value = row.key === change.key ? change.value : (shown[index]?.value ?? '');
+      bands.push({ ...row.band, incomeEGP: value });
+    });
     this.iScoreTiers.set(bands);
     this.form.markAsDirty();
   }
 
-  /** The I-Score classes on Manage values, as a table — loaded once, `[]` if unreachable. */
-  protected readonly iScoreClassBands = signal<IncomeBand[]>([]);
-
-  /** Replace the table with the standard classes at 100% — see `bandsFromIScoreClasses`. */
-  protected useIScoreClasses(): void {
-    const bands = this.iScoreClassBands();
-    if (bands.length === 0) return;
-    this.iScoreTiers.set(bands.map((band) => ({ ...band })));
-    this.form.markAsDirty();
+  /**
+   * What the save sends for the tiers: nothing while the program follows the defaults (or its
+   * override says exactly what they say), else the bands with the "No I-Score" figure.
+   */
+  private iScoreTiersPayload(): IScoreTiers | null {
+    const bands = this.iScoreTiers();
+    if (bands.length === 0 || this.iScoreMatchesDefaults()) return null;
+    const noScore = this.iScoreNoScorePercent().trim();
+    return { bands, ...(noScore !== '' ? { noScorePercent: noScore } : {}) };
   }
 
   /**
-   * Does the table on screen have a shape error? Gates Continue and Save.
+   * Does the table on screen have a blank or out-of-range figure? Gates Continue and Save.
    *
    * The lesson of v26.2.0's defect 2, applied here from the start: judging only whether a
    * table HAS rows left Continue enabled with the editor's own error on screen and the
-   * server's refusal arriving three steps later.
+   * server's refusal arriving three steps later. Coverage needs no check: the rows are the
+   * defaults' ranges, which cover every score.
    */
   readonly iScoreTiersError = computed<boolean>(() => {
-    const bands = this.iScoreTiers();
-    if (bands.length === 0) return false;
-    // `coverAll`, and this is the one table on the platform that asks for it. Everywhere else
-    // a value past the end is `no_matching_band`, a stated reason the customer is told; on a
-    // MULTIPLIER a gap would hand that score a 100% nobody typed. Mirrors the server's own
-    // `validateIScoreTiers`, which is what actually refuses the save.
-    return incomeBandsErrorFor(bands, { coverAll: true }) !== null;
+    if (this.iScoreTiers().length === 0 || this.iScoreBaseRows().length === 0) return false;
+    return this.iScoreRows().some((row) => !isIScorePercent(row.value));
   });
 
   readonly productTenor = computed<TenorDefaults | null>(
@@ -8091,12 +8194,14 @@ export class BankProgramFormPage implements OnInit {
   }
 
   ngOnInit(): void {
-    // The I-Score classes, for the "standard classes" button. A failure hides the button and
-    // nothing else: the table is still typed by hand exactly as before.
+    // The I-Score classes on Manage values: the rows of the I-Score card and the figures a
+    // program quotes until it overrides them. A failure leaves the card saying the classes are
+    // missing, and a stored override is saved back untouched.
+    const isAr = document.documentElement.lang.startsWith('ar');
     this.lookupsApi
       .list(I_SCORE_CLASS_TYPE)
-      .then((rows) => this.iScoreClassBands.set(bandsFromIScoreClasses(rows)))
-      .catch(() => this.iScoreClassBands.set([]));
+      .then((rows) => this.iScoreClasses.set(iScoreClassRows(rows, isAr)))
+      .catch(() => this.iScoreClasses.set([]));
 
     this.enums.preload([
       'transfer_type',
@@ -8592,6 +8697,8 @@ export class BankProgramFormPage implements OnInit {
     // the request would carry the other one — empty.
     const shape = incomeMethodShape(ia.strategy, this.incomeFacts());
     const scalarValue = ia.scalar.value;
+    // On both branches below; `null` while the program follows the defaults.
+    const iScoreTiers = this.iScoreTiersPayload();
 
     // A program on CATALOG amounts sends the proof, the policy, and no figures. The
     // server strips them anyway, but sending the pre-filled copy would make the request
@@ -8623,7 +8730,7 @@ export class BankProgramFormPage implements OnInit {
         // tables. OMITTED when empty rather than sent as `null` or `[]` — the program PUT is
         // a full replacement, so absent already IS the clear, and absent is what makes the
         // product's tiers apply again.
-        ...(this.iScoreTiers().length > 0 ? { iScoreTiers: { bands: this.iScoreTiers() } } : {}),
+        ...(iScoreTiers !== null ? { iScoreTiers } : {}),
       };
     }
 
@@ -8636,7 +8743,7 @@ export class BankProgramFormPage implements OnInit {
       // See the `catalog` branch above. NOT gated on `shape`, unlike the three policy fields
       // there: a payslip program's shape is `none` and it is exactly the program this row was
       // built to reach.
-      ...(this.iScoreTiers().length > 0 ? { iScoreTiers: { bands: this.iScoreTiers() } } : {}),
+      ...(iScoreTiers !== null ? { iScoreTiers } : {}),
       // A step pipeline sends ONLY its figures. The steps, gates and output belong to the
       // catalog name and are merged in on every read — sending a copy would make the link a
       // one-time copy, and the server strips them anyway.
@@ -9039,6 +9146,7 @@ export class BankProgramFormPage implements OnInit {
     this.iScoreTiers.set(
       (initial.incomeAssumption?.iScoreTiers?.bands ?? []).map((band) => ({ ...band })),
     );
+    this.iScoreNoScorePercent.set(initial.incomeAssumption?.iScoreTiers?.noScorePercent ?? '');
     this.dbrByEmployment.set({ ...(initial.eligibility.dbrCapPercentByEmploymentType ?? {}) });
     this.setArr('eligibility.acceptedEmploymentTypes', initial.eligibility.acceptedEmploymentTypes);
     this.setArr('eligibility.acceptedTransferTypes', initial.eligibility.acceptedTransferTypes);
@@ -9296,3 +9404,48 @@ const EMPLOYMENT_BUCKET_LABELS: Readonly<Record<string, () => string>> = {
   self_employed: () => $localize`:@@bank_programs.employment.self_employed:Self-employed`,
   retired: () => $localize`:@@bank_programs.employment.retired:Retired`,
 };
+
+/** Two bands are the same range when both edges match — trimmed, since the boxes are text. */
+function bandEdgeKey(band: IncomeBand): string {
+  return `${(band.fromInclusive ?? '').trim()}→${(band.toExclusive ?? '').trim()}`;
+}
+
+/**
+ * A product's I-Score tiers as rows of the I-Score card. A tier starting where a Manage values
+ * class starts carries that class's name; any other is named by its place.
+ */
+function tierRowsFor(
+  bands: readonly IncomeBand[],
+  noScorePercent: string | null,
+  classes: readonly IScoreClassRow[],
+): IScoreClassRow[] {
+  const classAt = new Map(
+    classes.flatMap((cls) => (cls.band === null ? [] : [[cls.band.fromInclusive, cls.label]])),
+  );
+  const rows: IScoreClassRow[] = bands.map((band, index) => {
+    const from = band.fromInclusive;
+    const to = band.toExclusive;
+    const top = to === null ? null : Number(to) - 1;
+    return {
+      key: `tier-${from}`,
+      label:
+        classAt.get(from) ??
+        $localize`:@@bank_programs.eligibility.iscore.tier:Tier ${index + 1}:n:`,
+      range: top === null || !Number.isFinite(top) ? `${from}+` : `${from}–${top}`,
+      band: { ...band },
+      percent: band.incomeEGP,
+    };
+  });
+  if (noScorePercent === null || noScorePercent.trim() === '') return rows;
+  const noScore = classes.find((cls) => cls.band === null);
+  return [
+    {
+      key: 'no_score',
+      label: noScore?.label ?? $localize`:@@bank_programs.eligibility.iscore.no_score:No I-Score`,
+      range: null,
+      band: null,
+      percent: noScorePercent,
+    },
+    ...rows,
+  ];
+}

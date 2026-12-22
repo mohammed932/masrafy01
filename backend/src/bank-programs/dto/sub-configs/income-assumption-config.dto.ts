@@ -109,6 +109,18 @@ export class IScoreTiersDto {
   @ValidateNested({ each: true })
   @Type(() => IncomeBandDto)
   bands!: IncomeBandDto[];
+
+  /**
+   * The percentage counted when the applicant gave NO score — the "No I-Score" class. A bank
+   * program that overrides the I-Score classes on Manage values carries this row with the
+   * rest; without it an override would silently count a blank score at 100%. Optional, and
+   * `>= 0` is decided in `validateIScoreTiers` with the rest of the table.
+   */
+  @ApiPropertyOptional({ example: '85', type: String })
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_STRING, { message: 'noScorePercent must be a decimal string' })
+  noScorePercent?: string;
 }
 
 /** The single number a scalar method applies, plus the unit it is applied in. */

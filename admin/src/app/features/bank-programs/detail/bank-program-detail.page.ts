@@ -411,6 +411,10 @@ import { CAR_FIGURE_LABEL, CAR_FIGURE_UNIT, carBandText, carExceptionSentence } 
                         <span class="quiet" i18n="@@bpd.iscore.from_platform"
                           >· the standard I-Score classes</span
                         >
+                      } @else {
+                        <span class="quiet" i18n="@@bpd.iscore.from_program"
+                          >· overridden for this bank</span
+                        >
                       }
                     </dd>
                   } @else {
@@ -1527,15 +1531,28 @@ export class BankProgramDetailPage {
     // Last, like the server: the I-Score classes on Manage values (v30.4.0).
     const platform = p.platformIScoreTiers?.bands ?? [];
     const source = own.length > 0 ? 'program' : product.length > 0 ? 'product' : 'platform';
+    const table =
+      source === 'program'
+        ? p.incomeAssumption.iScoreTiers
+        : source === 'product'
+          ? p.productIScoreTiers
+          : p.platformIScoreTiers;
     const bands = source === 'program' ? own : source === 'product' ? product : platform;
     if (bands.length === 0) return null;
+    // The "No I-Score" figure first, as Manage values lists it, when the table states one.
+    const noScore = table?.noScorePercent;
     return {
       source,
-      rows: bands.map((band) =>
-        band.toExclusive === null
-          ? $localize`:@@bpd.iscore.tier_open:from ${band.fromInclusive}:from: → ${band.incomeEGP}:pct:%`
-          : `${band.fromInclusive}–${band.toExclusive} → ${this.n(band.incomeEGP)}%`,
-      ),
+      rows: [
+        ...(noScore !== undefined && noScore !== ''
+          ? [$localize`:@@bpd.iscore.no_score:No I-Score → ${this.n(noScore)}:pct:%`]
+          : []),
+        ...bands.map((band) =>
+          band.toExclusive === null
+            ? $localize`:@@bpd.iscore.tier_open:from ${band.fromInclusive}:from: → ${band.incomeEGP}:pct:%`
+            : `${band.fromInclusive}–${band.toExclusive} → ${this.n(band.incomeEGP)}%`,
+        ),
+      ],
     };
   }
 

@@ -1518,6 +1518,12 @@ export const I_SCORE_FACT_KEY = 'i_score';
  */
 export interface IScoreTiers {
   bands: IncomeBand[];
+  /**
+   * The percentage a blank score counts — the "No I-Score" class. The shared table states it
+   * (the class with no range on Manage values), and a bank program that overrides the classes
+   * states it with the rest. Absent = a blank score counts 100%.
+   */
+  noScorePercent?: string;
 }
 
 /** A surrogate product's own workspace: the calculation, and everything reachable from it. */

@@ -221,6 +221,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-19 v37.4.1 — a bank program's I-Score table is the Manage values classes (new programs follow them); "Override for this bank" copies them and only the percentages change (no add / remove / re-cut), "No I-Score" included (`iScoreTiers.noScorePercent`); 0% allowed on I-Score tables; Manage values untouched.
+
 - 2026-12-18 v37.4.0 — the app wears the "Fresh" design system (Mist page, navy text, Bank-blue actions, Manrope + IBM Plex Sans Arabic, flat headers, glass cards) and moves (staggered entrances, press-scale, count-ups, sweeping bars); constitution Principle VIII still names `#0869C3`.
 
 - 2026-12-19 v37.3.2 — the bank-program wizard shows only what changes an offer: employment types, transfer types (no-payslip), the bank's own names, variable-rate note, late fee, payoffs, life-insurance-mandatory, notes and the retired DBR row are off the form (stored values kept); the 'none'-transfer safety check is payslip-only.
