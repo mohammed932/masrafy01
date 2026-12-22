@@ -126,6 +126,32 @@ export interface EnumerationRow {
   updatedAt: string;
 }
 
+/** Why the server would refuse a delete — the error code it would answer, as data. */
+export interface DeleteBlocker {
+  code: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface NestedDeleteImpact {
+  id: string;
+  type: string;
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  /** What is filed under it, per list, at every depth. */
+  nested: { type: string; count: number }[];
+  blocker: DeleteBlocker | null;
+}
+
+export interface LevelDeleteImpact {
+  key: string;
+  /** The list and every list filed under it, nearest first, with their value counts. */
+  levels: { key: string; labelAr: string; labelEn: string; values: number }[];
+  /** The live questions whose answers those lists are — switched off with them. */
+  questions: { code: string; labelAr: string; labelEn: string }[];
+  blocker: DeleteBlocker | null;
+}
+
 export interface EnumerationTypeSummary {
   type: string;
   total: number;
@@ -391,6 +417,48 @@ export class LookupsApiService {
    */
   async remove(id: string): Promise<void> {
     await firstValueFrom(this.http.delete<SuccessEnvelope<{ id: string }>>(`${this.base}/${id}`));
+  }
+
+  /**
+   * What deleting a value WITH everything filed under it would remove, and the first reason
+   * the server would refuse (`blocker`, as data) — read before the car list's dialog confirms.
+   */
+  async nestedDeleteImpact(id: string): Promise<NestedDeleteImpact> {
+    const res = await firstValueFrom(
+      this.http.get<SuccessEnvelope<NestedDeleteImpact>>(`${this.base}/${id}/delete-impact`),
+    );
+    return res.data;
+  }
+
+  /** Delete a value and every value filed under it, at any depth (a brand with its models). */
+  async removeWithNested(id: string): Promise<{ removed: number }> {
+    const res = await firstValueFrom(
+      this.http.delete<SuccessEnvelope<{ removed: number }>>(`${this.base}/${id}/with-nested`),
+    );
+    return res.data;
+  }
+
+  /** What deleting a list with every list filed under it would remove, and the refusal. */
+  async levelDeleteImpact(key: string): Promise<LevelDeleteImpact> {
+    const res = await firstValueFrom(
+      this.http.get<SuccessEnvelope<LevelDeleteImpact>>(
+        `${this.base}/types/${encodeURIComponent(key)}/delete-impact`,
+      ),
+    );
+    return res.data;
+  }
+
+  /**
+   * Delete a list, every list filed under it, their values, and switch off the questions
+   * they are the answers of — the car list's "Delete level".
+   */
+  async removeLevel(key: string): Promise<{ levels: number; values: number }> {
+    const res = await firstValueFrom(
+      this.http.delete<SuccessEnvelope<{ levels: number; values: number }>>(
+        `${this.base}/types/${encodeURIComponent(key)}/with-nested`,
+      ),
+    );
+    return res.data;
   }
 
   /**

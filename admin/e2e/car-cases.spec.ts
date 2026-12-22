@@ -55,16 +55,26 @@ test('car list: browse, add a brand, remove it', async ({ page, request }) => {
   await expect(brands.getByText('Mercedes-Benz')).toBeVisible();
   await brands.getByRole('searchbox').fill('');
 
-  await brands.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.locator('#clNameEn').fill(brand);
-  await page.locator('app-form-drawer').getByRole('button', { name: 'Add', exact: true }).click();
-  await brands.getByRole('searchbox').fill('TESTING Brand');
-  await expect(brands.getByText(brand)).toBeVisible();
+  // Added in place (v37.7.0): type, Enter — the field stays for the next one.
+  const add = brands.getByRole('textbox', { name: 'Add to Brand…' });
+  await add.fill(brand);
+  await add.press('Enter');
+  await expect(brands.locator('.cl__label', { hasText: brand })).toBeVisible();
+  await expect(add).toHaveValue('');
   expect(await overflowX(page)).toBe(0);
 
-  await brands.getByRole('button', { name: `Remove ${brand}` }).click();
-  await page.locator('.ant-modal-confirm').getByRole('button', { name: 'Remove' }).click();
-  await expect(brands.getByText(brand)).toHaveCount(0);
+  // Found from the header: the columns open down to it.
+  await page.getByRole('searchbox', { name: 'Find a car' }).fill('TESTING Brand');
+  await page.locator('nz-auto-option', { hasText: brand }).click();
+  await expect(page.locator('.cl-path')).toContainText(brand);
+
+  // Deleted from its menu; the dialog says what goes before it confirms.
+  await brands.getByRole('button', { name: `Actions for ${brand}` }).click();
+  await page.locator('.ant-dropdown-menu-item-danger', { hasText: 'Delete…' }).click();
+  const dialog = page.locator('app-car-list-delete-dialog');
+  await expect(dialog.getByRole('heading', { name: `Delete ${brand}?` })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(brands.locator('.cl__label', { hasText: brand })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -2713,7 +2713,8 @@ export class PostgresPlatformEnumerationsRepository
           : undefined,
       },
     });
-    if (input.categories?.includes('car' as LoanCategory)) await tickCarQuestions(this.prisma, [row.id]);
+    if (input.categories?.includes('car' as LoanCategory))
+      await tickCarQuestions(this.prisma, [row.id]);
     return toEnumerationRow(row);
   }
 

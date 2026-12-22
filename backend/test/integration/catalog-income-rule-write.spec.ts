@@ -78,7 +78,8 @@ function makeService(state: CatalogState) {
   const audit = { create: vi.fn(async () => undefined) };
   const service = new BankProgramsService(
     {} as never,
-    {} as never,
+    // The response lists which bank programs follow the name's debt-burden figures (v37.7.0).
+    { dbrSourcesUnderName: async () => [] } as never,
     audit as never,
     enums as never,
     { asksByProduct: async () => new Map() } as never,

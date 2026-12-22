@@ -221,6 +221,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-23 v37.7.0 — `/car-list` is one workspace (path bar, "Find a car" across every level, inline add, ⋯ menus, keyboard across columns) and the admin deletes any nested list: a level with every level under it, or a value with everything filed under it (`…/with-nested` + `…/delete-impact`); refused, with the reason, on the top level or where a bank program prices on it.
+
 - 2026-12-23 v37.6.1 — the Program catalog's Surrogate panel shows a loan-type chip only where a no-payslip product is sold (`surrogateCategories` on the board, from live rows, not hardcoded); Mortgage / Business Loan chips gone while nothing sells there.
 
 - 2026-12-23 v37.6.0 — a bank program's documents are Required or Optional (`optionalDocuments` on `bank_program` + `bank_offer`, migration `20261222110000`): the wizard has a Required | Optional switch per document; the app tags optional ones and sends once the required ones are in; no quote moves.

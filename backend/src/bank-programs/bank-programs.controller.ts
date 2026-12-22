@@ -278,7 +278,7 @@ export class BankProgramsController {
     description:
       'The flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
       'self_employed / retired) for every bank program selling this product. MIRRORED ' +
-      "(v37.7.0): each program under a linked name that follows the catalog (`dbrSource = " +
+      '(v37.7.0): each program under a linked name that follows the catalog (`dbrSource = ' +
       "'catalog'`) is rewritten to these figures in the same save, so a change moves their " +
       'live quotes; a program on its own figures is never written.',
   })

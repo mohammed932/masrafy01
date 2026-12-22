@@ -419,9 +419,9 @@ interface DefIssue {
                   <p class="dbr-sub" i18n="@@bank_programs.form.dbr.sub">
                     Share of monthly income that may go to instalments.
                   </p>
-                  <p class="dbr-sub" i18n="@@ps.dbr_starts">
-                    Each new bank program for this product starts from these figures. The bank can
-                    change them.
+                  <p class="dbr-sub" i18n="@@ps.dbr_follows">
+                    Every bank program selling this product follows these figures unless the bank
+                    overrides them on its own program. An override never changes them here.
                   </p>
                 </header>
 
@@ -439,8 +439,8 @@ interface DefIssue {
                     [placeholder]="dbrDash"
                   />
                   @if (dbrCap() === '') {
-                    <p class="dbr-need" i18n="@@ps.dbr_need">
-                      Required. Every bank program for this product starts from it.
+                    <p class="dbr-need" i18n="@@dbr_caps.need">
+                      Required. Every bank program that follows the catalog takes it.
                     </p>
                   } @else {
                     <p class="dbr-hint" i18n="@@bank_programs.field.dbr_cap.hint">
@@ -1594,10 +1594,11 @@ export class ProductStudioPage {
   // --- debt burden ---------------------------------------------------------------
   //
   // REQUIRED (operator's call): a product with a calculation does not save without a flat cap.
-  // The DBR caps every NEW bank program for this product starts from
+  // The program catalog's DBR caps for every name selling this product
   // (`surrogateProduct.dbrDefaults`): the flat cap and one per kind of applicant, under the
-  // bank program's own field names. COPIED into the bank form on a create, never read at
-  // quote time, so saving here moves no live quote.
+  // bank program's own field names. MIRRORED (v37.7.0): saving here rewrites every bank
+  // program under those names that follows the catalog, so it moves their live quotes; a
+  // program the bank has overridden is never written.
 
   /** The bank's underwriting buckets — the same three the bank program's card lists. */
   protected readonly employmentBuckets = ['salaried', 'self_employed', 'retired'] as const;

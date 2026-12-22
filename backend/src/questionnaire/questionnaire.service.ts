@@ -810,7 +810,15 @@ export class QuestionnaireService {
   async retireListQuestions(
     ids: readonly string[],
     actor: string,
-    opts: { dryRun?: boolean } = {},
+    opts: {
+      dryRun?: boolean;
+      /**
+       * The facts deleted with the level BEFORE its questions go. On the dry run they are still
+       * bound, so the ratchet's "a fact's question switched off" for one of them is not a
+       * refusal the real run would meet.
+       */
+      factKeysGoing?: readonly string[];
+    } = {},
   ): Promise<void> {
     if (ids.length === 0) return;
     const wanted = new Set(ids);
@@ -830,11 +838,15 @@ export class QuestionnaireService {
           questionEn: question.questionEn,
         });
       }
-      await this.contract?.assertWrite({
-        kind: 'question',
-        questionId: question.id,
-        patch: { isActive: false },
-      });
+      try {
+        await this.contract?.assertWrite({
+          kind: 'question',
+          questionId: question.id,
+          patch: { isActive: false },
+        });
+      } catch (err) {
+        if (!onlyFactsGoing(err, new Set(opts.factKeysGoing ?? []))) throw err;
+      }
     }
     if (opts.dryRun === true) return;
     for (const question of going) await this.repo.updateQuestion(question.id, { isActive: false });
@@ -2217,4 +2229,21 @@ function countServed(snapshot: unknown): { total: number; required: number; code
     required: questions.filter((q) => q.isRequired === true).length,
     codes: questions.map((q) => String(q.code)),
   };
+}
+
+/**
+ * Whether a refusal is ONLY "a fact's question switched off" for facts the caller deletes
+ * first (a car-list level's, v37.7.0) — then the real run, facts gone, would not meet it.
+ */
+function onlyFactsGoing(err: unknown, going: ReadonlySet<string>): boolean {
+  if (going.size === 0 || !(err instanceof DomainException)) return false;
+  if (err.code !== ERROR_CODES.ENGINE_INPUT_WOULD_BREAK) return false;
+  const violations = (err.meta?.['violations'] ?? []) as { rule?: unknown; factKey?: unknown }[];
+  return (
+    violations.length > 0 &&
+    violations.every(
+      (v) =>
+        v.rule === 'fact_question_off' && typeof v.factKey === 'string' && going.has(v.factKey),
+    )
+  );
 }

@@ -4489,8 +4489,6 @@
       <trans-unit id="cars.title" datatype="html"><source>Car list</source><target>قائمة السيارات</target></trans-unit>
       <trans-unit id="cars.subtitle" datatype="html"><source>Countries, their brands and their models. The app shows only the brands of the country the customer picks, and only the models of the brand. A bank prices any of them on its program&apos;s Cases.</source><target>الدول وماركاتها وطرازاتها. يعرض التطبيق ماركات الدولة التي يختارها العميل فقط، وطرازات الماركة فقط. يسعّر البنك أيًا منها في «الحالات» على برنامجه.</target></trans-unit>
       <trans-unit id="cars.paste" datatype="html"><source>Paste a list</source><target>الصق قائمة</target></trans-unit>
-      <trans-unit id="cars.rename" datatype="html"><source>Rename</source><target>إعادة تسمية</target></trans-unit>
-      <trans-unit id="cars.remove" datatype="html"><source>Remove</source><target>حذف</target></trans-unit>
       <trans-unit id="cars.save" datatype="html"><source>Save</source><target>حفظ</target></trans-unit>
       <trans-unit id="cars.add_submit" datatype="html"><source>Add</source><target>أضف</target></trans-unit>
       <trans-unit id="cars.name_en" datatype="html"><source>Name in English</source><target>الاسم بالإنجليزية</target></trans-unit>
@@ -4517,22 +4515,16 @@ RAV4</target></trans-unit>
       <trans-unit id="cars.pick_brand" datatype="html"><source>Pick a brand to see its models.</source><target>اختر ماركة لعرض طرازاتها.</target></trans-unit>
       <trans-unit id="cars.empty_models" datatype="html"><source>No models here yet. Add the first one.</source><target>لا توجد طرازات هنا بعد. أضف أول طراز.</target></trans-unit>
       <trans-unit id="cars.add_model" datatype="html"><source>+ Add model</source><target>+ أضف طرازًا</target></trans-unit>
-      <trans-unit id="cars.rename_aria" datatype="html"><source>Rename <x id="NAME" equiv-text="this.primary(row)"/></source><target>إعادة تسمية <x id="NAME" equiv-text="this.primary(row)"/></target></trans-unit>
-      <trans-unit id="cars.remove_aria" datatype="html"><source>Remove <x id="NAME" equiv-text="this.primary(row)"/></source><target>حذف <x id="NAME" equiv-text="this.primary(row)"/></target></trans-unit>
       <trans-unit id="cars.level_country" datatype="html"><source>country</source><target>دولة</target></trans-unit>
       <trans-unit id="cars.level_brand" datatype="html"><source>brand</source><target>ماركة</target></trans-unit>
       <trans-unit id="cars.level_model" datatype="html"><source>model</source><target>طراز</target></trans-unit>
       <trans-unit id="cars.sheet_rename" datatype="html"><source>Rename the <x id="WHAT" equiv-text="what"/></source><target>إعادة تسمية: <x id="WHAT" equiv-text="what"/></target></trans-unit>
       <trans-unit id="cars.sheet_paste" datatype="html"><source>Paste <x id="WHAT" equiv-text="what"/> names</source><target>الصق أسماء (<x id="WHAT" equiv-text="what"/>)</target></trans-unit>
-      <trans-unit id="cars.sheet_add" datatype="html"><source>Add a <x id="WHAT" equiv-text="what"/></source><target>أضف: <x id="WHAT" equiv-text="what"/></target></trans-unit>
       <trans-unit id="cars.sheet_under_country" datatype="html"><source>Filed under <x id="COUNTRY" equiv-text="c"/></source><target>تحت <x id="COUNTRY" equiv-text="c"/></target></trans-unit>
       <trans-unit id="cars.sheet_under_brand" datatype="html"><source>Filed under <x id="BRAND" equiv-text="b"/></source><target>تحت <x id="BRAND" equiv-text="b"/></target></trans-unit>
       <trans-unit id="cars.paste_count" datatype="html"><source><x id="N" equiv-text="n"/> to add</source><target><x id="N" equiv-text="n"/> للإضافة</target></trans-unit>
       <trans-unit id="cars.pasted" datatype="html"><source><x id="N" equiv-text="res.created"/> added, <x id="M" equiv-text="res.skipped"/> already there.</source><target>أُضيف <x id="N" equiv-text="res.created"/>، و<x id="M" equiv-text="res.skipped"/> موجود من قبل.</target></trans-unit>
       <trans-unit id="cars.saved" datatype="html"><source>Saved.</source><target>تم الحفظ.</target></trans-unit>
-      <trans-unit id="cars.remove_title" datatype="html"><source>Remove <x id="NAME" equiv-text="name"/>?</source><target>حذف <x id="NAME" equiv-text="name"/>؟</target></trans-unit>
-      <trans-unit id="cars.remove_has_kids" datatype="html"><source>Move or remove the <x id="N" equiv-text="kids"/> under it first.</source><target>انقل أو احذف العناصر (<x id="N" equiv-text="kids"/>) التي تحتها أولًا.</target></trans-unit>
-      <trans-unit id="cars.remove_body" datatype="html"><source>Customers can no longer pick it. A bank case that names it stops matching.</source><target>لن يستطيع العملاء اختياره. والحالة التي تذكره في أي بنك لن تنطبق بعد ذلك.</target></trans-unit>
       <trans-unit id="cars.cancel" datatype="html"><source>Cancel</source><target>إلغاء</target></trans-unit>
       <trans-unit id="sim.detail.case" datatype="html"><source>Priced by</source><target>التسعير من</target></trans-unit>
       <trans-unit id="sim.detail.case_n" datatype="html"><source>This bank&apos;s case <x id="INTERPOLATION" equiv-text="{{ f.appliedCaseNumber }}"/></source><target>الحالة <x id="INTERPOLATION" equiv-text="{{ f.appliedCaseNumber }}"/> لهذا البنك</target></trans-unit>
@@ -4553,8 +4545,7 @@ RAV4</target></trans-unit>
       <trans-unit id="np.loan_type_hint" datatype="html"><source>
               Where the catalog lists it. Auto products also set the money most banks lend on.
             </source><target>مكان ظهوره في الكتالوج. منتجات السيارات تحدد أيضًا الأرقام التي تُقرض بها معظم البنوك.</target></trans-unit>
-      <trans-unit id="cars.subtitle_levels" datatype="html"><source>The car&apos;s details, each level filed under the one before it: country, brand, model and any level you add. The app shows only what is filed under the customer&apos;s pick, and a bank prices any of them on its program&apos;s Cases.</source><target>تفاصيل السيارة، كل مستوى تحت الذي قبله: البلد والماركة والطراز وأي مستوى تضيفه. يعرض التطبيق ما يقع تحت اختيار العميل فقط، ويسعّر البنك أيًا منها في «الحالات» على برنامجه.</target></trans-unit>
-      <trans-unit id="cars.add" datatype="html"><source>Add</source><target>أضف</target></trans-unit>
+      <trans-unit id="cars.subtitle_levels" datatype="html"><source>Each level is filed under the one before it: category, brand, model and any level you add. Customers see only what is filed under their pick, and a bank prices any level on its program&apos;s Cases.</source><target>كل مستوى مُدرج تحت المستوى الذي قبله: الفئة والماركة والطراز وأي مستوى تضيفه. لا يرى العملاء إلا ما هو مُدرج تحت اختيارهم، ويسعّر البنك أي مستوى في «الحالات» على برنامجه.</target></trans-unit>
       <trans-unit id="cars.add_level" datatype="html"><source>Add a level</source><target>أضف مستوى</target></trans-unit>
       <trans-unit id="cars.level_hint" datatype="html"><source>What the level holds, e.g. Trim. Customers are asked it once it holds two values.</source><target>ما يحمله المستوى، مثل الفئة. يُسأل العميل عنه عندما يحمل قيمتين.</target></trans-unit>
       <trans-unit id="cars.paste_placeholder_generic" datatype="html"><source>Corolla
@@ -4567,6 +4558,45 @@ RAV4</target></trans-unit>
       <trans-unit id="cars.no_match" datatype="html"><source>Nothing matches that search.</source><target>لا شيء يطابق هذا البحث.</target></trans-unit>
       <trans-unit id="cars.unasked" datatype="html"><source>Customers are asked this once it holds two values.</source><target>يُسأل العملاء عن هذا عندما يحمل قيمتين.</target></trans-unit>
       <trans-unit id="cars.under" datatype="html"><source>Under <x id="NAME" equiv-text="parentName"/></source><target>تحت <x id="NAME" equiv-text="parentName"/></target></trans-unit>
+      <trans-unit id="cars.path_none" datatype="html"><source>Pick a value to open what is filed under it.</source><target>اختر قيمة لعرض ما تحتها.</target></trans-unit>
+      <trans-unit id="cars.find_label" datatype="html"><source>Find a car</source><target>ابحث عن سيارة</target></trans-unit>
+      <trans-unit id="cars.find_placeholder" datatype="html"><source>Find a car…</source><target>ابحث عن سيارة…</target></trans-unit>
+      <trans-unit id="cars.find_none" datatype="html"><source>No car by that name. Check the spelling, or add it in its column.</source><target>لا توجد سيارة بهذا الاسم. راجع الكتابة، أو أضفها في عمودها.</target></trans-unit>
+      <trans-unit id="cars.edit" datatype="html"><source>Edit</source><target>تعديل</target></trans-unit>
+      <trans-unit id="cars.delete" datatype="html"><source>Delete…</source><target>حذف…</target></trans-unit>
+      <trans-unit id="cars.rename_level" datatype="html"><source>Rename level</source><target>إعادة تسمية المستوى</target></trans-unit>
+      <trans-unit id="cars.delete_level" datatype="html"><source>Delete level…</source><target>حذف المستوى…</target></trans-unit>
+      <trans-unit id="cars.root_value" datatype="html"><source>The first level stays as it is: bank tables key on its values.</source><target>المستوى الأول يبقى كما هو: جداول البنوك مبنية على قيمه.</target></trans-unit>
+      <trans-unit id="cars.root_level" datatype="html"><source>The first level can&apos;t be deleted: bank tables key on it.</source><target>لا يمكن حذف المستوى الأول: جداول البنوك مبنية عليه.</target></trans-unit>
+      <trans-unit id="cars.add_hint" datatype="html"><source>Enter to add · “English | عربي” for both names</source><target>Enter للإضافة · «English | عربي» للاسمين</target></trans-unit>
+      <trans-unit id="cars.level_rename_hint" datatype="html"><source>The name of the column here. The question customers see is worded on the Questions screen.</source><target>اسم العمود هنا. صياغة السؤال الذي يراه العملاء تُعدَّل من شاشة الأسئلة.</target></trans-unit>
+      <trans-unit id="cars.totals" datatype="html"><source><x id="N" equiv-text="values"/> values across <x id="L" equiv-text="levels"/> levels</source><target><x id="N" equiv-text="values"/> قيمة في <x id="L" equiv-text="levels"/> مستويات</target></trans-unit>
+      <trans-unit id="cars.top_level" datatype="html"><source>Top level</source><target>المستوى الأعلى</target></trans-unit>
+      <trans-unit id="cars.count_aria" datatype="html"><source><x id="N" equiv-text="total"/> in <x id="LEVEL" equiv-text="title"/></source><target><x id="N" equiv-text="total"/> في <x id="LEVEL" equiv-text="title"/></target></trans-unit>
+      <trans-unit id="cars.level_menu_aria" datatype="html"><source><x id="LEVEL" equiv-text="title"/> level actions</source><target>إجراءات مستوى <x id="LEVEL" equiv-text="title"/></target></trans-unit>
+      <trans-unit id="cars.add_to" datatype="html"><source>Add to <x id="LEVEL" equiv-text="title"/>…</source><target>أضف إلى <x id="LEVEL" equiv-text="title"/>…</target></trans-unit>
+      <trans-unit id="cars.actions_aria" datatype="html"><source>Actions for <x id="NAME" equiv-text="this.primary(row)"/></source><target>إجراءات <x id="NAME" equiv-text="this.primary(row)"/></target></trans-unit>
+      <trans-unit id="cars.added" datatype="html"><source><x id="NAME" equiv-text="this.primary(created)"/> added.</source><target>أُضيف <x id="NAME" equiv-text="this.primary(created)"/>.</target></trans-unit>
+      <trans-unit id="cars.deleted" datatype="html"><source><x id="NAME" equiv-text="data.name"/> deleted.</source><target>حُذف <x id="NAME" equiv-text="data.name"/>.</target></trans-unit>
+      <trans-unit id="cars.del.level_title" datatype="html"><source>Delete the <x id="NAME" equiv-text="this.data.name"/> level?</source><target>حذف مستوى <x id="NAME" equiv-text="this.data.name"/>؟</target></trans-unit>
+      <trans-unit id="cars.del.value_title" datatype="html"><source>Delete <x id="NAME" equiv-text="this.data.name"/>?</source><target>حذف <x id="NAME" equiv-text="this.data.name"/>؟</target></trans-unit>
+      <trans-unit id="cars.del.checking" datatype="html"><source>Checking what goes with it…</source><target>جارٍ التحقق مما سيُحذف معه…</target></trans-unit>
+      <trans-unit id="cars.del.blocked" datatype="html"><source>It can&apos;t be deleted yet.</source><target>لا يمكن حذفه بعد.</target></trans-unit>
+      <trans-unit id="cars.del.level_lead" datatype="html"><source>These lists go, with every value in them:</source><target>ستُحذف هذه القوائم بكل قيمها:</target></trans-unit>
+      <trans-unit id="cars.del.value_lead" datatype="html"><source>Everything filed under it goes too:</source><target>وسيُحذف كل ما تحته أيضًا:</target></trans-unit>
+      <trans-unit id="cars.del.questions_lead" datatype="html"><source>Customers stop being asked:</source><target>ولن يُسأل العملاء بعد الآن:</target></trans-unit>
+      <trans-unit id="cars.del.consequence_one" datatype="html"><source>Customers can no longer pick it, and a bank case that names it stops matching. This can&apos;t be undone.</source><target>لن يستطيع العملاء اختياره، والحالة التي تذكره في أي بنك لن تنطبق بعد ذلك. لا يمكن التراجع عن هذا.</target></trans-unit>
+      <trans-unit id="cars.del.consequence" datatype="html"><source>Customers can no longer pick them, and a bank case that names one stops matching. This can&apos;t be undone.</source><target>لن يستطيع العملاء اختيارها، والحالة التي تذكر أيًا منها في أي بنك لن تنطبق بعد ذلك. لا يمكن التراجع عن هذا.</target></trans-unit>
+      <trans-unit id="cars.del.type" datatype="html"><source>Type <x id="NAME" equiv-text="this.data.name"/> to confirm</source><target>اكتب <x id="NAME" equiv-text="this.data.name"/> للتأكيد</target></trans-unit>
+      <trans-unit id="cars.del.close" datatype="html"><source>Close</source><target>إغلاق</target></trans-unit>
+      <trans-unit id="cars.del.cta_level" datatype="html"><source>Delete level</source><target>حذف المستوى</target></trans-unit>
+      <trans-unit id="cars.del.cta_value_n" datatype="html"><source>Delete with <x id="N" equiv-text="this.fmt(n)"/> under it</source><target>حذف مع <x id="N" equiv-text="this.fmt(n)"/> تحته</target></trans-unit>
+      <trans-unit id="cars.del.cta_value" datatype="html"><source>Delete</source><target>حذف</target></trans-unit>
+      <trans-unit id="cars.del.why_banks" datatype="html"><source>Banks price on its answer — <x id="N" equiv-text="n"/> rule(s) on the programs below read it. Take those rules off first, then delete it.</source><target>البنوك تسعّر على إجابته — <x id="N" equiv-text="n"/> قاعدة في البرامج أدناه تقرؤها. أزِل هذه القواعد أولًا، ثم احذفه.</target></trans-unit>
+      <trans-unit id="cars.del.why_root" datatype="html"><source>This is the first level of the car list: bank tables key on it, so it stays. You can rename it.</source><target>هذا هو المستوى الأول في قائمة السيارات: جداول البنوك مبنية عليه، لذا يبقى. يمكنك إعادة تسميته.</target></trans-unit>
+      <trans-unit id="cars.del.why_min" datatype="html"><source><x id="LEVEL" equiv-text="name"/> would be left with <x id="N" equiv-text="left"/> value(s), and customers need at least two to choose from. Add more there first, or delete that level.</source><target>سيبقى في <x id="LEVEL" equiv-text="name"/> <x id="N" equiv-text="left"/> قيمة فقط، والعملاء يحتاجون قيمتين على الأقل للاختيار. أضف المزيد هناك أولًا، أو احذف ذلك المستوى.</target></trans-unit>
+      <trans-unit id="cars.del.why_gated" datatype="html"><source>Another question is shown depending on this answer. Change when that question is asked first.</source><target>هناك سؤال آخر يظهر بحسب هذه الإجابة. غيِّر متى يُسأل ذلك السؤال أولًا.</target></trans-unit>
+      <trans-unit id="cars.del.why_engine" datatype="html"><source>The loan engine reads this answer to price offers, so its question can&apos;t be switched off.</source><target>محرك القروض يقرأ هذه الإجابة لتسعير العروض، لذا لا يمكن إيقاف سؤالها.</target></trans-unit>
       <trans-unit id="cars.search" datatype="html"><source>Search</source><target>بحث</target></trans-unit>
       <trans-unit id="cars.add_level_note" datatype="html"><source>Filed under <x id="NAME" equiv-text="name"/>, e.g. a trim under each model.</source><target>تحت <x id="NAME" equiv-text="name"/>، مثل فئة تحت كل طراز.</target></trans-unit>
       <trans-unit id="cars.sheet_under" datatype="html"><source>Filed under <x id="NAME" equiv-text="name"/></source><target>تحت <x id="NAME" equiv-text="name"/></target></trans-unit>
@@ -6146,6 +6176,26 @@ RAV4</target></trans-unit>
       <trans-unit id="app.detail.selected.docs_optional" datatype="html"><source>Optional documents</source><target>مستندات اختيارية</target></trans-unit>
       <trans-unit id="sim.detail.docs_optional" datatype="html"><source>Optional documents</source><target>المستندات الاختيارية</target></trans-unit>
       <trans-unit id="bank_programs.review.documents" datatype="html"><source>Required documents</source><target>المستندات المطلوبة</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.back_to_catalog" datatype="html"><source> Back to the program catalog's figures </source><target>العودة إلى أرقام كتالوج البرامج</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.bands_dropped" datatype="html"><source> This program also caps by income. Going back to the catalog's figures drops those income caps. </source><target>يحدّ هذا البرنامج أيضًا حسب الدخل. العودة إلى أرقام الكتالوج تُلغي حدود الدخل هذه.</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.follows" datatype="html"><source> These are the program catalog's figures for <x id="INTERPOLATION" equiv-text="{{ catalogNameLabel() }}"/>, and this program follows them: a change there changes this program too. </source><target>هذه أرقام كتالوج البرامج لـ <x id="INTERPOLATION" equiv-text="{{ catalogNameLabel() }}"/>، وهذا البرنامج يتبعها: أي تغيير هناك يغيّر هذا البرنامج أيضًا.</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.no_catalog" datatype="html"><source> The program catalog states no debt burden for <x id="INTERPOLATION" equiv-text="{{ catalogNameLabel() }}"/> yet, so these figures are this bank's own. </source><target>لم يحدد كتالوج البرامج عبء الدين لـ <x id="INTERPOLATION" equiv-text="{{ catalogNameLabel() }}"/> بعد، لذا هذه الأرقام خاصة بهذا البنك.</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.open_catalog" datatype="html"><source>Open in the program catalog</source><target>فتح في كتالوج البرامج</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.own" datatype="html"><source> This bank's own figures. Nothing typed here changes the program catalog, which states <x id="INTERPOLATION" equiv-text="{{ cat.dbrCapPercent }}"/>% for <x id="INTERPOLATION_1" equiv-text="{{ catalogNameLabel() }}"/>. </source><target>أرقام هذا البنك الخاصة. لا شيء يُكتب هنا يغيّر كتالوج البرامج، الذي يحدد <x id="INTERPOLATION" equiv-text="{{ cat.dbrCapPercent }}"/>% لـ <x id="INTERPOLATION_1" equiv-text="{{ catalogNameLabel() }}"/>.</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.set_in_catalog" datatype="html"><source>Set it in the program catalog</source><target>حدّده في كتالوج البرامج</target></trans-unit>
+      <trans-unit id="bank_programs.review.dbr_catalog" datatype="html"><source><x id="cap" equiv-text="pct(v.eligibility.dbrCapPercent)"/> · from the program catalog</source><target><x id="cap" equiv-text="pct(v.eligibility.dbrCapPercent)"/> · من كتالوج البرامج</target></trans-unit>
+      <trans-unit id="bpd.dbr.catalog" datatype="html"><source>from the program catalog</source><target>من كتالوج البرامج</target></trans-unit>
+      <trans-unit id="dbr_caps.need" datatype="html"><source> Required. Every bank program that follows the catalog takes it. </source><target>مطلوب. يأخذه كل برنامج بنكي يتبع الكتالوج.</target></trans-unit>
+      <trans-unit id="pnd.dbr_follow_note" datatype="html"><source> Every bank program under this name follows these figures unless the bank overrides them on its own program. An override never changes them here. </source><target>كل برنامج بنكي تحت هذا الاسم يتبع هذه الأرقام ما لم يخصّصها البنك في برنامجه. التخصيص لا يغيّرها هنا أبدًا.</target></trans-unit>
+      <trans-unit id="pnd.dbr_on_product" datatype="html"><source> This name sells the no-payslip product <x id="INTERPOLATION" equiv-text="{{ productName(product) }}"/>, so its debt burden is set on the product, and every bank program under this name follows it there. </source><target>هذا الاسم يبيع منتج بدون إثبات دخل <x id="INTERPOLATION" equiv-text="{{ productName(product) }}"/>، لذا يُحدَّد عبء الدين على المنتج، وكل برنامج بنكي تحت هذا الاسم يتبعه هناك.</target></trans-unit>
+      <trans-unit id="pnd.dbr_open_product" datatype="html"><source>Open the product</source><target>فتح المنتج</target></trans-unit>
+      <trans-unit id="pnd.dbr_readers" datatype="html"><source>Bank programs following these figures: <x id="FOLLOWING" equiv-text="following"/> · with their own: <x id="OWN" equiv-text="own"/></source><target>برامج بنكية تتبع هذه الأرقام: <x id="FOLLOWING" equiv-text="following"/> · بأرقامها الخاصة: <x id="OWN" equiv-text="own"/></target></trans-unit>
+      <trans-unit id="pnd.dbr_save" datatype="html"><source> Save debt burden </source><target>حفظ عبء الدين</target></trans-unit>
+      <trans-unit id="pnd.dbr_saved" datatype="html"><source>Saved. Bank programs following these figures: <x id="COUNT" equiv-text="moved"/>.</source><target>تم الحفظ. البرامج البنكية التي تتبع هذه الأرقام: <x id="COUNT" equiv-text="moved"/>.</target></trans-unit>
+      <trans-unit id="pnd.step_dbr_cap" datatype="html"><source>The caps every bank program under this name follows, unless the bank overrides them.</source><target>الحدود التي يتبعها كل برنامج بنكي تحت هذا الاسم، ما لم يخصّصها البنك.</target></trans-unit>
+      <trans-unit id="pnd.sub4" datatype="html"><source>Which loan types banks may sell it under, what its applicants are asked, and the debt burden its bank programs follow.</source><target>أنواع القروض التي يمكن للبنوك بيعه تحتها، وما يُسأل عنه المتقدمون، وعبء الدين الذي تتبعه برامجه البنكية.</target></trans-unit>
+      <trans-unit id="ps.dbr_follows" datatype="html"><source> Every bank program selling this product follows these figures unless the bank overrides them on its own program. An override never changes them here. </source><target>كل برنامج بنكي يبيع هذا المنتج يتبع هذه الأرقام ما لم يخصّصها البنك في برنامجه. التخصيص لا يغيّرها هنا أبدًا.</target></trans-unit>
+      <trans-unit id="bank_programs.dbr.override_aria" datatype="html"><source>Override for this bank: debt-burden caps</source><target>تخصيص لهذا البنك: حدود عبء الدين</target></trans-unit>
     </body>
   </file>
 </xliff>

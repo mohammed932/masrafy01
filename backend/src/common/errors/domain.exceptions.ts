@@ -627,6 +627,8 @@ export class EnumerationInUseException extends DomainException {
     /** Total across every surface — what the operator-facing message renders. */
     references: number;
     usedBy: Array<{ source: string; count: number }>;
+    /** What reads it, by code — the bank programmes a car-list level delete names (v37.7.0). */
+    refs?: readonly string[];
   }) {
     super(ERROR_CODES.ENUMERATION_IN_USE, meta);
   }

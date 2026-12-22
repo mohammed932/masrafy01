@@ -1646,7 +1646,8 @@ export class PlatformEnumerationsAdminService {
       }
     }
     const keysByType = new Map<string, string[]>();
-    for (const row of rows) keysByType.set(row.type, [...(keysByType.get(row.type) ?? []), row.key]);
+    for (const row of rows)
+      keysByType.set(row.type, [...(keysByType.get(row.type) ?? []), row.key]);
     for (const [type, keys] of keysByType) {
       if (defs.get(type)?.mirrorQuestionId == null) continue;
       await this.questionnaire.assertMirroredListSurvives(type, keys);
@@ -1695,21 +1696,25 @@ export class PlatformEnumerationsAdminService {
         if (fact.systemOnly) {
           throw new EnumerationSystemOnlyException({ type: fact.type, key: fact.key });
         }
-        const usedBy = ((await this.repo.countReferences(FACT_TYPE, fact.key)) ?? []).filter(
-          (r) => r.count > 0,
-        );
-        if (usedBy.length > 0) {
+        // The readers themselves rather than `countReferences`' tally: the dialog names the
+        // bank programmes, so the admin knows where to take the rule off first.
+        const readers = await this.repo.surrogateFactReaders(fact.key);
+        if (readers.length > 0) {
           throw new EnumerationInUseException({
             type: FACT_TYPE,
             key: fact.key,
-            references: usedBy.reduce((sum, r) => sum + r.count, 0),
-            usedBy,
+            references: readers.length,
+            usedBy: countBy(readers.map((r) => r.source)),
+            refs: [...new Set(readers.map((r) => r.ref))].sort(),
           });
         }
         facts.push(fact);
       }
     }
-    await this.questionnaire.retireListQuestions([...questionIds], 'dry-run', { dryRun: true });
+    await this.questionnaire.retireListQuestions([...questionIds], 'dry-run', {
+      dryRun: true,
+      factKeysGoing: facts.map((f) => f.key),
+    });
     return facts;
   }
 
@@ -2358,9 +2363,13 @@ function kindsUnder(defs: EnumerationTypeDefinitions, key: string): EnumerationT
 }
 
 function countByType(rows: readonly EnumerationRow[]): { type: string; count: number }[] {
+  return countBy(rows.map((r) => r.type)).map(({ source, count }) => ({ type: source, count }));
+}
+
+function countBy(values: readonly string[]): { source: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (const row of rows) counts.set(row.type, (counts.get(row.type) ?? 0) + 1);
-  return [...counts].map(([type, count]) => ({ type, count }));
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts].map(([source, count]) => ({ source, count }));
 }
 
 function isBuiltinCounted(type: string): boolean {

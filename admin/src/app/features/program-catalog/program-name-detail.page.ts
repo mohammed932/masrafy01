@@ -393,66 +393,68 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
 
                 @if (dbrLoading()) {
                   <div class="loading"><nz-spin nzSimple></nz-spin></div>
-                } @else if (dbrLoadError(); as e) {
+                } @else if (dbrLoadError()) {
                   <p class="stage-warn" role="alert">
                     <span nz-icon nzType="close-circle" nzTheme="outline" aria-hidden="true"></span>
-                    <span>{{ e }}</span>
+                    <span>{{ dbrLoadError() }}</span>
                   </p>
-                } @else if (dbrRule(); as r) {
-                  @if (r.surrogateProduct; as product) {
-                    <p class="stage-sub" i18n="@@pnd.dbr_on_product">
-                      This name sells the no-payslip product {{ productName(product) }}, so its debt
-                      burden is set on the product, and every bank program under this name follows
-                      it there.
-                    </p>
-                    <p>
-                      <a
-                        nz-button
-                        [routerLink]="['/program-catalog/products', product.key]"
-                        [queryParams]="{ step: 3 }"
-                        i18n="@@pnd.dbr_open_product"
-                        >Open the product</a
-                      >
-                    </p>
-                  } @else {
-                    <div class="dbr-card">
-                      <p class="stage-sub" i18n="@@pnd.dbr_follow_note">
-                        Every bank program under this name follows these figures unless the bank
-                        overrides them on its own program. An override never changes them here.
+                } @else {
+                  @if (dbrRule(); as r) {
+                    @if (r.surrogateProduct; as product) {
+                      <p class="stage-sub" i18n="@@pnd.dbr_on_product">
+                        This name sells the no-payslip product {{ productName(product) }}, so its
+                        debt burden is set on the product, and every bank program under this name
+                        follows it there.
                       </p>
-                      <app-dbr-caps
-                        idPrefix="pndDbr"
-                        [cap]="dbrCap()"
-                        [byEmployment]="dbrRows()"
-                        (capChange)="setDbrCap($event)"
-                        (rowChange)="setDbrRow($event.bucket, $event.value)"
-                      />
-                      @if (dbrError(); as e) {
-                        <p class="stage-warn" role="alert">
-                          <span
-                            nz-icon
-                            nzType="close-circle"
-                            nzTheme="outline"
-                            aria-hidden="true"
-                          ></span>
-                          <span>{{ e }}</span>
-                        </p>
-                      }
-                      <div class="dbr-foot">
-                        <p class="dbr-readers" role="status">{{ dbrReadersText(r) }}</p>
-                        <button
+                      <p>
+                        <a
                           nz-button
-                          nzType="primary"
-                          type="button"
-                          [nzLoading]="dbrSaving()"
-                          [disabled]="!dbrDirty() || dbrError() !== null || dbrCap() === ''"
-                          (click)="saveDbr()"
-                          i18n="@@pnd.dbr_save"
+                          [routerLink]="['/program-catalog/products', product.key]"
+                          [queryParams]="{ step: 3 }"
+                          i18n="@@pnd.dbr_open_product"
+                          >Open the product</a
                         >
-                          Save debt burden
-                        </button>
+                      </p>
+                    } @else {
+                      <div class="dbr-card">
+                        <p class="stage-sub" i18n="@@pnd.dbr_follow_note">
+                          Every bank program under this name follows these figures unless the bank
+                          overrides them on its own program. An override never changes them here.
+                        </p>
+                        <app-dbr-caps
+                          idPrefix="pndDbr"
+                          [cap]="dbrCap()"
+                          [byEmployment]="dbrRows()"
+                          (capChange)="setDbrCap($event)"
+                          (rowChange)="setDbrRow($event.bucket, $event.value)"
+                        />
+                        @if (dbrError(); as e) {
+                          <p class="stage-warn" role="alert">
+                            <span
+                              nz-icon
+                              nzType="close-circle"
+                              nzTheme="outline"
+                              aria-hidden="true"
+                            ></span>
+                            <span>{{ e }}</span>
+                          </p>
+                        }
+                        <div class="dbr-foot">
+                          <p class="dbr-readers" role="status">{{ dbrReadersText(r) }}</p>
+                          <button
+                            nz-button
+                            nzType="primary"
+                            type="button"
+                            [nzLoading]="dbrSaving()"
+                            [disabled]="!dbrDirty() || dbrError() !== null || dbrCap() === ''"
+                            (click)="saveDbr()"
+                            i18n="@@pnd.dbr_save"
+                          >
+                            Save debt burden
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    }
                   }
                 }
               </section>
@@ -1587,7 +1589,9 @@ export class ProgramNameDetailPage implements OnInit {
   protected readonly dbrDirty = signal(false);
 
   /** Whether the catalog states a cap for this name — its own, or its product's. */
-  protected readonly dbrStated = computed<boolean>(() => !!this.dbrRule()?.catalogDbr?.dbrCapPercent);
+  protected readonly dbrStated = computed<boolean>(
+    () => !!this.dbrRule()?.catalogDbr?.dbrCapPercent,
+  );
 
   /** The server's own bounds, said before Save: a percentage above 0 and at most 100. */
   protected readonly dbrError = computed<string | null>(() => {
@@ -1658,7 +1662,7 @@ export class ProgramNameDetailPage implements OnInit {
       this.absorbDbr(data);
       const moved = data.dbrPrograms?.following.length ?? 0;
       this.message.success(
-        $localize`:@@pnd.dbr_saved:Saved. ${moved}:COUNT: bank programs follow these figures.`,
+        $localize`:@@pnd.dbr_saved:Saved. Bank programs following these figures: ${moved}:COUNT:.`,
       );
     } catch {
       // The toast interceptor already surfaced the typed code (A22).

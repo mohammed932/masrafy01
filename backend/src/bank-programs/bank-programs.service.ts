@@ -448,9 +448,7 @@ export class BankProgramsService {
     // name mirrors THAT name's caps; under a name whose catalog states none it keeps the
     // source's figures as its own.
     const copiedDbr =
-      dbrSourceOf(source.dbrSource) === 'catalog'
-        ? await this.catalogDbrFor(programNameKey)
-        : null;
+      dbrSourceOf(source.dbrSource) === 'catalog' ? await this.catalogDbrFor(programNameKey) : null;
 
     const program = await this.prisma.$transaction(async (tx) => {
       const created = await this.repo.create(
@@ -2575,7 +2573,9 @@ export class BankProgramsService {
    * The program catalog's debt-burden caps for one name (v37.7.0): the surrogate product's
    * when the name sells one, the name's own otherwise. `null` when that states no flat cap.
    */
-  private async catalogDbrFor(programNameKey: string | null | undefined): Promise<CatalogDbr | null> {
+  private async catalogDbrFor(
+    programNameKey: string | null | undefined,
+  ): Promise<CatalogDbr | null> {
     if (!programNameKey) return null;
     const name = await this.enums.findProgramName(programNameKey);
     if (!name) return null;
@@ -4340,7 +4340,7 @@ function dbrDefaultsFromDto(dto: SetSurrogateProductDbrDefaultsDto): DbrDefaults
   };
 }
 
-/** The debt-burden part of an eligibility blob, for an audit event's before / after. */
+/** The debt-burden part of an eligibility blob, for an audit event's before and after. */
 function dbrPartOf(eligibility: unknown): Record<string, unknown> {
   const e = (eligibility ?? {}) as Record<string, unknown>;
   return {

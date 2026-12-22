@@ -2317,10 +2317,13 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                           this program follows them: a change there changes this program too.
                         </p>
                         <p class="take-default-line">
+                          <!-- Named apart from the I-Score row's button of the same words
+                               further down this card; the visible words stay in the name. -->
                           <button
                             type="button"
                             class="take-default"
                             (click)="overrideCatalogDbr()"
+                            [attr.aria-label]="dbrOverrideAria"
                             i18n="@@bank_programs.eligibility.iscore.override"
                           >
                             Override for this bank
@@ -2336,43 +2339,45 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                             >Open in the program catalog</a
                           >
                         </p>
-                      } @else if (catalogDbr(); as cat) {
-                        <p class="dbr-emp-note" i18n="@@bank_programs.dbr.own">
-                          This bank's own figures. Nothing typed here changes the program catalog,
-                          which states {{ cat.dbrCapPercent }}% for {{ catalogNameLabel() }}.
-                        </p>
-                        @if (dbrBands().length > 0) {
-                          <p class="dbr-emp-note" role="status" i18n="@@bank_programs.dbr.bands_dropped">
-                            This program also caps by income. Going back to the catalog's figures
-                            drops those income caps.
+                      } @else {
+                        @if (catalogDbr(); as cat) {
+                          <p class="dbr-emp-note" i18n="@@bank_programs.dbr.own">
+                            This bank's own figures. Nothing typed here changes the program catalog,
+                            which states {{ cat.dbrCapPercent }}% for {{ catalogNameLabel() }}.
+                          </p>
+                          @if (dbrBands().length > 0) {
+                            <p class="dbr-emp-note" role="status" i18n="@@bank_programs.dbr.bands_dropped">
+                              This program also caps by income. Going back to the catalog's figures
+                              drops those income caps.
+                            </p>
+                          }
+                          <p class="take-default-line">
+                            <button
+                              type="button"
+                              class="take-default"
+                              (click)="followCatalogDbr()"
+                              i18n="@@bank_programs.dbr.back_to_catalog"
+                            >
+                              Back to the program catalog's figures
+                            </button>
+                          </p>
+                        } @else {
+                          <p class="dbr-emp-note" i18n="@@bank_programs.dbr.no_catalog">
+                            The program catalog states no debt burden for {{ catalogNameLabel() }}
+                            yet, so these figures are this bank's own.
+                          </p>
+                          <p class="take-default-line">
+                            <a
+                              class="take-default"
+                              [routerLink]="catalogDbrLink()"
+                              [queryParams]="{ step: 3 }"
+                              target="_blank"
+                              rel="noopener"
+                              i18n="@@bank_programs.dbr.set_in_catalog"
+                              >Set it in the program catalog</a
+                            >
                           </p>
                         }
-                        <p class="take-default-line">
-                          <button
-                            type="button"
-                            class="take-default"
-                            (click)="followCatalogDbr()"
-                            i18n="@@bank_programs.dbr.back_to_catalog"
-                          >
-                            Back to the program catalog's figures
-                          </button>
-                        </p>
-                      } @else {
-                        <p class="dbr-emp-note" i18n="@@bank_programs.dbr.no_catalog">
-                          The program catalog states no debt burden for {{ catalogNameLabel() }}
-                          yet, so these figures are this bank's own.
-                        </p>
-                        <p class="take-default-line">
-                          <a
-                            class="take-default"
-                            [routerLink]="catalogDbrLink()"
-                            [queryParams]="{ step: 3 }"
-                            target="_blank"
-                            rel="noopener"
-                            i18n="@@bank_programs.dbr.set_in_catalog"
-                            >Set it in the program catalog</a
-                          >
-                        </p>
                       }
                     </div>
                   }
@@ -6630,6 +6635,8 @@ export class BankProgramFormPage implements OnInit {
 
   /** Set once the operator chooses here; a name re-pick then never flips the choice back. */
   private dbrSourceChosen = false;
+
+  protected readonly dbrOverrideAria = $localize`:@@bank_programs.dbr.override_aria:Override for this bank: debt-burden caps`;
 
   /**
    * "Override for this bank": the catalog's caps become this bank's own boxes, as they are,

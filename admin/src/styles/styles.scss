@@ -661,6 +661,10 @@ textarea.ant-input {
 .ant-select-item-option-content {
   color: var(--text-primary, var(--color-text-primary)) !important;
 }
+// The car list's "Find a car" (v37.7.0): two lines per match — the name over where it is filed.
+.cl-find-panel .ant-select-item {
+  height: auto !important;
+}
 .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
   background: var(--bg-muted, var(--color-surface-muted)) !important;
 }

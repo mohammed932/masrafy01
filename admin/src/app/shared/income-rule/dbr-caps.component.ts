@@ -101,7 +101,9 @@ export function dbrEmploymentLabel(bucket: string): string {
                 >
                   <span class="dc-value">{{ cap() || dash }}</span>
                   <span class="dc-unit" aria-hidden="true">%</span>
-                  <span class="dc-sr" i18n="@@bank_programs.eligibility.dbr_by_employment.default_flat"
+                  <span
+                    class="dc-sr"
+                    i18n="@@bank_programs.eligibility.dbr_by_employment.default_flat"
                     >Blank — the cap above applies.</span
                   >
                 </span>

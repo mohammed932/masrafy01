@@ -13,7 +13,7 @@
  * every one of the others showing a figure the quote no longer uses. Keeping the stored blob
  * equal to what is quoted keeps all of them true with no reader changed.
  *
- * Pure: no Prisma, no IO.
+ * Pure: no database, no IO.
  */
 
 import { Decimal } from '@prisma/client/runtime/library';
