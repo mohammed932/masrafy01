@@ -61,7 +61,7 @@ const PROGRAM = {
   isShariaCompliant: false,
   friendlyName: 'Prime Personal Loan',
   productCategory: 'PERSONAL',
-  requiredDocuments: ['national_id'],
+  requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK'],
 };
 
 function makeService() {

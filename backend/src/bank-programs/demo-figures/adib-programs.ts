@@ -45,12 +45,7 @@ export const ADIB_PROGRAMS: readonly ProgramSpec[] = [
       "isShariaCompliant": true,
       "plansSource": "own",
       "operatorNotes": "Rates from ADIB used-car card (Auto Finance Master, HDB/ADIB/SCB reviewed).\nNo insured plan at 60% down payment: the card prints none.\nAge: German/Japanese/American 2015+, model year + term <= 14; Korean/French/Spanish/Italian/Chinese 2016+, <= 13 (as car age, sheet dated 2026).\nLuxury cars (ADIB luxury card): 40% and 50% down payment, uninsured rates only; the photo prints the top band as 9-10 years, the DOCX 8-10, loaded as 8-10.\nNot loaded: home-verification-only card (needs a work-verification question), Chinese special program, employee card.",
-      "requiredDocuments": [
-        "national_id",
-        "salary_certificate",
-        "hr_letter",
-        "bank_statement"
-      ],
+      "requiredDocuments": ["NATIONAL_ID_FRONT", "NATIONAL_ID_BACK", "salary_certificate", "hr_letter", "bank_statement"],
       "tenor": {
         "maxMonths": 120,
         "minMonths": 12,

@@ -32,7 +32,7 @@ function programBody(template: Json, bankName: string, bankId: string, nameKey: 
     productCategory: 'car',
     isShariaCompliant: false,
     operatorNotes: 'TESTING fixture for car-pricing.spec.',
-    requiredDocuments: ['national_id', 'salary_certificate'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'salary_certificate'],
     plansSource: 'own',
     tenor: { minMonths: 12, maxMonths: 96 },
     loanLimits: { minAmountEGP: '50000', maxAmountEGP: '5000000' },

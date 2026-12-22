@@ -439,7 +439,20 @@ export class InMemoryPlatformEnumerationsRepository
     this.add('company_type', 'public_bank', 'بنك حكومي', 'Public Bank');
 
     // required documents
-    this.add('required_document', 'national_id', 'بطاقة الرقم القومي', 'National ID');
+    // The National ID is its two sides only — mirrors `20260602120100_seed_national_id_doc_types`
+    // and `20261222100000_national_id_front_back_only`, which deleted the single `national_id`.
+    this.add(
+      'required_document',
+      'NATIONAL_ID_FRONT',
+      'بطاقة الرقم القومي - الوجه الأمامي',
+      'National ID - Front',
+    );
+    this.add(
+      'required_document',
+      'NATIONAL_ID_BACK',
+      'بطاقة الرقم القومي - الوجه الخلفي',
+      'National ID - Back',
+    );
     this.add('required_document', 'salary_certificate', 'شهادة راتب', 'Salary Certificate');
     this.add('required_document', 'hr_letter', 'خطاب موارد بشرية', 'HR Letter');
     this.add('required_document', 'bank_statement', 'كشف حساب بنكي', 'Bank Statement');

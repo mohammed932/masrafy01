@@ -168,7 +168,7 @@ interface Fixture {
   /** Part I (v37.1.0): what a car program finances. */
   carCondition?: 'new' | 'used' | 'any';
 }
-const DOCS = ['national_id', 'salary_certificate', 'hr_letter', 'bank_statement'];
+const DOCS = ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'salary_certificate', 'hr_letter', 'bank_statement'];
 const FIXTURES: Fixture[] = [
   // The plain case: one DBR cap, one rate, a 1% admin fee.
   { code: 'TESTING-SIMPLE', friendly: 'TESTING Simple', rate: 24, basis: 'reducing', minMonths: 12, maxMonths: 60, minAmount: 10000, maxAmount: 1000000, dbrCap: 50, adminFeePct: 1, docs: DOCS },

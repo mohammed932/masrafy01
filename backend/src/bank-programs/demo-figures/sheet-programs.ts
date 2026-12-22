@@ -255,7 +255,11 @@ function program(input: Input): ProgramSpec {
     ...(input.plansSource ? { plansSource: input.plansSource } : {}),
     operatorNotes: [`Figures transcribed from ${input.sheet}.`, ...input.notes].join('\n'),
     ...(input.tips ? { operatorTips: input.tips } : {}),
-    requiredDocuments: input.requiredDocuments ?? ['national_id', 'utility_bill'],
+    requiredDocuments: input.requiredDocuments ?? [
+      'NATIONAL_ID_FRONT',
+      'NATIONAL_ID_BACK',
+      'utility_bill',
+    ],
     // An EMPTY object when the spec states no months: `tenor` is a required column, and the
     // two months inside it are what is optional. That is the shape that means "read the
     // product's", and the one the wizard posts when an operator picks the same thing.
@@ -501,7 +505,12 @@ const CAE_MAX_LOAN_BY_ORIGIN = {
  * 422 on the way in, so minting five of them to describe a branch's own stationery would be
  * a migration bought for nothing.
  */
-const CAE_AUTO_DOCUMENTS = ['national_id', 'proforma_invoice', 'car_insurance_policy'];
+const CAE_AUTO_DOCUMENTS = [
+  'NATIONAL_ID_FRONT',
+  'NATIONAL_ID_BACK',
+  'proforma_invoice',
+  'car_insurance_policy',
+];
 
 const SPECS: readonly ProgramSpec[] = [
   // -------------------------------------------------------------------------
@@ -564,7 +573,7 @@ const SPECS: readonly ProgramSpec[] = [
     adminFeePercent: '2.5',
     feeWaiverPenalty: true,
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       primary: { keyTable: ABK_PROFESSOR_RANKS },
@@ -603,7 +612,8 @@ const SPECS: readonly ProgramSpec[] = [
     minMonthsInJob: 36,
     acceptedEmploymentTypes: SELF_EMPLOYED_ONLY,
     requiredDocuments: [
-      'national_id',
+      'NATIONAL_ID_FRONT',
+      'NATIONAL_ID_BACK',
       'utility_bill',
       // App. A §7's own list. Registry rows seeded by `20260905090100_doctor_documents`;
       // without them `validateAgainstRegistry` refuses this whole programme (422), which is
@@ -692,7 +702,7 @@ const SPECS: readonly ProgramSpec[] = [
     // `SELF_EMPLOYED_ONLY`, which is the opposite of what the sheet says. Not dead data even
     // though eligibility never filters: it rides the customer-facing programme payload.
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       // ONE slot, because §8 prints one table. The merged product carried a city-tier column
@@ -771,7 +781,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMinSelfEmployed: 25,
     ageMaxSelfEmployed: 65,
     requires: { requiresCD: true, requiresCollateral: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'bank_statement'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'bank_statement'],
     wayId: 'primary',
     stepParams: {
       primary: percent('30'),
@@ -877,7 +887,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMinSelfEmployed: 25,
     ageMaxSelfEmployed: 65,
     requires: { requiresCompoundProperty: true, requiresFRMUVerification: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     wayId: 'alt__unit_paid_to_date',
     stepParams: {
       // 15% of the down payment plus the instalments honoured to date — everything paid, so
@@ -929,7 +939,7 @@ const SPECS: readonly ProgramSpec[] = [
     minMonthlyIncomeEGP: '10000',
     minMonthlyIncomeSelfEmployedEGP: '25000',
     requires: { requiresCompoundProperty: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     wayId: 'primary',
     stepParams: {
       primary: {
@@ -1015,7 +1025,7 @@ const SPECS: readonly ProgramSpec[] = [
     minMonthlyIncomeEGP: '10000',
     minMonthlyIncomeSelfEmployedEGP: '15000',
     requires: { requiresCompoundProperty: true, requiresFRMUVerification: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     // ONE way, two columns: `alt__other_product_held` is the second column of the `alt`
     // bracket table, not a way of its own. The way's id is the bare head — the first column
     // keeps it, and here that is right in substance and not only in mechanics: the first
@@ -1109,7 +1119,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMaxSelfEmployed: 65,
     dbrCapPercentByEmploymentType: { salaried: '50', self_employed: '40' },
     requires: { requiresCompoundProperty: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     wayId: 'alt__unit_paid_to_date',
     stepParams: {
       // 50% of the amount paid to the developer — the total, as the sheet writes it.
@@ -1146,7 +1156,7 @@ const SPECS: readonly ProgramSpec[] = [
     ratePercent: '25',
     adminFeePercent: '2.5',
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       primary: {
@@ -1194,7 +1204,7 @@ const SPECS: readonly ProgramSpec[] = [
     ratePercent: '25',
     adminFeePercent: '2.5',
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       primary: {
@@ -1243,7 +1253,13 @@ const SPECS: readonly ProgramSpec[] = [
     adminFeePercent: '2.5',
     minMonthsInJob: 3,
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'salary_certificate', 'bank_statement'],
+    requiredDocuments: [
+      'NATIONAL_ID_FRONT',
+      'NATIONAL_ID_BACK',
+      'utility_bill',
+      'salary_certificate',
+      'bank_statement',
+    ],
     maxLoanByFact: {
       factKey: 'employer_coding',
       onNoMatch: 'useProgramMax',

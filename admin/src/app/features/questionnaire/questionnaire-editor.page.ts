@@ -145,6 +145,8 @@ const PAGE_SIZE = 10;
 const SHEET_WIDTH = 'min(640px, calc(100vw - 32px))';
 
 type TypeFilter = QuestionType | 'ALL';
+/** The one "Show only" fact picked, or none: the chips are single choice. */
+type FactFilter = 'fixed' | 'priced';
 
 /** The comparisons `enabledWhen` can carry — the server's own closed set. */
 type BranchOperator = 'equals' | 'not_equals' | 'in';
@@ -375,18 +377,19 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
               }
             </div>
 
-            <!-- Facts about a question, not its type: toggles that combine with the type pick, on
-                 their own line under a label so they never read as more answer types. -->
+            <!-- Facts about a question, not its type: ONE at a time (picking one drops the other,
+                 pressing it again shows all), combined with the type pick, on their own line under
+                 a label so they never read as more answer types. -->
             <span class="tool-break" aria-hidden="true"></span>
             <div class="facts" role="group" [attr.aria-label]="showOnlyLabel">
               <span class="facts-label" i18n="@@qedit.show_only">Show only</span>
               <button
                 type="button"
                 class="chip"
-                [class.on]="onlyFixed()"
-                [attr.aria-pressed]="onlyFixed()"
+                [class.on]="onlyFact() === 'fixed'"
+                [attr.aria-pressed]="onlyFact() === 'fixed'"
                 [disabled]="fixedCount() === 0"
-                (click)="setOnlyFixed(!onlyFixed())"
+                (click)="setOnlyFact('fixed')"
               >
                 <span i18n="@@qedit.filter_fixed">Fixed</span>
                 <span class="chip-n">{{ fixedCount() }}</span>
@@ -394,10 +397,10 @@ type BranchOperator = 'equals' | 'not_equals' | 'in';
               <button
                 type="button"
                 class="chip"
-                [class.on]="onlyPriced()"
-                [attr.aria-pressed]="onlyPriced()"
+                [class.on]="onlyFact() === 'priced'"
+                [attr.aria-pressed]="onlyFact() === 'priced'"
                 [disabled]="pricedCount() === 0"
-                (click)="setOnlyPriced(!onlyPriced())"
+                (click)="setOnlyFact('priced')"
               >
                 <span i18n="@@qedit.filter_priced">Used in pricing</span>
                 <span class="chip-n">{{ pricedCount() }}</span>
@@ -3776,16 +3779,14 @@ export class QuestionnaireEditorPage implements OnInit {
   private readonly query = toSignal(this.searchCtrl.valueChanges, { initialValue: '' });
   readonly typeFilter = signal<TypeFilter>('ALL');
   readonly onlyIncomplete = signal(false);
-  readonly onlyFixed = signal(false);
-  readonly onlyPriced = signal(false);
+  readonly onlyFact = signal<FactFilter | null>(null);
 
   readonly filtering = computed(
     () =>
       this.query().trim() !== '' ||
       this.typeFilter() !== 'ALL' ||
       this.onlyIncomplete() ||
-      this.onlyFixed() ||
-      this.onlyPriced(),
+      this.onlyFact() !== null,
   );
   readonly fixedCount = computed(() => this.rows().filter((q) => isFixed(q)).length);
   readonly pricedCount = computed(() => this.rows().filter((q) => engineLockOf(q) !== null).length);
@@ -3803,11 +3804,12 @@ export class QuestionnaireEditorPage implements OnInit {
     const needle = this.query().trim().toLowerCase();
     const type = this.typeFilter();
     const incompleteOnly = this.onlyIncomplete();
+    const fact = this.onlyFact();
     return this.ordered().filter((q) => {
       if (type !== 'ALL' && q.type !== type) return false;
       if (incompleteOnly && !this.needsOptions(q)) return false;
-      if (this.onlyFixed() && !isFixed(q)) return false;
-      if (this.onlyPriced() && engineLockOf(q) === null) return false;
+      if (fact === 'fixed' && !isFixed(q)) return false;
+      if (fact === 'priced' && engineLockOf(q) === null) return false;
       if (needle === '') return true;
       return this.haystack(q).includes(needle);
     });
@@ -4325,13 +4327,9 @@ export class QuestionnaireEditorPage implements OnInit {
     this.pageRequest.set(1);
   }
 
-  setOnlyFixed(only: boolean): void {
-    this.onlyFixed.set(only);
-    this.pageRequest.set(1);
-  }
-
-  setOnlyPriced(only: boolean): void {
-    this.onlyPriced.set(only);
+  /** Single choice: pressing a chip picks it and drops the other; pressing it again shows all. */
+  setOnlyFact(fact: FactFilter): void {
+    this.onlyFact.set(this.onlyFact() === fact ? null : fact);
     this.pageRequest.set(1);
   }
 
@@ -4339,8 +4337,7 @@ export class QuestionnaireEditorPage implements OnInit {
     this.searchCtrl.setValue('');
     this.typeFilter.set('ALL');
     this.onlyIncomplete.set(false);
-    this.onlyFixed.set(false);
-    this.onlyPriced.set(false);
+    this.onlyFact.set(null);
     this.pageRequest.set(1);
   }
 

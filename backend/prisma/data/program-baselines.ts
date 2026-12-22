@@ -56,8 +56,20 @@ const STANDARD_DBR_BANDS = [
   { upToIncomeEGP: null, capPercent: '55.0000' },
 ];
 
-const SALARIED_DOCS = ['national_id', 'salary_certificate', 'hr_letter', 'bank_statement'];
-const SELF_EMPLOYED_DOCS = ['national_id', 'commercial_register', 'tax_card', 'bank_statement'];
+const SALARIED_DOCS = [
+  'NATIONAL_ID_FRONT',
+  'NATIONAL_ID_BACK',
+  'salary_certificate',
+  'hr_letter',
+  'bank_statement',
+];
+const SELF_EMPLOYED_DOCS = [
+  'NATIONAL_ID_FRONT',
+  'NATIONAL_ID_BACK',
+  'commercial_register',
+  'tax_card',
+  'bank_statement',
+];
 
 /** Baseline every personal-loan archetype starts from, then overrides. */
 const PERSONAL_BASE: ProgramBaseline = {
@@ -126,7 +138,7 @@ export const PROGRAM_BASELINES: Record<string, ProgramBaseline> = {
     loanLimits: egp('10000.00', '300000.00'),
     eligibility: { ageMin: 50, ageMax: 70, minMonthlyIncomeEGP: '4000.00' },
     pricing: { baseRatePercent: '27.0000' },
-    requiredDocuments: ['national_id', 'bank_statement'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'bank_statement'],
   }),
   youth: extend(PERSONAL_BASE, {
     tenor: { maxMonths: 48 },

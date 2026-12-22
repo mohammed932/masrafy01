@@ -56,7 +56,7 @@ const PROGRAM = {
   programType: 'income_proof',
   active: true,
   version: 1,
-  requiredDocuments: ['national_id'],
+  requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK'],
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   tenor: { minMonths: 6, maxMonths: 84 },
   loanLimits: { minAmountEGP: '10000', maxAmountEGP: '5000000' },

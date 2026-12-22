@@ -6,7 +6,9 @@ enum OfferDocumentStatus { missing, uploading, uploaded }
 /// The National ID keys a bank program may list. They are collected on the
 /// customer's PROFILE (front + back, the select-offer gate) rather than per
 /// application, so this screen shows them as already on file instead of asking
-/// for them a second time.
+/// for them a second time. A bank program lists only the two sides now;
+/// `national_id` stays for offers made before it was retired (an offer's
+/// document list is frozen).
 const Set<String> kProfileHeldDocumentKeys = {
   'national_id',
   'NATIONAL_ID_FRONT',
