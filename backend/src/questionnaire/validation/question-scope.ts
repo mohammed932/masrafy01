@@ -13,6 +13,11 @@
  *     programme's calculation does;
  *   - what the operator TICKED for it (`program_name_question_addition`);
  *   - and the show-when source of anything kept.
+ * And over all of it, the fixed mark is the ONLY rule for a fixed question (operator,
+ * 2026-12-22: "the questions of income proof mustn't appear in surrogate programs and vice
+ * versa ... this is the only rule"): one marked for the other income basis is never served —
+ * not as core, not because a programme reads it, not as a gate source — and neither is anything
+ * that hangs under it.
  * There is no other list in between. Until v32.0.0 a loan-type assignment
  * (`question_loan_category`) bounded all of this from above and silently dropped what it did not
  * hold; it is gone, and so are the per-name SKIPS, which only ever made sense against it.
@@ -457,6 +462,35 @@ export function narrowAskedQuestions(
       keep.add(q.code);
     }
   }
+
+  // ---- the fixed mark is the only rule (operator, 2026-12-22) ---------------
+  // A fixed question marked for the OTHER income basis goes, whatever put it in the keep, and so
+  // does everything gated on it, to a fixpoint — so pass B below never has a reason to put one
+  // back, and the gate post-condition still holds. Before this the requested amount reached
+  // every no-payslip name through a rule of its own while marked income-proof, and "Do you have
+  // other income?" reached the doctors' product as the gate of the incomes it reads.
+  const offBasis = new Set(
+    questions
+      .filter(
+        (q) =>
+          q.fixedServedOn !== undefined &&
+          q.fixedServedOn !== null &&
+          !fixedServedHere(q.fixedServedOn, scope),
+      )
+      .map((q) => q.code),
+  );
+  for (let round = 0; round < questions.length && offBasis.size > 0; round += 1) {
+    let changed = false;
+    for (const q of questions) {
+      if (offBasis.has(q.code)) continue;
+      const gate = enabledWhenGate(q);
+      if (gate === null || !offBasis.has(gate.questionCode)) continue;
+      offBasis.add(q.code);
+      changed = true;
+    }
+    if (!changed) break;
+  }
+  for (const code of offBasis) keep.delete(code);
 
   // ---- pass A: a gate-only source goes once everything behind it has -------
   const gateSourcesDropped: string[] = [];

@@ -46,7 +46,6 @@ import {
   DEBT_TYPES_QUESTION_CODE,
   DEBT_TYPE_NONE_OPTION,
   EMPLOYMENT_TYPE_QUESTION_CODE,
-  MONEY_FIELD_BINDINGS,
   obligationItemQuestionFor,
   type MoneyFieldBinding,
 } from '@/matching/pipeline/money-field-bindings';
@@ -176,13 +175,11 @@ export interface EngineRuleQuestion {
  * How a no-payslip program asks a fixed question:
  *   - `always`: the set's every-name part (`servedOn: 'every_name'`) and its surrogate-only part
  *     (`income_surrogate`, v32.1.0);
- *   - `unless_derived`: the requested amount, served on a product-only name unless that name works
- *     it out from the car price and down payment (`narrowingScopeFor`, the `productOnly` push);
  *   - `never`: the declared-income part — monthly income, other income and its amount, the bank
  *     statement — which the product works out or does without; and the job with its five
  *     follow-ups, which the program the applicant picked before the questionnaire answers.
  */
-export type NoPayslipAsk = 'always' | 'unless_derived' | 'never';
+export type NoPayslipAsk = 'always' | 'never';
 
 /** The show-when rule of a follow-up, named: the question it hangs on and the answers that open it. */
 export interface AskedWhen {
@@ -293,8 +290,11 @@ export function engineRulesView(input: EngineRulesInput): EngineRulesView {
 }
 
 function noPayslipAsk(q: EngineRulesInputQuestion): NoPayslipAsk {
-  if (q.fixedServedOn === 'every_name' || q.fixedServedOn === 'income_surrogate') return 'always';
-  return q.code === MONEY_FIELD_BINDINGS.requested_amount ? 'unless_derived' : 'never';
+  // The mark alone (operator, 2026-12-22: "this is the only rule") — the requested amount's own
+  // `unless_derived` went with the rule that served it outside its mark.
+  return q.fixedServedOn === 'every_name' || q.fixedServedOn === 'income_surrogate'
+    ? 'always'
+    : 'never';
 }
 
 export function readersOf(q: EngineRulesInputQuestion, views: EngineReaderViews): EngineReader[] {

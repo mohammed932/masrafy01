@@ -358,10 +358,13 @@ const FIXED_FIRST_RUN_SERVED_ON: Readonly<Record<string, 'every_name' | 'income_
   ...Object.fromEntries(
     Object.values(OBLIGATION_ITEM_QUESTION_BY_DEBT_TYPE).map((code) => [code, 'every_name' as const]),
   ),
+  // Asked on every name since 2026-12-22 (operator: the mark is the only rule). Every quote needs
+  // the amount, and "Do you have other income?" opens incomes a no-payslip product reads (the
+  // doctors'); migration `20261222090000_amount_and_other_income_on_both`.
+  [MONEY_FIELD_BINDINGS.requested_amount]: 'every_name',
+  [ADDITIONAL_INCOME_QUESTION_CODE]: 'every_name',
   can_transfer_salary: 'income_proof',
-  [MONEY_FIELD_BINDINGS.requested_amount]: 'income_proof',
   [MONEY_FIELD_BINDINGS.monthly_income]: 'income_proof',
-  [ADDITIONAL_INCOME_QUESTION_CODE]: 'income_proof',
   [OTHER_INCOME_QUESTION_CODE]: 'income_proof',
   has_bank_statement: 'income_proof',
 };

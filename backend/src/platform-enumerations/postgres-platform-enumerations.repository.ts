@@ -45,12 +45,7 @@ import {
 } from '@/matching/pipeline/fact-readers';
 import { isReservedFactKey } from '@/matching/pipeline/fact-question-eligibility';
 import { BANK_AXES, bankAxisByFactKey } from '@/matching/pipeline/bank-relationship';
-import {
-  CAR_DOWN_PAYMENT_FACT_KEY,
-  CAR_MODEL_YEAR_FACT_KEY,
-  CAR_PRICE_FACT_KEY,
-} from '@/matching/pipeline/car-details';
-import { MONEY_FIELD_BINDINGS } from '@/matching/pipeline/money-field-bindings';
+import { CAR_MODEL_YEAR_FACT_KEY } from '@/matching/pipeline/car-details';
 import type { NarrowingScope, QuestionLockScope } from '@/questionnaire/validation/question-scope';
 import { enabledWhenGate } from '@/questionnaire/validation/question-visibility';
 import { PrismaService } from '@/infra/prisma/prisma.service';
@@ -1308,20 +1303,10 @@ export class PostgresPlatformEnumerationsRepository
       productRow !== null &&
       programs.length > 0 &&
       programs.every((p) => p.programType === 'income_surrogate');
-    // The one money figure a product-only name cannot go without: the principal. The app
-    // derives it as price minus down payment when BOTH car figures are served
-    // (`apply_mapping.dart`), and has nothing to derive it from otherwise — it would refuse
-    // to submit. So unless both are served here, the amount question is served too.
-    if (productOnly) {
-      const codeOf = (key: string): string | undefined =>
-        factRows.find((f) => f.key === key)?.boundQuestion?.code;
-      const neededSet = new Set(neededQuestionCodes);
-      const price = codeOf(CAR_PRICE_FACT_KEY);
-      const down = codeOf(CAR_DOWN_PAYMENT_FACT_KEY);
-      const derivable =
-        price !== undefined && down !== undefined && neededSet.has(price) && neededSet.has(down);
-      if (!derivable) neededQuestionCodes.push(MONEY_FIELD_BINDINGS.requested_amount);
-    }
+    // No rule of its own for the requested amount any more (operator, 2026-12-22: the fixed
+    // mark is the only rule). It is asked wherever its mark says — `every_name` since migration
+    // `20261222090000_amount_and_other_income_on_both` — car included, where the app used to
+    // work it out as price minus down payment.
 
     const mustAnswerQuestionCodes = factRows.flatMap((f) =>
       mustAnswer.has(f.key) && f.boundQuestion !== null ? [f.boundQuestion.code] : [],

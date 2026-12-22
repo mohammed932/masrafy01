@@ -95,9 +95,8 @@ export interface EngineRuleQuestion {
    */
   answeredBy?: QuestionRef[];
   /**
-   * Whether a no-payslip (surrogate) program asks it: `always`; `unless_derived` — the loan
-   * amount, unless the program works it out from the car price and down payment; `never` — the
-   * declared income.
+   * Whether a no-payslip (surrogate) program asks it: `always` or `never` — read off its fixed
+   * mark alone, the server's only rule.
    */
   noPayslip: NoPayslipAsk;
   /**
@@ -111,7 +110,7 @@ export interface EngineRuleQuestion {
   numberEffects?: NumberEffectRange[];
 }
 
-export type NoPayslipAsk = 'always' | 'unless_derived' | 'never';
+export type NoPayslipAsk = 'always' | 'never';
 
 /** A follow-up's show-when rule, named: the question it hangs on and the answers that open it. */
 export interface AskedWhen {

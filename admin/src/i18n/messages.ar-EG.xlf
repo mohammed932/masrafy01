@@ -846,7 +846,6 @@
       <trans-unit id="qrules.basis_proof_note" datatype="html"><source>Asked on every income-proof program</source><target>تُطرح في كل برنامج إثبات دخل</target></trans-unit>
       <trans-unit id="qrules.basis_surrogate_note" datatype="html"><source>Asked on every surrogate program</source><target>تُطرح في كل برنامج بديل دخل</target></trans-unit>
       <trans-unit id="qrules.basis_count" datatype="html"><source>questions</source><target>أسئلة</target></trans-unit>
-      <trans-unit id="qrules.asked_unless_derived" datatype="html"><source>Always, unless the program works the amount out from the car price and down payment</source><target>دائمًا، إلا إذا حسب البرنامج المبلغ من سعر السيارة والمقدَّم</target></trans-unit>
       <trans-unit id="qrules.title" datatype="html"><source>Fixed questions</source><target>الأسئلة الثابتة</target></trans-unit>
       <trans-unit id="qrules.retry" datatype="html"><source>Try again</source><target>حاول مرة أخرى</target></trans-unit>
       <trans-unit id="qrules.search_label" datatype="html"><source>Search the rules</source><target>ابحث في القواعد</target></trans-unit>
