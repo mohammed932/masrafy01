@@ -4927,6 +4927,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أدخل بريدًا إلكترونيًا صحيحًا'**
   String get profile_email_invalid;
+
+  /// No description provided for @splash_tagline.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستشارك للقروض'**
+  String get splash_tagline;
+
+  /// No description provided for @splash_brand_label.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصرفي'**
+  String get splash_brand_label;
 }
 
 class _AppLocalizationsDelegate

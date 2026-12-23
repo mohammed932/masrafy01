@@ -59,6 +59,8 @@ dependencies:
   sliver_tools: ^0.2.12
   gradient_circular_progress_indicator: ^0.0.4
   custom_refresh_indicator: ^4.0.1
+  # Lottie player — the animated splash (resources/animations/masrafy_splash.json)
+  lottie: ^3.8.2
 
   # Formatting / localization
   intl: ^0.20.3
@@ -124,6 +126,7 @@ flutter:
   generate: true
 
   assets:
+    - resources/animations/
     - resources/images/brand/
     - resources/images/onboarding/
     - resources/images/home/

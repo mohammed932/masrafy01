@@ -1063,5 +1063,7 @@
   "profile_change_photo": "Change photo",
   "login_show_password": "Show password",
   "login_hide_password": "Hide password",
-  "profile_email_invalid": "Enter a valid email address"
+  "profile_email_invalid": "Enter a valid email address",
+  "splash_tagline": "Your loan advisor",
+  "splash_brand_label": "Masrafy"
 }

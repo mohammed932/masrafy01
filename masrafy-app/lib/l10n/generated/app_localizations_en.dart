@@ -2732,4 +2732,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profile_email_invalid => 'Enter a valid email address';
+
+  @override
+  String get splash_tagline => 'Your loan advisor';
+
+  @override
+  String get splash_brand_label => 'Masrafy';
 }

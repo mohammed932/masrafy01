@@ -10,6 +10,11 @@ class MasrafyAssets {
   // ── Branding ──────────────────────────────────────────────────────────────
   /// 512² copy of the launcher icon (`resources/logo.png`) for in-app use.
   static const String masrafyLogo = 'resources/images/brand/masrafy_logo.png';
+
+  /// The animated splash (Lottie, 390 × 844 at 60 fps, 3.6 s): the mark
+  /// assembles, the bilingual wordmark rises, the loading bar sweeps.
+  static const String splashAnimation =
+      'resources/animations/masrafy_splash.json';
   static const String kDefaultAvatar = 'resources/images/default-avatar.png';
 
   // ── Icons — common ────────────────────────────────────────────────────────

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#12208A</color>
+    <!-- The splash navy (MasrafySplashColors.ground): the OS launch screen
+         wears it so the hand-off to the app's animated splash is seamless. -->
+    <color name="splash_background">#1B2A9C</color>
 </resources>

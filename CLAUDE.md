@@ -221,6 +221,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-23 v37.9.2 — the splash is the animated "Fresh" design, played from a Lottie (`resources/animations/masrafy_splash.json`, `lottie` package): the mark assembles, the wordmark rises, a bar sweeps; it leaves when the animation has played AND the session is resolved; the tagline is drawn localized over the Lottie's hidden English one; native launch screens are the splash navy; mobile only.
+
 - 2026-12-23 v37.9.1 — the app shows the Masrafy logo (`MasrafyLogo`, the launcher-icon artwork) on home, sign-in, splash and success screens instead of the sparkle placeholder; mobile only.
 
 - 2026-12-23 v37.9.0 — the car pricing card says what a car gets: a rule's empty figure shows the value it falls back to ("If empty: 13 · 10 · 6% (from the table)", grey on its row), "Down payment under 20% → no offer" above the bands, "Bands from the table above" on a rule's chips, and "Try a car" (brand / model / fuel / down payment → each figure and its source, the engine's matching order in `carFigureFor`); the product's "Bank defaults" step is "Starting values for a new bank" and says editing it changes no bank's offers; admin only, no quote moves.

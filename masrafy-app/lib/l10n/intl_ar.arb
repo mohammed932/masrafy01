@@ -1496,5 +1496,7 @@
   "profile_change_photo": "تغيير الصورة",
   "login_show_password": "إظهار كلمة المرور",
   "login_hide_password": "إخفاء كلمة المرور",
-  "profile_email_invalid": "أدخل بريدًا إلكترونيًا صحيحًا"
+  "profile_email_invalid": "أدخل بريدًا إلكترونيًا صحيحًا",
+  "splash_tagline": "مستشارك للقروض",
+  "splash_brand_label": "مصرفي"
 }

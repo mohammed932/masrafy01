@@ -2686,4 +2686,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profile_email_invalid => 'أدخل بريدًا إلكترونيًا صحيحًا';
+
+  @override
+  String get splash_tagline => 'مستشارك للقروض';
+
+  @override
+  String get splash_brand_label => 'مصرفي';
 }

@@ -448,3 +448,17 @@ const masrafyChartDark = MasrafyChartColors(
   subjectRings: _masrafyChartSubjectRings,
   indicator: _masrafyChartIndicator,
 );
+
+/// The splash's own colours (Masrafy — Fresh › Splash screen; the Lottie
+/// `resources/animations/masrafy_splash.json` paints the rest). Brand-locked:
+/// the same in light and dark, so they are constants, not theme tokens that
+/// flip.
+abstract final class MasrafySplashColors {
+  /// The splash ground — also the native launch screen's colour
+  /// (iOS LaunchScreen.storyboard, Android `splash_background`), so the
+  /// hand-off from the OS splash to the app's is seamless.
+  static const ground = Color(0xFF1B2A9C);
+
+  /// The tagline at the foot of the splash.
+  static const tagline = Color(0xFFC7D6FF);
+}
