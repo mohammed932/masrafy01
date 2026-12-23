@@ -114,19 +114,7 @@ class _HomeView extends StatelessWidget {
                     index: 0,
                     child: Row(
                       children: [
-                        Container(
-                          width: 36.r,
-                          height: 36.r,
-                          decoration: BoxDecoration(
-                            color: colors.primary.main,
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                          child: Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 18.r,
-                            color: colors.white,
-                          ),
-                        ),
+                        MasrafyLogo(size: 36.r),
                         Gap(10.w),
                         Expanded(
                           child: Text(

@@ -286,7 +286,7 @@ class _LoginViewState extends State<_LoginView> {
   }
 }
 
-/// The Masrafy mark: a Bank-blue 40px tile with the spark, then the name.
+/// The Masrafy mark: the 40px logo tile, then the name.
 class _BrandRow extends StatelessWidget {
   const _BrandRow();
 
@@ -297,19 +297,7 @@ class _BrandRow extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return Row(
       children: [
-        Container(
-          width: 40.r,
-          height: 40.r,
-          decoration: BoxDecoration(
-            color: colors.primary.main,
-            borderRadius: BorderRadius.circular(13.r),
-          ),
-          child: Icon(
-            Icons.auto_awesome_rounded,
-            size: 20.r,
-            color: colors.white,
-          ),
-        ),
+        MasrafyLogo(size: 40.r),
         Gap(10.w),
         Text(
           l.home_brand,

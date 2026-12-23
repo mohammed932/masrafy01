@@ -1,6 +1,6 @@
 part of 'splash.imports.dart';
 
-/// Startup gate screen. Renders the brand wordmark over the brand gradient
+/// Startup gate screen. Renders the logo + wordmark over the brand gradient
 /// while [SplashCubit] resolves the destination, then `replaceAll`s to
 /// Onboarding / Login / Home. UI-only (Principle XXXVI); decision logic
 /// lives in the cubit.
@@ -68,6 +68,20 @@ class _SplashView extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(96.r * 0.32),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 24.r,
+                          offset: Offset(0, 10.r),
+                        ),
+                      ],
+                    ),
+                    child: MasrafyLogo(size: 96.r),
+                  ),
+                  Gap(20.h),
                   Text(
                     'Masrafy',
                     style: text.heading1.bold().copyWith(color: colors.white),

@@ -8,8 +8,8 @@ class MasrafyAssets {
   MasrafyAssets._();
 
   // ── Branding ──────────────────────────────────────────────────────────────
-  static const String masrafyLogo = 'resources/icons/logo.png';
-  static const String masrafyLogoDark = 'resources/icons/logo_dark.png';
+  /// 512² copy of the launcher icon (`resources/logo.png`) for in-app use.
+  static const String masrafyLogo = 'resources/images/brand/masrafy_logo.png';
   static const String kDefaultAvatar = 'resources/images/default-avatar.png';
 
   // ── Icons — common ────────────────────────────────────────────────────────

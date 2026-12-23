@@ -13,6 +13,7 @@ import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/utils/masrafy_assets.dart';
 import 'package:app/core/widgets/buttons/masrafy_gradient_button.dart';
 import 'package:app/core/widgets/buttons/masrafy_social_button.dart';
+import 'package:app/core/widgets/common/masrafy_logo.dart';
 import 'package:app/core/widgets/common/masrafy_or_divider.dart';
 import 'package:app/core/widgets/common/masrafy_pressable.dart';
 import 'package:app/core/widgets/common/masrafy_stagger_in.dart';

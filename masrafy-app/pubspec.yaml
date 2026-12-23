@@ -124,6 +124,7 @@ flutter:
   generate: true
 
   assets:
+    - resources/images/brand/
     - resources/images/onboarding/
     - resources/images/home/
     - resources/icons/nav/
