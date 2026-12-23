@@ -278,7 +278,7 @@ export class BankProgramsController {
     description:
       'The flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
       'self_employed / retired) for every bank program selling this product. MIRRORED ' +
-      '(v37.7.0): each program under a linked name that follows the catalog (`dbrSource = ' +
+      '(v37.8.0): each program under a linked name that follows the catalog (`dbrSource = ' +
       "'catalog'`) is rewritten to these figures in the same save, so a change moves their " +
       'live quotes; a program on its own figures is never written.',
   })
@@ -952,7 +952,7 @@ export class BankProgramsController {
   @ApiOperation({
     summary: "Set a catalog program name's own debt-burden caps",
     description:
-      'v37.7.0 — the flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
+      'v37.8.0 — the flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
       'self_employed / retired) for a name that sells no surrogate product. MIRRORED: every ' +
       "bank program under the name that follows the catalog (`dbrSource = 'catalog'`) is " +
       'rewritten to these figures in the same save, so a change moves their live quotes; a ' +

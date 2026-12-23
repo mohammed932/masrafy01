@@ -1504,7 +1504,7 @@ export class BankProgramDetailPage {
     if (p.eligibility.skipDbrCheck) {
       return $localize`:@@bpd.dbr.skipped:not checked on this program`;
     }
-    // v37.7.0 — a mirror of the program catalog's caps, rewritten whenever the catalog changes.
+    // v37.8.0 — a mirror of the program catalog's caps, rewritten whenever the catalog changes.
     if (p.dbrSource === 'catalog') {
       return $localize`:@@bpd.dbr.catalog:from the program catalog`;
     }

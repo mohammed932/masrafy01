@@ -378,7 +378,7 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
             }
 
             @case (2) {
-              <!-- ── STEP 3 · Debt burden (v37.7.0) ───────────────────────────────
+              <!-- ── STEP 3 · Debt burden (v37.8.0) ───────────────────────────────
                    The program catalog's caps for this name: every bank program under it
                    FOLLOWS them (its own caps are rewritten on Save) until the bank overrides
                    them on its own program. A name that sells a no-payslip product states them
@@ -1573,7 +1573,7 @@ export class ProgramNameDetailPage implements OnInit {
     return $localize`:@@pnd.usage_value:${row.usage.programs}:PROGRAMS: bank programs · ${row.usage.banks}:BANKS: banks`;
   }
 
-  // --- Step 3 · debt burden (v37.7.0) -----------------------------------------
+  // --- Step 3 · debt burden (v37.8.0) -----------------------------------------
   //
   // The name's own caps, held until Save like the product page's. A save writes them to the
   // name AND rewrites every bank program under it that follows the catalog, in one request,

@@ -488,3 +488,175 @@ export function carPricingIssues(p: CarPricing): CarPricingIssue[] {
 export function carPricingProblem(p: CarPricing): string | null {
   return carPricingIssues(p)[0]?.message ?? null;
 }
+
+// ── What one car gets (v37.7.0) ───────────────────────────────────────────────────────────────
+//
+// The card read the way a quote reads its grids, so "Try a car" and a rule's "If empty: …" say
+// what an offer would. Each figure is its own grid in the engine (`resolveFactGrid`): the cells
+// that fit the car are tried most exact first — a bitmask over the axes a cell names, deposit
+// first, then model, brand, fuel, category — so per figure: model + fuel, model, brand + fuel,
+// brand, category + fuel, fuel, category, then the band's row. A line that leaves the figure
+// empty writes no cell, so the next one down answers. A 0 counts only as a RATE.
+
+/** A car as the card's lines read it; `null` is "not known" (only a line that names nothing
+ *  there can fit it). */
+export interface CarProbe {
+  category: string | null;
+  brand: string | null;
+  model: string | null;
+  fuel: CarFuel | null;
+}
+
+/** Where a figure came from: a band's own row, or a rule (its index in `exceptions`). */
+export type CarFigureSource = { from: 'row'; band: number } | { from: 'rule'; index: number };
+
+export interface CarFigureHit {
+  value: string;
+  source: CarFigureSource;
+}
+
+/** The engine's `specificity` over the card's axes after the deposit (model 8, brand 4, fuel 2,
+ *  category 1) — the same bitmask, so the card and a quote agree on which line wins. */
+function lineRank(ex: CarException): number {
+  return (
+    (ex.kind === 'model' ? 8 : 0) +
+    (ex.kind === 'brand' ? 4 : 0) +
+    (ex.fuel !== null ? 2 : 0) +
+    (ex.kind === 'category' ? 1 : 0)
+  );
+}
+
+function lineFits(ex: CarException, car: CarProbe): boolean {
+  if (ex.fuel !== null && ex.fuel !== car.fuel) return false;
+  if (ex.kind === 'all') return true;
+  if (ex.value === null || ex.value === '') return false;
+  if (ex.kind === 'model') return ex.value === car.model;
+  if (ex.kind === 'brand') return ex.value === car.brand;
+  return ex.value === car.category;
+}
+
+/** A figure a quote reads: a number, above 0 — except a rate, where 0% is a price. */
+function counts(figure: CarFigure, raw: string | undefined): raw is string {
+  if (raw === undefined || !NUMBER.test(raw)) return false;
+  return figure === 'rate' || Number(raw) > 0;
+}
+
+/**
+ * The figure one car gets on one band, and where it comes from; `null` when nothing states it
+ * (no rate at all is no offer). `skip` leaves one line out — what the car gets if that line
+ * left the figure empty.
+ */
+export function carFigureFor(
+  p: CarPricing,
+  figure: CarFigure,
+  band: number,
+  car: CarProbe,
+  skip = -1,
+): CarFigureHit | null {
+  let best: { rank: number; index: number; value: string } | null = null;
+  for (let index = 0; index < p.exceptions.length; index += 1) {
+    const ex = p.exceptions[index];
+    if (ex === undefined || index === skip) continue;
+    const value = ex.figures[figure];
+    if (!counts(figure, value) || !lineFits(ex, car)) continue;
+    if (ex.bands !== 'all' && !ex.bands.includes(band)) continue;
+    const rank = lineRank(ex);
+    // Rank 0 names nothing but the deposit, as the row does: the row's cell is stored first.
+    if (rank > 0 && (best === null || rank > best.rank)) best = { rank, index, value };
+  }
+  if (best !== null) return { value: best.value, source: { from: 'rule', index: best.index } };
+  const own = p.rows[band]?.[figure];
+  if (counts(figure, own)) return { value: own, source: { from: 'row', band } };
+  for (let index = 0; index < p.exceptions.length; index += 1) {
+    const ex = p.exceptions[index];
+    if (ex === undefined || index === skip || lineRank(ex) !== 0) continue;
+    const value = ex.figures[figure];
+    if (!counts(figure, value) || !lineFits(ex, car)) continue;
+    if (ex.bands !== 'all' && !ex.bands.includes(band)) continue;
+    return { value, source: { from: 'rule', index } };
+  }
+  return null;
+}
+
+/** The band a down payment falls in — from its start, up to (not at) its end, the last one
+ *  open — or `null` when no band holds it. */
+export function carBandOf(p: CarPricing, percent: number): number | null {
+  for (let i = 0; i < p.bands.length; i += 1) {
+    const band = p.bands[i];
+    if (band === undefined || !NUMBER.test(band.from) || percent < Number(band.from)) continue;
+    const open = band.to === null || band.to === '';
+    if (!open && (!NUMBER.test(band.to!) || percent >= Number(band.to))) continue;
+    return i;
+  }
+  return null;
+}
+
+/** A down-payment range no band holds: `from` null is "under", `to` null is "and above". */
+export interface CarBandGap {
+  from: string | null;
+  to: string | null;
+}
+
+/**
+ * Where the card makes no offer: under the first band, between two bands, above a last band that
+ * ends. The rate table refuses there (`onNoMatch: 'reject'`), so the customer gets nothing from
+ * this bank. Only once every edge reads as a number — a half-typed band says nothing yet.
+ */
+export function carBandGaps(p: CarPricing): CarBandGap[] {
+  const edgeOk = (v: string | null): boolean => v === null || v === '' || NUMBER.test(v);
+  if (p.bands.length === 0 || p.bands.some((b) => !NUMBER.test(b.from) || !edgeOk(b.to))) {
+    return [];
+  }
+  const sorted = [...p.bands].sort((a, b) => Number(a.from) - Number(b.from));
+  const out: CarBandGap[] = [];
+  let reached = '0';
+  for (const band of sorted) {
+    if (Number(band.from) > Number(reached)) {
+      out.push({ from: Number(reached) === 0 ? null : reached, to: band.from });
+    }
+    if (band.to === null || band.to === '') return out;
+    if (Number(band.to) > Number(reached)) reached = band.to;
+  }
+  if (Number(reached) < 100) out.push({ from: reached, to: null });
+  return out;
+}
+
+/** Each parent the car lists file a value under: a model's brand, a brand's category. */
+export interface CarParents {
+  brandOfModel: ReadonlyMap<string, string | null>;
+  categoryOfBrand: ReadonlyMap<string, string | null>;
+}
+
+/** The cars a rule is about, parents filled in — one per fuel when the rule says "any fuel",
+ *  since another line may treat the two fuels differently. */
+export function carRuleProbes(ex: CarException, parents: CarParents): CarProbe[] {
+  const value = ex.value === null || ex.value === '' ? null : ex.value;
+  const model = ex.kind === 'model' ? value : null;
+  const brand =
+    ex.kind === 'brand' ? value : model === null ? null : (parents.brandOfModel.get(model) ?? null);
+  const category =
+    ex.kind === 'category'
+      ? value
+      : brand === null
+        ? null
+        : (parents.categoryOfBrand.get(brand) ?? null);
+  const fuels: CarFuel[] = ex.fuel !== null ? [ex.fuel] : ['gas', 'electric'];
+  return fuels.map((fuel) => ({ category, brand, model, fuel }));
+}
+
+/** What a rule's cars get for one figure with the rule left out: one answer per band it covers
+ *  and per car it is about (`null` where nothing states the figure). */
+export function carRuleWithout(
+  p: CarPricing,
+  index: number,
+  figure: CarFigure,
+  probes: readonly CarProbe[],
+): Array<CarFigureHit | null> {
+  const ex = p.exceptions[index];
+  if (ex === undefined) return [];
+  const out: Array<CarFigureHit | null> = [];
+  for (const band of bandIndexes(ex, p.bands.length)) {
+    for (const car of probes) out.push(carFigureFor(p, figure, band, car, index));
+  }
+  return out;
+}

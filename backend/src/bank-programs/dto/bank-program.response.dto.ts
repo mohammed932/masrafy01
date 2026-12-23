@@ -40,7 +40,7 @@ export class BankProgramResponseDto {
    */
   plansSource!: PlansSource;
   /**
-   * v37.7.0 — whose debt-burden caps `eligibility` holds: `'catalog'` (a mirror of the program
+   * v37.8.0 — whose debt-burden caps `eligibility` holds: `'catalog'` (a mirror of the program
    * catalog's, rewritten on every catalog save) or `'own'` (this bank's override). Never absent,
    * for the reason `plansSource` gives: the wizard posts it back on a full-replacement save.
    */

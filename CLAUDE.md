@@ -221,6 +221,10 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-23 v37.9.0 — the car pricing card says what a car gets: a rule's empty figure shows the value it falls back to ("If empty: 13 · 10 · 6% (from the table)", grey on its row), "Down payment under 20% → no offer" above the bands, "Bands from the table above" on a rule's chips, and "Try a car" (brand / model / fuel / down payment → each figure and its source, the engine's matching order in `carFigureFor`); the product's "Bank defaults" step is "Starting values for a new bank" and says editing it changes no bank's offers; admin only, no quote moves.
+
+- 2026-12-23 v37.8.0 — a bank program's debt-burden caps mirror the program catalog (`bank_program.dbrSource` 'catalog' | 'own', migration `20261223090000`): a catalog save rewrites every follower; "Override for this bank" keeps the bank's own figures and never writes back; three rows Salaried / Self-employed / Retired; a program name's own caps on its new step 3; existing programs keep their figures, no quote moves.
+
 - 2026-12-23 v37.7.0 — `/car-list` is one workspace (path bar, "Find a car" across every level, inline add, ⋯ menus, keyboard across columns) and the admin deletes any nested list: a level with every level under it, or a value with everything filed under it (`…/with-nested` + `…/delete-impact`); refused, with the reason, on the top level or where a bank program prices on it.
 
 - 2026-12-23 v37.6.1 — the Program catalog's Surrogate panel shows a loan-type chip only where a no-payslip product is sold (`surrogateCategories` on the board, from live rows, not hardcoded); Mortgage / Business Loan chips gone while nothing sells there.

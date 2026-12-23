@@ -45,7 +45,7 @@ export interface BankProgramCreate {
   isShariaCompliant?: boolean;
   /** `'product'` or `'own'`; `null`/absent both mean `'own'` (`plansSourceOf`). */
   plansSource?: string | null;
-  /** v37.7.0 — `'catalog'` (mirrors the program catalog's DBR caps) or `'own'`; null = own. */
+  /** v37.8.0 — `'catalog'` (mirrors the program catalog's DBR caps) or `'own'`; null = own. */
   dbrSource?: string | null;
   /** v37.1.0 — `new` / `used` / `any` on a car program, null otherwise. */
   carCondition?: string | null;
@@ -82,7 +82,7 @@ export interface BankProgramUpdate {
   /** `null` writes "this bank's own", which is what an absent field on a full-replacement
    * PUT has to mean — otherwise a program could take the product's plans and never go back. */
   plansSource?: string | null;
-  /** v37.7.0 — `null` writes "this bank's own", for the reason `plansSource` gives. */
+  /** v37.8.0 — `null` writes "this bank's own", for the reason `plansSource` gives. */
   dbrSource?: string | null;
   carCondition?: string | null;
   cases?: JsonBlob | null;
@@ -418,7 +418,7 @@ export class BankProgramRepository {
 
   /**
    * The programs that MIRROR the program catalog's debt-burden caps, under any of these names
-   * (v37.7.0). Read inside the catalog save's transaction, so the rewrite below acts on the
+   * (v37.8.0). Read inside the catalog save's transaction, so the rewrite below acts on the
    * rows as they stand when it runs.
    */
   async findDbrFollowers(

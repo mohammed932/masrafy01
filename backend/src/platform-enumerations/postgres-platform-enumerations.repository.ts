@@ -1863,7 +1863,7 @@ export class PostgresPlatformEnumerationsRepository
     return toProgramNameIncomeRuleRow(row);
   }
 
-  /** A program name's own debt-burden caps (v37.7.0); `Prisma.DbNull` clears, as above. */
+  /** A program name's own debt-burden caps (v37.8.0); `Prisma.DbNull` clears, as above. */
   async setProgramNameDbrDefaults(
     key: string,
     dbr: DbrDefaults | null,

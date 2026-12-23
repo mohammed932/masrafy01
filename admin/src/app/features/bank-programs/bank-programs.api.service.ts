@@ -532,7 +532,7 @@ export class BankProgramsApiService {
 
   /**
    * The product's debt-burden caps — the program catalog's for every name selling it. MIRRORED
-   * (v37.7.0): each bank program that follows the catalog is rewritten to them in the same
+   * (v37.8.0): each bank program that follows the catalog is rewritten to them in the same
    * save, so a change moves their live quotes. The flat cap is REQUIRED; the per-applicant caps
    * are optional.
    */
@@ -549,7 +549,7 @@ export class BankProgramsApiService {
   }
 
   /**
-   * v37.7.0 — a program NAME's own debt-burden caps (a name selling no product), mirrored into
+   * v37.8.0 — a program NAME's own debt-burden caps (a name selling no product), mirrored into
    * every bank program under it that follows the catalog. Same body as the product's.
    */
   async setProgramNameDbrDefaults(

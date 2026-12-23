@@ -1,5 +1,5 @@
 /**
- * A bank program's DEBT BURDEN as a mirror of the program catalog (v37.7.0).
+ * A bank program's DEBT BURDEN as a mirror of the program catalog (v37.8.0).
  *
  * The catalog states the caps once — on the surrogate product when the name sells one, on the
  * program name otherwise — and every bank program marked `dbrSource = 'catalog'` holds a copy

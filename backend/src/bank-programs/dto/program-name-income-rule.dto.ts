@@ -182,18 +182,18 @@ export interface ProgramNameIncomeRuleResponseDto {
    */
   programs: ProgramUnderNameDto[];
   /**
-   * v37.7.0 — the name's OWN debt-burden caps, or `null`. The catalog's figure only while the
+   * v37.8.0 — the name's OWN debt-burden caps, or `null`. The catalog's figure only while the
    * name sells no surrogate product (then the product's apply); the name's page edits it.
    */
   dbrDefaults: DbrDefaults | null;
   /**
-   * v37.7.0 — the program catalog's debt-burden caps for this name, as a bank program mirrors
+   * v37.8.0 — the program catalog's debt-burden caps for this name, as a bank program mirrors
    * them: the product's when the name sells one, the name's own otherwise. `null` when the
    * catalog states no flat cap here, and then no program can follow it.
    */
   catalogDbr: DbrDefaults | null;
   /**
-   * v37.7.0 — every bank program under this name (any income basis), by whose caps it holds:
+   * v37.8.0 — every bank program under this name (any income basis), by whose caps it holds:
    * `following` mirror `catalogDbr`, `own` override it.
    */
   dbrPrograms: { following: string[]; own: string[] };
@@ -231,7 +231,7 @@ export interface ProgramNameIncomeRuleResponseDto {
      */
     capDefaults: MaxLoanByFactRow[] | null;
     /**
-     * The product's debt-burden caps, or `null` when it states none. MIRRORED (v37.7.0) into
+     * The product's debt-burden caps, or `null` when it states none. MIRRORED (v37.8.0) into
      * every program under this name marked `dbrSource = 'catalog'` — see `catalogDbr`.
      */
     dbrDefaults: DbrDefaults | null;
@@ -535,7 +535,7 @@ export class SurrogateProductDbrDto {
 }
 
 /**
- * The same body for a program NAME's own caps (v37.7.0): one shape, one validation, so the
+ * The same body for a program NAME's own caps (v37.8.0): one shape, one validation, so the
  * name page and the product page can never accept different figures.
  */
 export class SetSurrogateProductDbrDefaultsDto {

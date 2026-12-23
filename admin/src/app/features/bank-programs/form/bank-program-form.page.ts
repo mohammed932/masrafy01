@@ -2302,7 +2302,7 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                   </div>
                 </header>
                 <div class="card-body">
-                  <!-- WHOSE CAPS (v37.7.0). The program catalog states them -- the product's
+                  <!-- WHOSE CAPS (v37.8.0). The program catalog states them -- the product's
                        page for a no-payslip name, the name's own page otherwise -- and a
                        program follows them until the bank overrides. Following, the figures
                        are shown, not typed: a change there rewrites this program. Overriding
@@ -2346,7 +2346,11 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                             which states {{ cat.dbrCapPercent }}% for {{ catalogNameLabel() }}.
                           </p>
                           @if (dbrBands().length > 0) {
-                            <p class="dbr-emp-note" role="status" i18n="@@bank_programs.dbr.bands_dropped">
+                            <p
+                              class="dbr-emp-note"
+                              role="status"
+                              i18n="@@bank_programs.dbr.bands_dropped"
+                            >
                               This program also caps by income. Going back to the catalog's figures
                               drops those income caps.
                             </p>
@@ -2437,13 +2441,14 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                         @if (dbrBands().length > 0) {
                           <ng-container
                             i18n="@@bank_programs.eligibility.dbr_by_employment.note_bands"
-                            >A figure here wins for that kind of applicant whatever they earn. Leave a
-                            row blank and the income bands above apply.</ng-container
+                            >A figure here wins for that kind of applicant whatever they earn. Leave
+                            a row blank and the income bands above apply.</ng-container
                           >
                         } @else {
-                          <ng-container i18n="@@bank_programs.eligibility.dbr_by_employment.note_flat"
-                            >A figure here wins for that kind of applicant whatever they earn. Leave a
-                            row blank and the cap above applies.</ng-container
+                          <ng-container
+                            i18n="@@bank_programs.eligibility.dbr_by_employment.note_flat"
+                            >A figure here wins for that kind of applicant whatever they earn. Leave
+                            a row blank and the cap above applies.</ng-container
                           >
                         }
                       </p>
@@ -2973,7 +2978,7 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
       .take-default-line {
         margin: 0 0 var(--space-2);
       }
-      /* Whose caps (v37.7.0): one line of where the figures come from and the one verb that
+      /* Whose caps (v37.8.0): one line of where the figures come from and the one verb that
          changes it, above the figures it is about. */
       .dbr-source {
         display: flex;
@@ -6552,7 +6557,7 @@ export class BankProgramFormPage implements OnInit {
    * outside this list are refused by the DTO, because a cap the engine never looks up reads
    * as configured on this screen and is dead at quote time.
    */
-  // Three rows, as the program catalog states them (v37.7.0, the operator's call): the
+  // Three rows, as the program catalog states them (v37.8.0, the operator's call): the
   // 'retired' row is back so a bank's override reads the catalog's three rows one for one.
   readonly employmentBuckets = ['salaried', 'self_employed', 'retired'] as const;
   readonly dbrByEmployment = signal<Record<string, string>>({});
@@ -6597,7 +6602,7 @@ export class BankProgramFormPage implements OnInit {
   /** Set once the operator types in a per-applicant row; the product stops filling them. */
   private dbrEmploymentTouched = false;
 
-  // ── Whose debt-burden caps (v37.7.0) ──────────────────────────────────────────────
+  // ── Whose debt-burden caps (v37.8.0) ──────────────────────────────────────────────
   //
   // The program catalog states them (the product's page for a no-payslip name, the name's own
   // page otherwise) and a program FOLLOWS them until the bank overrides. The server is the
@@ -6677,8 +6682,7 @@ export class BankProgramFormPage implements OnInit {
    * keeps the figures it showed, as its own. An edit or a copy keeps what it was given.
    */
   private syncDbrWithCatalog(): void {
-    const isCreate =
-      !this.editProgramCode() && !this.route.snapshot.queryParamMap.has('copy');
+    const isCreate = !this.editProgramCode() && !this.route.snapshot.queryParamMap.has('copy');
     if (isCreate && !this.dbrSourceChosen) {
       const cap = this.form.controls.eligibility.controls.dbrCapPercent;
       if (this.catalogDbr() !== null && !cap.dirty && !this.dbrEmploymentTouched) {
@@ -9147,7 +9151,7 @@ export class BankProgramFormPage implements OnInit {
       // full-replacement PUT — right for a program that states its own tables, and WRONG for
       // one the operator has just put on the product's.
       plansSource: this.plansSource(),
-      // v37.7.0 — stated on every save, for the plans source's reason. 'catalog' has the
+      // v37.8.0 — stated on every save, for the plans source's reason. 'catalog' has the
       // server write the catalog's caps into eligibility, whatever this form sends there.
       dbrSource: this.dbrFollows() ? 'catalog' : 'own',
       // Full replacement, like the plans source: always sent, `[]` clears them.
@@ -9441,7 +9445,7 @@ export class BankProgramFormPage implements OnInit {
     // Whose plan tables this program reads. ABSENT READS AS `'own'` — every program written
     // before the field existed carries its own figures.
     this.plansSource.set(initial.plansSource === 'product' ? 'product' : 'own');
-    // Whose DBR caps (v37.7.0). An absent value — an older server — reads as own.
+    // Whose DBR caps (v37.8.0). An absent value — an older server — reads as own.
     this.dbrSource.set(initial.dbrSource === 'catalog' ? 'catalog' : 'own');
     this.cases.set(structuredClone(initial.cases ?? []));
     this.toggles.vehicleGrid.set(storedVehicleGrid !== undefined);

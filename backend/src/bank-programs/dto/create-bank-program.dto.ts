@@ -77,7 +77,7 @@ export class CreateBankProgramDto {
    */
   @IsOptional() @IsIn(PLANS_SOURCES) plansSource?: PlansSource;
   /**
-   * v37.7.0 — whose DEBT-BURDEN caps this program holds. `'catalog'`: the server writes the
+   * v37.8.0 — whose DEBT-BURDEN caps this program holds. `'catalog'`: the server writes the
    * program catalog's caps into `eligibility` (whatever the request carried there) and keeps
    * them in step with every later catalog save. `'own'` / absent: the bank's figures as sent.
    * `'catalog'` under a name whose catalog states no caps is stored as own.

@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { API, addRuleFor, apiToken, carNode, overflowX, signIn, watchErrors } from './support';
 
 /**
- * A car product's "Bank defaults" step: the loan size, the term, the rate and the plans by
+ * A car product's "Starting values" step (was "Bank defaults"): the loan size, the term, the rate and the plans by
  * down payment typed once on the product, then a NEW bank program under it starts from a copy.
  *
  * Runs on the TESTING car product only, and puts its defaults back afterwards.
@@ -73,8 +73,10 @@ test('bank defaults: product → new bank program (copy, edited) → quote; noth
     await putDefaults(request, auth, 'plan-defaults', { plans: null });
     await signIn(page);
     await page.goto(`/program-catalog/products/${PRODUCT}`);
-    await page.locator('app-wizard-steps').getByText('Bank defaults').click();
-    await expect(page.getByRole('heading', { name: 'Bank defaults' })).toBeVisible();
+    await page.locator('app-wizard-steps').getByText('Starting values').click();
+    await expect(
+      page.getByRole('heading', { name: 'Starting values for a new bank' }),
+    ).toBeVisible();
 
     const type = async (id: string, value: string) => {
       const box = page.locator(`#${id}`);
@@ -211,14 +213,14 @@ test('bank defaults: product → new bank program (copy, edited) → quote; noth
     expect(existingAfter['loanLimits']).toEqual(existingBefore['loanLimits']);
     expect(existingAfter['pricing']).toEqual(existingBefore['pricing']);
 
-    // A product that is not a car loan has no Bank defaults step.
+    // A product that is not a car loan has no Starting values step.
     const list = await request.get(`${API}/bank-programs/surrogate-products`, { headers: auth });
     const products = ((await list.json()) as { data: { key: string }[] }).data;
     const other = products.find((x) => /doctor|military|armed|club|teacher/i.test(x.key));
     expect(other, 'a non-car product').toBeTruthy();
     await page.goto(`/program-catalog/products/${other!.key}`);
     await expect(page.locator('app-wizard-steps').getByText('Amount')).toBeVisible();
-    await expect(page.locator('app-wizard-steps').getByText('Bank defaults')).toHaveCount(0);
+    await expect(page.locator('app-wizard-steps').getByText('Starting values')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     if (created) {
@@ -235,7 +237,7 @@ test('bank defaults: product → new bank program (copy, edited) → quote; noth
   }
 });
 
-test('a new product says its loan type; an Auto one shows Bank defaults from the start', async ({
+test('a new product says its loan type; an Auto one shows Starting values from the start', async ({
   page,
   request,
 }) => {
@@ -258,7 +260,7 @@ test('a new product says its loan type; an Auto one shows Bank defaults from the
     await page.getByRole('button', { name: 'Create and continue' }).click();
     await page.waitForURL(new RegExp(`/program-catalog/products/${key}`));
     // No question and no method yet — the step is there because the product is Auto.
-    await expect(page.locator('app-wizard-steps').getByText('Bank defaults')).toBeVisible();
+    await expect(page.locator('app-wizard-steps').getByText('Starting values')).toBeVisible();
     const detail = await request.get(`${API}/bank-programs/surrogate-products/${key}`, {
       headers: auth,
     });
@@ -268,7 +270,7 @@ test('a new product says its loan type; an Auto one shows Bank defaults from the
     // Changing it to Personal on the Name step hides the step after Save.
     await page.locator('app-wizard-steps').getByText('Name').click();
     await page.getByRole('radio', { name: 'Personal Loan' }).check({ force: true });
-    await expect(page.locator('app-wizard-steps').getByText('Bank defaults')).toHaveCount(0);
+    await expect(page.locator('app-wizard-steps').getByText('Starting values')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await request.delete(`${API}/bank-programs/surrogate-products/${key}`, { headers: auth });

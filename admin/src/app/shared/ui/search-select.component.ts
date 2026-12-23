@@ -54,6 +54,8 @@ export class SearchSelectComponent {
   readonly placeholder = input<string>($localize`:@@ps.choose:Choose…`);
   readonly clearLabel = input<string | null>(null);
   readonly ariaLabel = input<string | null>(null);
+  /** Greyed out and closed, e.g. a model picker until a brand is picked. */
+  readonly disabled = input(false);
   readonly changed = output<string>();
 
   protected readonly noneFound = $localize`:@@ss.none:Nothing matches.`;
@@ -67,6 +69,10 @@ export class SearchSelectComponent {
       const v = this.value();
       const shown = v === '' && this.clearLabel() === null ? null : v;
       if (this.ctl.value !== shown) this.ctl.setValue(shown, { emitEvent: false });
+    });
+    effect(() => {
+      if (this.disabled()) this.ctl.disable({ emitEvent: false });
+      else this.ctl.enable({ emitEvent: false });
     });
   }
 

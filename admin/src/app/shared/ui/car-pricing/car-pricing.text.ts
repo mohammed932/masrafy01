@@ -1,9 +1,12 @@
 import {
   CAR_FIGURES,
   type CarBand,
+  type CarBandGap,
   type CarException,
   type CarExceptionKind,
   type CarFigure,
+  type CarFigureHit,
+  type CarFigureSource,
   type CarFuel,
 } from './car-pricing.rules';
 
@@ -52,10 +55,18 @@ export function carBandText(band: CarBand): string {
     : `${trim(band.from)}–${trim(band.to)}%`;
 }
 
-/** A figure with its unit: "10%", "2% a year", "4 years". */
+/** The unit after exactly one: "1 year", not "1 years". */
+const CAR_FIGURE_UNIT_ONE: Partial<Record<CarFigure, string>> = {
+  maxYears: $localize`:@@carPricing.unit.year:year`,
+  interestFreeYears: $localize`:@@carPricing.unit.year:year`,
+  oldestCar: $localize`:@@carPricing.unit.yearOld:year old`,
+};
+
+/** A figure with its unit: "10%", "2% a year", "4 years", "1 year". */
 export function carFigureValue(f: CarFigure, value: string): string {
-  const unit = CAR_FIGURE_UNIT[f];
-  return unit.startsWith('%') ? `${trim(value)}${unit}` : `${trim(value)} ${unit}`;
+  const v = trim(value);
+  const unit = (v === '1' ? CAR_FIGURE_UNIT_ONE[f] : undefined) ?? CAR_FIGURE_UNIT[f];
+  return unit.startsWith('%') ? `${v}${unit}` : `${v} ${unit}`;
 }
 
 export function carFigureText(f: CarFigure, value: string): string {
@@ -127,6 +138,87 @@ export function carLineText(ex: CarException, bands: readonly CarBand[]): string
     .join(' · ');
   const fuel = ex.fuel === null ? '' : `${CAR_FUEL_LABEL[ex.fuel]} · `;
   return `${fuel}${on} → ${what || '…'}`;
+}
+
+/** "Down payment under 20% → no offer", "30–40%", "80% and above" — where no band holds it. */
+export function carGapText(gap: CarBandGap): string {
+  if (gap.from === null) {
+    return $localize`:@@carPricing.gap.under:Down payment under ${trim(gap.to ?? '')}:TO:% → no offer`;
+  }
+  if (gap.to === null) {
+    return $localize`:@@carPricing.gap.above:Down payment ${trim(gap.from)}:FROM:% and above → no offer`;
+  }
+  return $localize`:@@carPricing.gap.between:Down payment ${trim(gap.from)}:FROM:–${trim(gap.to)}:TO:% → no offer`;
+}
+
+/**
+ * What a rule's empty figure gives its cars (v37.7.0), said in the open rule: the grey number in
+ * its box (only when it is one number) and the line under the box. The rule's row no longer says
+ * it — a row shows only what its rule changes.
+ */
+export interface CarInheritView {
+  placeholder: string;
+  hint: string;
+}
+
+export const CAR_INHERIT_TABLE = $localize`:@@carPricing.inherit.table:the table`;
+
+/**
+ * What a car gets where nothing on the card states a figure, in that figure's own terms — never
+ * a bare "none": no interest-free years is 0 of them (`null`: counted as the number 0), no rate
+ * is no offer (the quote refuses), no oldest car is any age, and a term or an insurance the card
+ * leaves alone is "not set".
+ */
+function carEmptyWord(f: CarFigure): string | null {
+  switch (f) {
+    case 'interestFreeYears':
+      return null;
+    case 'rate':
+      return $localize`:@@carPricing.empty.rate:no offer`;
+    case 'oldestCar':
+      return $localize`:@@carPricing.empty.anyAge:any age`;
+    default:
+      return $localize`:@@carPricing.empty.notSet:not set`;
+  }
+}
+
+export function carInheritView(
+  figure: CarFigure,
+  hits: ReadonlyArray<CarFigureHit | null>,
+  sourceName: (source: CarFigureSource) => string,
+): CarInheritView {
+  if (hits.length === 0) return { placeholder: '', hint: '' };
+  const numbers = new Set<string>();
+  const words = new Set<string>();
+  const sources: string[] = [];
+  let stated = 0;
+  for (const hit of hits) {
+    if (hit === null) {
+      const word = carEmptyWord(figure);
+      if (word === null) numbers.add('0');
+      else words.add(word);
+      continue;
+    }
+    stated += 1;
+    numbers.add(trim(hit.value));
+    const name = sourceName(hit.source);
+    if (!sources.includes(name)) sources.push(name);
+  }
+  if (stated === 0) {
+    return {
+      placeholder: '',
+      hint: $localize`:@@carPricing.inherit.none:If empty: none`,
+    };
+  }
+  // Smallest first, so several read as a spread ("3 / 5 / 6 / 7 years") whichever rule or table
+  // row each came from; the unit once, and a word ("no offer") after the numbers.
+  const sorted = [...numbers].sort((a, b) => Number(a) - Number(b));
+  const list = (sep: string): string =>
+    [carFigureValue(figure, sorted.join(sep)), ...words].join(sep);
+  return {
+    placeholder: sorted.length === 1 && words.size === 0 ? (sorted[0] ?? '') : '',
+    hint: $localize`:@@carPricing.inherit.from:If empty: ${list(' · ')}:VALUES: (from ${sources.join(', ')}:SOURCES:)`,
+  };
 }
 
 /** A car-list value as the card picks it: its key, its label, and what it is filed under. */

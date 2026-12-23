@@ -19,7 +19,7 @@ export function dbrEmploymentLabel(bucket: string): string {
 }
 
 /**
- * The program catalog's debt-burden caps (v37.7.0): the flat cap, then one cap per kind of
+ * The program catalog's debt-burden caps (v37.8.0): the flat cap, then one cap per kind of
  * applicant that beats it — the body of the Debt burden card, drawn the way the product page
  * draws it.
  *

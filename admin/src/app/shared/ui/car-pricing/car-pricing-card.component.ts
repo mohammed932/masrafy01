@@ -13,36 +13,64 @@ import {
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
 import {
+  CheckCircleOutline,
   CloseOutline,
   DeleteOutline,
   DownOutline,
   EditOutline,
   PlusOutline,
+  StopOutline,
 } from '@ant-design/icons-angular/icons';
 import { SearchSelectComponent } from '@shared/ui/search-select.component';
 import {
   CAR_FIGURES,
+  carBandGaps,
+  carBandOf,
+  carFigureFor,
   carPricingIssues,
+  carRuleProbes,
+  carRuleWithout,
   type CarBand,
+  type CarBandGap,
   type CarException,
   type CarExceptionKind,
   type CarFigure,
+  type CarFigureSource,
   type CarFuel,
+  type CarParents,
   type CarPricing,
+  type CarProbe,
   needsValue,
 } from './car-pricing.rules';
 import {
   CAR_FIGURE_LABEL,
   CAR_FIGURE_UNIT,
   CAR_FUEL_LABEL,
+  CAR_INHERIT_TABLE,
   CAR_KIND_LABEL,
   carBandText,
   carDownText,
   carExceptionSentence,
   carFigureValue,
+  carGapText,
+  carInheritView,
   carLineText,
+  type CarInheritView,
   type CarListOption,
 } from './car-pricing.text';
+
+/** What "Try a car" shows: a status line (a prompt, a stop or the offer) over one tile per
+ *  figure — blank ("—") until there is an offer, so the panel keeps its shape. */
+interface TryResult {
+  kind: 'prompt' | 'none' | 'figures';
+  text: string;
+  rows: Array<{ f: CarFigure; value: string; unit: string; from: string; none: boolean }>;
+}
+
+const DECIMAL = /^\d+(\.\d+)?$/;
+
+/** One figure on a rule's row: the rule sets it (`text`), or leaves it alone (`null`, a dash). */
+type RuleCell = string | null;
 
 /** One row of the tree: every car, a category, a brand under it, a model under that. */
 interface TreeNode {
@@ -57,8 +85,15 @@ interface TreeNode {
   lines: Array<{ i: number; ex: CarException }>;
 }
 
-/** Guide lines a row draws: one per ancestor level (depth is at most 3 with a rule's own). */
-const GUIDES: readonly (readonly number[])[] = [[], [0], [0, 1], [0, 1, 2]];
+/**
+ * One step of the tree's connector on a row, at level `k` (the spine of the car at depth k):
+ * `tee` ├ the row branches off it and the spine runs on, `end` └ the row is the last one off it,
+ * `pass` │ a deeper row the spine runs past. A spine that has ended draws nothing.
+ */
+interface Branch {
+  k: number;
+  kind: 'tee' | 'end' | 'pass';
+}
 
 let nextId = 0;
 
@@ -89,11 +124,31 @@ const ADD_LABEL: Record<CarFigure, string> = {
   standalone: true,
   imports: [NzButtonModule, NzIconModule, SearchSelectComponent],
   providers: [
-    provideNzIconsPatch([PlusOutline, DeleteOutline, CloseOutline, EditOutline, DownOutline]),
+    provideNzIconsPatch([
+      PlusOutline,
+      DeleteOutline,
+      CloseOutline,
+      EditOutline,
+      DownOutline,
+      StopOutline,
+      CheckCircleOutline,
+    ]),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cp">
+      <!-- Where no band holds the down payment the rate table refuses: said once, above the
+           bands, so a gap is never found out from a customer with no offer. -->
+      @if (gaps().length > 0) {
+        <ul class="cp__gaps">
+          @for (g of gaps(); track $index) {
+            <li class="cp__gap" dir="auto">
+              <span nz-icon nzType="stop" nzTheme="outline" aria-hidden="true"></span>
+              <span>{{ gapText(g) }}</span>
+            </li>
+          }
+        </ul>
+      }
       <div class="cp__scroll">
         <table class="cp__table">
           <thead>
@@ -222,8 +277,9 @@ const ADD_LABEL: Record<CarFigure, string> = {
           }
         </div>
         <p class="cp__hint" i18n="@@carPricing.tree.hint">
-          If two rules fit the same car, the more specific one wins: Mercedes beats European, and
-          Mercedes electric beats Mercedes. Cars with no rule use the table above.
+          A rule changes the table's figures for some cars; a car with no rule uses the table. When
+          two rules fit one car, the more specific one wins: Mercedes beats European, and Mercedes
+          electric beats Mercedes.
         </p>
 
         @if (tree().length === 0) {
@@ -231,6 +287,18 @@ const ADD_LABEL: Record<CarFigure, string> = {
             No rules yet. Every car is priced by the table above.
           </p>
         } @else {
+          <!-- The key to a rule's row: a bold figure is one the rule sets; a dash is one it
+               leaves alone. -->
+          <p class="cpt__key">
+            <span class="cpt__keyItem">
+              <span class="cpl__set" aria-hidden="true">{{ keySet }}</span>
+              <span i18n="@@carPricing.key.set">Changed by this rule</span>
+            </span>
+            <span class="cpt__keyItem">
+              <span class="cpt__keyDash" aria-hidden="true">—</span>
+              <span i18n="@@carPricing.key.inherit">Not changed by this rule</span>
+            </span>
+          </p>
           <ul class="cpt" [style.--cpl-n]="columns().length">
             <li class="cpt__cols" aria-hidden="true">
               <span class="cpl">
@@ -250,9 +318,15 @@ const ADD_LABEL: Record<CarFigure, string> = {
                 [style.--d]="node.depth"
                 [attr.data-node]="node.id"
               >
-                <div class="cpt__head">
-                  @for (k of guides(node.depth); track k) {
-                    <span class="cpt__guide" [style.--k]="k" aria-hidden="true"></span>
+                <div class="cpt__head" [class.cpt__head--stem]="hasStem(node.id)">
+                  @for (g of branch('n:' + node.id); track g.k) {
+                    <span
+                      class="cpt__guide"
+                      [class.cpt__guide--tee]="g.kind === 'tee'"
+                      [class.cpt__guide--end]="g.kind === 'end'"
+                      [style.--k]="g.k"
+                      aria-hidden="true"
+                    ></span>
                   }
                   <!-- A car category (and every car) is an accordion head: the whole name is
                        the toggle; folded, it says how many rules it holds and whether one of
@@ -273,15 +347,17 @@ const ADD_LABEL: Record<CarFigure, string> = {
                         aria-hidden="true"
                       ></span>
                       <span class="cpt__name">{{ node.label }}</span>
-                      @if (isCollapsed(node.id)) {
-                        @if (groupOf(node.id); as g) {
+                      <!-- The count stays, open or folded: the head does not change width as
+                           it is toggled. -->
+                      @if (groupOf(node.id); as g) {
+                        @if (g.count > 0) {
                           <span class="cpt__count" i18n="@@carPricing.tree.count">{g.count, plural,
                             =1 {1 rule}
                             other {{{ g.count }} rules}
                           }</span>
-                          @if (g.bad) {
-                            <span class="cpt__bad" i18n="@@carPricing.tree.bad">Needs a fix</span>
-                          }
+                        }
+                        @if (g.bad) {
+                          <span class="cpt__bad" i18n="@@carPricing.tree.bad">Needs a fix</span>
                         }
                       }
                     </button>
@@ -297,6 +373,7 @@ const ADD_LABEL: Record<CarFigure, string> = {
                     <button
                       type="button"
                       class="cpt__add"
+                      [class.cpt__add--sub]="node.depth > 0"
                       [attr.aria-label]="addRuleAria(node.label)"
                       (click)="addRule(node)"
                     >
@@ -314,8 +391,14 @@ const ADD_LABEL: Record<CarFigure, string> = {
                         [class.cp__item--open]="editing() === line.i"
                         [attr.data-line]="line.i"
                       >
-                        @for (k of guides(node.depth + 1); track k) {
-                          <span class="cpt__guide" [style.--k]="k" aria-hidden="true"></span>
+                        @for (g of branch('l:' + line.i); track g.k) {
+                          <span
+                            class="cpt__guide"
+                            [class.cpt__guide--tee]="g.kind === 'tee'"
+                            [class.cpt__guide--end]="g.kind === 'end'"
+                            [style.--k]="g.k"
+                            aria-hidden="true"
+                          ></span>
                         }
                         @if (editing() === line.i) {
                           <div class="cpx" tabindex="-1" (keydown)="editorKey($event)">
@@ -457,6 +540,9 @@ const ADD_LABEL: Record<CarFigure, string> = {
                                     {{ bandText(band) }}
                                   </button>
                                 }
+                                <span class="cpx__aside" i18n="@@carPricing.ex.bandsFrom"
+                                  >Bands from the table above</span
+                                >
                               </div>
 
                               <span
@@ -465,6 +551,9 @@ const ADD_LABEL: Record<CarFigure, string> = {
                                 >Figures</span
                               >
                               <div class="cpx__ctl cpx__ctl--stack">
+                                <!-- Each box says what its cars get when it is left empty: the
+                                     grey number inside (one number only) and the line under it,
+                                     read the way a quote reads the card. -->
                                 <div class="cpx__figs">
                                   @for (f of editorFigures(line.ex.figures); track f) {
                                     <label class="cpx__fig">
@@ -473,18 +562,25 @@ const ADD_LABEL: Record<CarFigure, string> = {
                                         <input
                                           class="cp__num"
                                           inputmode="decimal"
+                                          [placeholder]="
+                                            inherited()[line.i]?.[f]?.placeholder ?? ''
+                                          "
+                                          [attr.aria-describedby]="uid + '-inh-' + line.i + '-' + f"
                                           [value]="line.ex.figures[f] ?? ''"
                                           (input)="setFigure(line.i, f, $any($event.target).value)"
                                           (keydown.enter)="done()"
                                         />
                                         <span class="cp__unit">{{ unit[f] }}</span>
                                       </span>
+                                      <span
+                                        class="cpx__inherit"
+                                        dir="auto"
+                                        [id]="uid + '-inh-' + line.i + '-' + f"
+                                        >{{ inherited()[line.i]?.[f]?.hint ?? '' }}</span
+                                      >
                                     </label>
                                   }
                                 </div>
-                                <p class="cp__hint" i18n="@@carPricing.ex.blank">
-                                  Leave a figure empty to keep the band's.
-                                </p>
                               </div>
                             </div>
 
@@ -546,15 +642,24 @@ const ADD_LABEL: Record<CarFigure, string> = {
                               dir="auto"
                               >{{ downText(line.ex) }}</span
                             >
+                            <!-- A row says only what its rule CHANGES, bold; every figure it
+                                 leaves alone is a dash. What a car then gets is said where it is
+                                 asked: under each box in the open rule, and in "Try a car".
+                                 (Grey fallbacks here — "as table", then "7 / 11 / 13.5%" — only
+                                 made the operator ask what they meant.) -->
                             @for (f of columns(); track f) {
+                              @let c = cell(line.ex, f);
                               <span
                                 class="cpl__cell"
-                                [class.cpl__cell--blank]="(line.ex.figures[f] ?? '') === ''"
+                                [class.cpl__cell--blank]="c === null"
                                 [attr.data-label]="label[f]"
                                 aria-hidden="true"
                                 dir="auto"
-                                >{{ figureValue(f, line.ex.figures[f] ?? '') }}</span
                               >
+                                @if (c !== null) {
+                                  <span class="cpl__set">{{ c }}</span>
+                                }
+                              </span>
                             }
                             <span
                               class="cpl__pen"
@@ -608,6 +713,116 @@ const ADD_LABEL: Record<CarFigure, string> = {
           </div>
         }
       </section>
+
+      <!-- Try a car: one car and one down payment through the card, read the way a quote reads
+           it, each figure with where it came from. Nothing here is saved. -->
+      <section class="cp__ex cp__try" [attr.aria-labelledby]="uid + '-try'">
+        <h4 class="cp__title" [id]="uid + '-try'" i18n="@@carPricing.try.title">Try a car</h4>
+        <p class="cp__hint" i18n="@@carPricing.try.hint">
+          Pick a car and a down payment to see what this card gives it. Nothing here is saved.
+        </p>
+        <!-- Four fields of one height on one line: the model waits for its brand (shown, greyed),
+             so nothing moves when a brand is picked. -->
+        <div class="cpy">
+          <div class="cpy__field">
+            <span class="cpy__labelRow">
+              <span class="cpx__legend">{{ kindLabel.brand }}</span>
+              @if (tryCategoryNote(); as cat) {
+                <span class="cpy__cat">{{ cat }}</span>
+              }
+            </span>
+            <app-search-select
+              [options]="brands()"
+              [value]="tryBrand()"
+              [placeholder]="tryAnyBrand"
+              [clearLabel]="tryAnyBrand"
+              [ariaLabel]="tryBrandAria"
+              (changed)="setTryBrand($event)"
+            />
+          </div>
+          <div class="cpy__field">
+            <span class="cpx__legend">{{ kindLabel.model }}</span>
+            <app-search-select
+              [options]="tryModels()"
+              [value]="tryModel()"
+              [placeholder]="tryModelHint()"
+              [clearLabel]="tryModelHint()"
+              [ariaLabel]="tryModelAria"
+              [disabled]="tryModels().length === 0"
+              (changed)="tryModel.set($event)"
+            />
+          </div>
+          <div class="cpy__field">
+            <span class="cpx__legend" [id]="uid + '-try-fuel'">{{ fuelHead }}</span>
+            <div class="cpy__segs" role="group" [attr.aria-labelledby]="uid + '-try-fuel'">
+              @for (f of tryFuels; track f.fuel) {
+                <button
+                  type="button"
+                  class="cpy__seg"
+                  [attr.aria-pressed]="tryFuel() === f.fuel"
+                  (click)="tryFuel.set(f.fuel)"
+                >
+                  {{ f.label }}
+                </button>
+              }
+            </div>
+          </div>
+          <label class="cpy__field">
+            <span class="cpx__legend">{{ downPaymentLabel }}</span>
+            <span class="cp__cell cpy__down">
+              <input
+                class="cp__num"
+                inputmode="decimal"
+                [placeholder]="tryDownHint"
+                [value]="tryDown()"
+                (input)="tryDown.set($any($event.target).value)"
+              />
+              <span class="cp__unit">%</span>
+            </span>
+          </label>
+        </div>
+
+        <!-- One panel that keeps its shape: a status line, then one tile per figure (blank
+             until there is an offer to show). -->
+        @let tr = tryResult();
+        <div class="cpy__out" [class.cpy__out--stop]="tr.kind === 'none'" aria-live="polite">
+          <p class="cpy__status" [class.cpy__status--ok]="tr.kind === 'figures'">
+            @switch (tr.kind) {
+              @case ('prompt') {
+                <span i18n="@@carPricing.try.prompt">Type a down payment to see the figures.</span>
+              }
+              @case ('none') {
+                <span nz-icon nzType="stop" nzTheme="outline" aria-hidden="true"></span>
+                <span>{{ tr.text }}</span>
+              }
+              @case ('figures') {
+                <span nz-icon nzType="check-circle" nzTheme="outline" aria-hidden="true"></span>
+                <span>{{ tr.text }}</span>
+              }
+            }
+          </p>
+          <dl class="cpy__figs">
+            @for (r of tr.rows; track r.f) {
+              <div class="cpy__fig">
+                <dt class="cpy__figLabel">{{ label[r.f] }}</dt>
+                <dd class="cpy__figValue" [class.cpy__figValue--blank]="r.none">
+                  <span>{{ r.value }}</span>
+                  @if (r.unit !== '') {
+                    <span
+                      class="cpy__figUnit"
+                      [class.cpy__figUnit--spaced]="!r.unit.startsWith('%')"
+                      >{{ r.unit }}</span
+                    >
+                  }
+                </dd>
+                @if (r.from !== '') {
+                  <dd class="cpy__figFrom">{{ r.from }}</dd>
+                }
+              </div>
+            }
+          </dl>
+        </div>
+      </section>
     </div>
   `,
   styles: [
@@ -617,6 +832,27 @@ const ADD_LABEL: Record<CarFigure, string> = {
       }
       .cp__scroll {
         overflow-x: auto;
+      }
+      /* Down payments no band holds: a quiet stop line, not an alarm — a bank that starts at
+         20% means it. */
+      .cp__gaps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1) var(--space-4);
+        margin: 0 0 var(--space-2);
+        padding: 0;
+        list-style: none;
+      }
+      .cp__gap {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1-5);
+        font-size: var(--text-sm);
+        color: var(--color-text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+      .cp__gap [nz-icon] {
+        color: var(--color-text-tertiary);
       }
       .cp__table {
         inline-size: 100%;
@@ -839,12 +1075,46 @@ const ADD_LABEL: Record<CarFigure, string> = {
         color: var(--color-text-secondary);
         max-inline-size: 65ch;
       }
+      /* The ledger is ONE framed table: heading row, then each car as a quiet section head
+         with its rules under it. The groups are told apart by a hairline, not by slabs. */
       .cpt {
         --pad: var(--space-3);
         --indent: var(--space-5);
+        /* The tree's connectors: a spine sits --cpt-off into its car's step (under the
+           chevron), an arm reaches from it to within a hair of the row's first letter, at the
+           middle of a one-line row (--cpt-mid). */
+        --cpt-off: var(--space-1-5);
+        --cpt-arm: calc(var(--indent) - var(--cpt-off) - var(--space-1));
+        --cpt-mid: 1.375rem;
+        --cpt-line: var(--color-border-strong);
         list-style: none;
-        margin: var(--space-4) 0 0;
+        margin: var(--space-3) 0 0;
         padding: 0;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
+        background: var(--color-surface-default);
+        overflow: clip;
+      }
+      /* The key: what a bold and a grey figure mean, said once above the ledger. */
+      .cpt__key {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-5);
+        margin: var(--space-3) 0 0;
+        font-size: var(--text-xs);
+        color: var(--color-text-secondary);
+      }
+      .cpt__keyItem {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .cpt__key .cpl__set {
+        font-size: var(--text-xs);
+      }
+      .cpt__keyDash {
+        color: var(--color-text-tertiary);
       }
       .cpt__empty {
         margin: var(--space-4) 0 0;
@@ -856,7 +1126,6 @@ const ADD_LABEL: Record<CarFigure, string> = {
       .cpt__cols {
         display: flex;
         align-items: center;
-        border-block-end: 1px solid var(--color-border-strong);
       }
       .cpt__cols .cpl {
         padding-block: var(--space-2);
@@ -876,12 +1145,6 @@ const ADD_LABEL: Record<CarFigure, string> = {
       .cpt__node {
         --d: 0;
       }
-      .cpt__node--top {
-        margin-block-start: var(--space-2);
-      }
-      .cpt__cols + .cpt__node {
-        margin-block-start: 0;
-      }
       .cpt__head {
         position: relative;
         display: flex;
@@ -891,9 +1154,11 @@ const ADD_LABEL: Record<CarFigure, string> = {
         min-block-size: 2.75rem;
         padding-inline: calc(var(--pad) + var(--d) * var(--indent)) var(--space-1);
       }
+      /* A car's section head: a pale band with a hairline above it (the heading row's own
+         line, for the first). */
       .cpt__node--top > .cpt__head {
-        border-radius: var(--radius-sm);
-        background: var(--color-surface-muted);
+        border-block-start: 1px solid var(--color-border-default);
+        background: var(--color-surface-elevated);
       }
       /* A brand or model heading: a hairline from its own indent, as its rules have. */
       .cpt__node:not(.cpt__node--top) > .cpt__head::before {
@@ -944,9 +1209,13 @@ const ADD_LABEL: Record<CarFigure, string> = {
         transform: rotate(90deg);
       }
       .cpt__count {
+        padding: var(--space-0-5) var(--space-2);
+        border-radius: var(--radius-pill);
+        background: var(--color-surface-muted);
         font-size: var(--text-xs);
         color: var(--color-text-secondary);
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
       .cpt__bad {
         padding: var(--space-0-5) var(--space-2);
@@ -961,9 +1230,11 @@ const ADD_LABEL: Record<CarFigure, string> = {
         font-weight: var(--font-weight-semibold);
         color: var(--color-text-primary);
       }
+      /* "Brand" / "Model": a quiet word after the name, not one more pill — the ledger already
+         wears the count, the fuel and the "Needs a fix" ones. */
       .cpt__tag {
         font-size: var(--text-xs);
-        color: var(--color-text-tertiary);
+        color: var(--color-text-secondary);
       }
       .cpt__add {
         margin-inline-start: auto;
@@ -994,12 +1265,49 @@ const ADD_LABEL: Record<CarFigure, string> = {
         outline: 2px solid var(--focus-ring-color);
         outline-offset: -2px;
       }
+      /* A brand's or a model's own add waits for the pointer (or the keyboard): eleven adds down
+         one edge read as a column of their own. Every car and each category keep theirs. */
+      .cpt__add--sub {
+        opacity: 0;
+        transition: opacity var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      .cpt__head:hover > .cpt__add--sub,
+      .cpt__add--sub:focus-visible {
+        opacity: 1;
+      }
+      /* │ a spine running past the row. */
       .cpt__guide {
         position: absolute;
         inset-block: 0;
-        inset-inline-start: calc(var(--pad) + var(--k) * var(--indent) + var(--space-2));
-        border-inline-start: 1px solid var(--color-border-strong);
+        inset-inline-start: calc(var(--pad) + var(--k) * var(--indent) + var(--cpt-off));
+        border-inline-start: 1px solid var(--cpt-line);
         pointer-events: none;
+      }
+      /* A car's own spine starts under its chevron (or its name), not at the next row. */
+      .cpt__head--stem::after {
+        content: '';
+        position: absolute;
+        inset-block: calc(var(--cpt-mid) + var(--space-2)) 0;
+        inset-inline-start: calc(var(--pad) + var(--d) * var(--indent) + var(--cpt-off));
+        border-inline-start: 1px solid var(--cpt-line);
+        pointer-events: none;
+      }
+      /* ├ the spine runs on, and an arm reaches this row. */
+      .cpt__guide--tee::after {
+        content: '';
+        position: absolute;
+        inset-block-start: var(--cpt-mid);
+        inset-inline-start: 0;
+        inline-size: var(--cpt-arm);
+        border-block-start: 1px solid var(--cpt-line);
+      }
+      /* └ the last row off the spine: it turns into the row on a soft corner and stops. */
+      .cpt__guide--end {
+        inset-block-end: auto;
+        block-size: calc(var(--cpt-mid) + 1px);
+        inline-size: calc(var(--cpt-arm) + 1px);
+        border-block-end: 1px solid var(--cpt-line);
+        border-end-start-radius: var(--radius-md);
       }
 
       /* A rule: one row, its figures in the heading row's columns at any depth (only its
@@ -1029,8 +1337,22 @@ const ADD_LABEL: Record<CarFigure, string> = {
       .cp__item--open + .cp__item::before {
         display: none;
       }
+      /* A rule row opens its editor: a faint brand tint on hover says so (the section heads
+         already wear the neutral one). */
       .cp__item:not(.cp__item--open):hover {
-        background: var(--color-surface-row-hover);
+        background: color-mix(in srgb, var(--color-brand-primary) 5%, transparent);
+      }
+      /* Remove waits for the row to be pointed at, as the pencil does — twelve bins down the
+         edge were the loudest column. The editor's "Remove rule" is always there. */
+      .cp__item .cp__icon {
+        opacity: 0;
+        transition:
+          opacity var(--motion-duration-base) var(--motion-easing-standard),
+          color var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      .cp__item:hover .cp__icon,
+      .cp__item:focus-within .cp__icon {
+        opacity: 1;
       }
       .cpl {
         flex: 1 1 0;
@@ -1093,13 +1415,20 @@ const ADD_LABEL: Record<CarFigure, string> = {
         color: var(--color-success);
       }
       .cpl__cell {
+        min-inline-size: 0;
         font-size: var(--text-sm);
-        font-weight: var(--font-weight-semibold);
-        color: var(--color-text-primary);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-      /* Left to the band: a quiet dash keeps the eye on what the rule changes. */
+      /* What the rule SETS: dark and bold, so a row is read by what it changes. Ink, not a
+         tinted pill — on a ledger of count, fuel and level tags a tint read as one more tag. */
+      .cpl__set {
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-semibold);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      /* Left alone by the rule: a quiet dash. */
       .cpl__cell--blank::before {
         content: '—';
         font-weight: var(--font-weight-regular);
@@ -1142,7 +1471,9 @@ const ADD_LABEL: Record<CarFigure, string> = {
         flex-direction: column;
         gap: var(--space-4);
         min-inline-size: 0;
-        margin-inline-start: calc(var(--pad) + var(--d) * var(--indent) + var(--space-4));
+        /* Starts where its row's connector arm ends, so the open rule hangs off the tree. */
+        margin-inline: calc(var(--pad) + var(--d) * var(--indent) + var(--cpt-off) + var(--cpt-arm))
+          var(--pad);
         padding: var(--space-4) var(--space-5);
         border: 1px solid var(--color-border-focus);
         border-radius: var(--radius-md);
@@ -1255,6 +1586,196 @@ const ADD_LABEL: Record<CarFigure, string> = {
         font-size: var(--text-xs);
         color: var(--color-text-secondary);
       }
+      .cpx__inherit {
+        font-size: var(--text-xs);
+        line-height: var(--line-height-base);
+        color: var(--color-text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+      .cpx__aside {
+        font-size: var(--text-xs);
+        color: var(--color-text-secondary);
+      }
+
+      /* Try a car: four fields of one height on one line, then one panel — a status line over
+         a tile per figure (label, figure, where it came from). Columns follow the card's own
+         width, not the window's: the card is drawn on wide and narrow pages alike. */
+      .cp__try {
+        container: cptry / inline-size;
+      }
+      .cpy {
+        display: grid;
+        grid-template-columns:
+          minmax(0, 1fr) minmax(0, 1fr) max-content
+          minmax(7rem, 10rem);
+        align-items: end;
+        gap: var(--space-4);
+        margin-block-start: var(--space-4);
+      }
+      .cpy__field {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1-5);
+        min-inline-size: 0;
+      }
+      .cpy__labelRow {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-2);
+        min-inline-size: 0;
+      }
+      .cpy__cat {
+        overflow: hidden;
+        font-size: var(--text-xs);
+        color: var(--color-text-tertiary);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      /* One joined control at field height, like the product page's (.seg): a pressed half is
+         filled, so "which" is seen before it is read. */
+      .cpy__segs {
+        display: flex;
+        min-block-size: var(--size-field);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-field);
+        background: var(--color-surface-elevated);
+      }
+      .cpy__seg {
+        position: relative;
+        flex: 1 1 auto;
+        padding-inline: var(--space-4);
+        border: 0;
+        background: transparent;
+        color: var(--color-text-primary);
+        font: inherit;
+        font-size: var(--text-sm);
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          background-color var(--motion-duration-fast) var(--motion-easing-standard),
+          color var(--motion-duration-fast) var(--motion-easing-standard);
+      }
+      .cpy__seg:first-child {
+        border-start-start-radius: inherit;
+        border-end-start-radius: inherit;
+      }
+      .cpy__seg:last-child {
+        border-start-end-radius: inherit;
+        border-end-end-radius: inherit;
+      }
+      .cpy__seg + .cpy__seg {
+        border-inline-start: 1px solid var(--color-border-default);
+      }
+      .cpy__seg:hover {
+        background: var(--color-surface-muted);
+      }
+      .cpy__seg[aria-pressed='true'] {
+        background: var(--color-brand-primary);
+        color: var(--color-text-on-brand);
+        font-weight: var(--font-weight-semibold);
+      }
+      .cpy__seg:focus-visible {
+        z-index: 1;
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: 1px;
+      }
+      .cpy__down {
+        display: flex;
+      }
+      .cpy__down .cp__num {
+        flex: 1 1 0;
+        inline-size: auto;
+      }
+      .cpy__out {
+        margin-block-start: var(--space-5);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface-default);
+      }
+      .cpy__status {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        border-block-end: 1px solid var(--color-border-default);
+        border-start-start-radius: inherit;
+        border-start-end-radius: inherit;
+        font-size: var(--text-sm);
+        color: var(--color-text-secondary);
+      }
+      .cpy__status--ok {
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-semibold);
+      }
+      .cpy__status--ok [nz-icon] {
+        color: var(--color-success);
+      }
+      .cpy__out--stop .cpy__status {
+        background: var(--color-error-bg);
+        color: var(--color-error);
+        font-weight: var(--font-weight-semibold);
+      }
+      .cpy__figs {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+        gap: var(--space-4) var(--space-6);
+        margin: 0;
+        padding: var(--space-4);
+      }
+      .cpy__fig {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        min-inline-size: 0;
+      }
+      .cpy__fig dd {
+        margin: 0;
+      }
+      .cpy__figLabel {
+        font-size: var(--text-xs);
+        color: var(--color-text-secondary);
+      }
+      .cpy__figValue {
+        font-size: var(--text-xl);
+        font-weight: var(--font-weight-semibold);
+        line-height: var(--line-height-tight);
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+      .cpy__figValue--blank {
+        font-weight: var(--font-weight-regular);
+        color: var(--color-text-tertiary);
+      }
+      .cpy__figUnit {
+        font-size: var(--text-sm);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-text-secondary);
+      }
+      .cpy__figUnit--spaced {
+        margin-inline-start: var(--space-1);
+      }
+      .cpy__figFrom {
+        font-size: var(--text-xs);
+        line-height: var(--line-height-base);
+        color: var(--color-text-secondary);
+      }
+      /* A narrower card: brand and model share a line, fuel and down payment the next. */
+      @container cptry (max-width: 48rem) {
+        .cpy {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      /* A phone: one field a line, two tiles a line. */
+      @container cptry (max-width: 30rem) {
+        .cpy {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .cpy__figs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
       .cpx__foot {
         display: flex;
         align-items: center;
@@ -1335,16 +1856,20 @@ const ADD_LABEL: Record<CarFigure, string> = {
         .cpt__add,
         .cpt__chev,
         .cpt__chip,
-        .cpx__seg {
+        .cpx__seg,
+        .cpy__seg,
+        .cp__item .cp__icon {
           transition: none;
         }
         .cpx {
           animation: none;
         }
       }
-      /* Touch: the pencil has no hover to wait for. */
+      /* Touch: the pencil, the bin and a brand's add have no hover to wait for. */
       @media (hover: none) {
-        .cpl__pen {
+        .cpl__pen,
+        .cp__item .cp__icon,
+        .cpt__add--sub {
           opacity: 1;
         }
       }
@@ -1354,6 +1879,7 @@ const ADD_LABEL: Record<CarFigure, string> = {
         .cpt {
           --pad: var(--space-1);
           --indent: var(--space-3);
+          --cpt-off: var(--space-1);
         }
         .cpt__cols {
           display: none;
@@ -1396,8 +1922,12 @@ const ADD_LABEL: Record<CarFigure, string> = {
           inline-size: auto;
           margin-inline-start: auto;
         }
+        /* A phone has no pencil and no hover: the bin and a brand's add stay in view. */
+        .cp__item .cp__icon,
+        .cpt__add--sub {
+          opacity: 1;
+        }
         .cpx {
-          margin-inline-start: calc(var(--pad) + var(--d) * var(--indent) + var(--space-3));
           padding: var(--space-3);
         }
         .cpx__form {
@@ -1874,17 +2404,225 @@ export class CarPricingCardComponent {
     return list.find((o) => o.value === ex.value)?.label ?? ex.value ?? '…';
   }
 
-  protected guides(depth: number): readonly number[] {
-    return GUIDES[depth] ?? [];
+  /**
+   * The connectors of every row on screen, keyed `n:<node>` (a brand / model heading) and
+   * `l:<line>` (a rule). Rows are read in order with their level — a heading at its depth, a
+   * rule one below its car — so a row's siblings are the rows at its level before the next
+   * shallower one, and a spine stops at its last child instead of running to the group's end.
+   */
+  private readonly branches = computed<{
+    rows: ReadonlyMap<string, readonly Branch[]>;
+    stems: ReadonlySet<string>;
+  }>(() => {
+    const seq: Array<{ key: string; level: number }> = [];
+    for (const n of this.rows()) {
+      seq.push({ key: `n:${n.id}`, level: n.depth });
+      if (this.isCollapsed(n.id)) continue;
+      for (const l of n.lines) seq.push({ key: `l:${l.i}`, level: n.depth + 1 });
+    }
+    // Backwards: a row has a later sibling if one at its level comes before a shallower row.
+    const later: boolean[] = new Array<boolean>(seq.length).fill(false);
+    const seen: boolean[] = [];
+    for (let i = seq.length - 1; i >= 0; i--) {
+      const level = seq[i]!.level;
+      later[i] = seen[level] === true;
+      seen[level] = true;
+      seen.length = level + 1;
+    }
+    // Forwards: each spine above a row runs on past it while that branch has more to come.
+    const out = new Map<string, readonly Branch[]>();
+    const stems = new Set<string>();
+    const at: number[] = [];
+    seq.forEach(({ key, level }, i) => {
+      // A car with a row under it drops its spine from its own heading.
+      if ((seq[i + 1]?.level ?? -1) > level) stems.add(key);
+      at[level] = i;
+      at.length = level + 1;
+      const row: Branch[] = [];
+      for (let k = 0; k < level; k++) {
+        if (k === level - 1) row.push({ k, kind: later[i] ? 'tee' : 'end' });
+        else if (later[at[k + 1] ?? i]) row.push({ k, kind: 'pass' });
+      }
+      out.set(key, row);
+    });
+    return { rows: out, stems };
+  });
+
+  protected branch(key: string): readonly Branch[] {
+    return this.branches().rows.get(key) ?? [];
+  }
+
+  protected hasStem(nodeId: string): boolean {
+    return this.branches().stems.has(`n:${nodeId}`);
   }
 
   protected bandOn(ex: CarException, b: number): boolean {
     return ex.bands !== 'all' && ex.bands.includes(b);
   }
 
-  /** A rule's figure with its unit; blank when the rule leaves it to the band. */
-  protected figureValue(f: CarFigure, value: string): string {
-    return value === '' ? '' : carFigureValue(f, value);
+  // ── What a car gets (v37.7.0) ──────────────────────────────────────────────────────────────
+  //
+  // Read the way a quote reads the card (`carFigureFor`): per figure the most exact line that
+  // states it, else the band's row. Three places say it — a rule's empty box ("If empty: 13%
+  // (from the table)"), its row (the same figure, grey), and "Try a car".
+
+  /** A model's brand and a brand's category, from the lists the card was given. */
+  private readonly parents = computed<CarParents>(() => ({
+    brandOfModel: new Map(this.models().map((m) => [m.value, m.parent])),
+    categoryOfBrand: new Map(this.brands().map((b) => [b.value, b.parent])),
+  }));
+
+  /** Down payments no band holds: no offer there. */
+  protected readonly gaps = computed<CarBandGap[]>(() => carBandGaps(this.pricing()));
+
+  protected gapText(gap: CarBandGap): string {
+    return carGapText(gap);
+  }
+
+  /** Per rule, per figure: what its cars get when the rule leaves that figure empty. */
+  protected readonly inherited = computed<Array<Partial<Record<CarFigure, CarInheritView>>>>(() => {
+    const p = this.pricing();
+    const parents = this.parents();
+    return p.exceptions.map((ex, i) => {
+      const probes = carRuleProbes(ex, parents);
+      const out: Partial<Record<CarFigure, CarInheritView>> = {};
+      for (const f of CAR_FIGURES) {
+        out[f] = carInheritView(f, carRuleWithout(p, i, f, probes), (s) => this.inheritSource(s));
+      }
+      return out;
+    });
+  });
+
+  /** The key above the rules: a figure as a rule sets it. */
+  protected readonly keySet = carFigureValue('rate', '9');
+
+  /** A rule's row cell: the figure it sets, or `null` — it leaves the figure alone. */
+  protected cell(ex: CarException, f: CarFigure): RuleCell {
+    const own = ex.figures[f] ?? '';
+    return own === '' ? null : carFigureValue(f, own);
+  }
+
+  /** A rule by its car: "Electric", "Mercedes-Benz", "European · Electric". */
+  private ruleName(ex: CarException): string {
+    const parts: string[] = [];
+    if (ex.kind !== 'all') parts.push(this.carName(ex));
+    if (ex.fuel !== null) parts.push(CAR_FUEL_LABEL[ex.fuel]);
+    return parts.length === 0 ? CAR_KIND_LABEL.all : parts.join(' · ');
+  }
+
+  private inheritSource(s: CarFigureSource): string {
+    if (s.from === 'row') return CAR_INHERIT_TABLE;
+    const ex = this.pricing().exceptions[s.index];
+    return ex === undefined ? '' : this.ruleName(ex);
+  }
+
+  protected readonly tryBrand = signal('');
+  protected readonly tryModel = signal('');
+  protected readonly tryFuel = signal<CarFuel>('gas');
+  protected readonly tryDown = signal('');
+  protected readonly tryFuels: ReadonlyArray<{ fuel: CarFuel; label: string }> = [
+    { fuel: 'gas', label: CAR_FUEL_LABEL.gas },
+    { fuel: 'electric', label: CAR_FUEL_LABEL.electric },
+  ];
+  protected readonly tryAnyBrand = $localize`:@@carPricing.try.anyBrand:Any brand`;
+  protected readonly tryAnyModel = $localize`:@@carPricing.try.anyModel:Any model`;
+  protected readonly tryBrandAria = $localize`:@@carPricing.try.brandAria:The car's brand`;
+  protected readonly tryModelAria = $localize`:@@carPricing.try.modelAria:The car's model`;
+  protected readonly tryDownHint = $localize`:@@carPricing.try.downHint:e.g. 30`;
+  private readonly tryNone = $localize`:@@carPricing.inherit.noneWord:none`;
+  private readonly tryBrandFirst = $localize`:@@carPricing.try.brandFirst:Pick a brand first`;
+  protected readonly kindLabel = CAR_KIND_LABEL;
+
+  /** What the model box says: it waits, greyed, until a brand with models is picked. */
+  protected readonly tryModelHint = computed(() =>
+    this.tryBrand() === '' ? this.tryBrandFirst : this.tryAnyModel,
+  );
+
+  /** The picked brand's models; none until a brand is picked. */
+  protected readonly tryModels = computed(() =>
+    this.tryBrand() === '' ? [] : this.models().filter((m) => m.parent === this.tryBrand()),
+  );
+
+  /** The category the picked brand is filed under — the one a category rule reads — said
+   *  beside the Brand label ("In German"). */
+  protected readonly tryCategoryNote = computed<string | null>(() => {
+    const brand = this.tryBrand();
+    const category = brand === '' ? null : (this.parents().categoryOfBrand.get(brand) ?? null);
+    const name =
+      category === null
+        ? null
+        : (this.categories().find((c) => c.value === category)?.label ?? null);
+    return name === null ? null : $localize`:@@carPricing.try.inCategory:In ${name}:NAME:`;
+  });
+
+  protected setTryBrand(value: string): void {
+    this.tryBrand.set(value);
+    this.tryModel.set('');
+  }
+
+  private readonly tryCar = computed<CarProbe>(() => {
+    const brand = this.tryBrand() === '' ? null : this.tryBrand();
+    return {
+      brand,
+      model: this.tryModel() === '' ? null : this.tryModel(),
+      category: brand === null ? null : (this.parents().categoryOfBrand.get(brand) ?? null),
+      fuel: this.tryFuel(),
+    };
+  });
+
+  protected readonly tryResult = computed<TryResult>(() => {
+    const blank = this.columns().map((f) => ({ f, value: '—', unit: '', from: '', none: true }));
+    const raw = this.tryDown().trim().replace(',', '.');
+    if (!DECIMAL.test(raw)) return { kind: 'prompt', text: '', rows: blank };
+    const p = this.pricing();
+    const band = carBandOf(p, Number(raw));
+    if (band === null) {
+      return {
+        kind: 'none',
+        text: $localize`:@@carPricing.try.noOffer:No offer at ${raw}:PCT:% down: no band in the table covers it.`,
+        rows: blank,
+      };
+    }
+    const car = this.tryCar();
+    const rows = this.columns().map((f) => {
+      const hit = carFigureFor(p, f, band, car);
+      if (hit === null) return { f, value: this.tryNone, unit: '', from: '', none: true };
+      // The figure large, its unit small beside it: "13" + "%", "5" + "years".
+      const unit = CAR_FIGURE_UNIT[f];
+      const full = carFigureValue(f, hit.value);
+      const value = full.endsWith(unit) ? full.slice(0, full.length - unit.length).trim() : full;
+      return {
+        f,
+        value,
+        unit: value === full ? '' : unit,
+        from: this.trySource(hit.source),
+        none: false,
+      };
+    });
+    // No rate is no offer: the engine's rate table refuses where nothing prices the car.
+    if (rows.some((r) => r.f === 'rate' && r.none)) {
+      return {
+        kind: 'none',
+        text: $localize`:@@carPricing.try.noRate:No offer at ${raw}:PCT:% down: nothing on this card sets a rate for this car.`,
+        rows: blank,
+      };
+    }
+    return {
+      kind: 'figures',
+      text: $localize`:@@carPricing.try.offer:Offer at ${raw}:PCT:% down`,
+      rows,
+    };
+  });
+
+  private trySource(s: CarFigureSource): string {
+    if (s.from === 'row') {
+      const band = this.pricing().bands[s.band];
+      const range = band === undefined ? '' : carBandText(band);
+      return $localize`:@@carPricing.try.fromTable:Table, ${range}:BAND:`;
+    }
+    const ex = this.pricing().exceptions[s.index];
+    const name = ex === undefined ? '' : this.ruleName(ex);
+    return $localize`:@@carPricing.try.fromRule:Rule: ${name}:NAME:`;
   }
 
   protected readonly otherLabel = $localize`:@@carPricing.tree.other:Other cars`;

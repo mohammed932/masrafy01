@@ -527,10 +527,11 @@ interface DefIssue {
                    from a COPY of it (the bank form), so the bank edits its own figures. -->
               <section class="blk dbr" aria-labelledby="psDefTitle">
                 <header class="dbr-head">
-                  <h2 id="psDefTitle" i18n="@@ps.def.title">Bank defaults</h2>
+                  <h2 id="psDefTitle" i18n="@@ps.def.title">Starting values for a new bank</h2>
                   <p class="dbr-sub" i18n="@@ps.def.sub">
-                    Most banks lend this product on the same terms. Set them once: each new bank
-                    program starts from a copy, and the bank can change it.
+                    A new bank program for this product starts with a copy of these values, so you
+                    do not type them again. After that each bank uses its own copy: changing these
+                    does not change any bank's offers.
                   </p>
                 </header>
 
@@ -1198,7 +1199,7 @@ export class ProductStudioPage {
       { key: 'amount', label: $localize`:@@ps.step_amount:Amount` },
       // Car products only: what most banks selling it lend on, copied into each new program.
       ...(this.isCarProduct()
-        ? [{ key: 'defaults' as const, label: $localize`:@@ps.step_defaults:Bank defaults` }]
+        ? [{ key: 'defaults' as const, label: $localize`:@@ps.step_defaults:Starting values` }]
         : []),
       // "Who can't get it" is hidden for now (operator's call). Its rules stay stored and are
       // saved back unchanged; the step returns by adding it here again:
@@ -1596,7 +1597,7 @@ export class ProductStudioPage {
   // REQUIRED (operator's call): a product with a calculation does not save without a flat cap.
   // The program catalog's DBR caps for every name selling this product
   // (`surrogateProduct.dbrDefaults`): the flat cap and one per kind of applicant, under the
-  // bank program's own field names. MIRRORED (v37.7.0): saving here rewrites every bank
+  // bank program's own field names. MIRRORED (v37.8.0): saving here rewrites every bank
   // program under those names that follows the catalog, so it moves their live quotes; a
   // program the bank has overridden is never written.
 
@@ -1826,7 +1827,7 @@ export class ProductStudioPage {
   /** Anything on the step still to fix — the rail's mark and the Save's reason. */
   protected readonly defError = computed<string | null>(() =>
     this.amountsIssue() || this.monthsIssue() || this.rateIssue() || this.plansIssue()
-      ? $localize`:@@ps.def.fix_step:Finish the figures on the Bank defaults step.`
+      ? $localize`:@@ps.def.fix_step:Finish the figures on the Starting values step.`
       : null,
   );
 

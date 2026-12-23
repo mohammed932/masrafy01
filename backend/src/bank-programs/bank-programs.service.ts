@@ -264,7 +264,7 @@ export class BankProgramsService {
     const catalogResolution = await this.catalogResolutionFor(dto.programNameKey);
     const catalogRule = catalogRuleOf(catalogResolution);
 
-    // The debt burden FIRST (v37.7.0), so every check below validates the caps as stored.
+    // The debt burden FIRST (v37.8.0), so every check below validates the caps as stored.
     const dbrSource = await this.applyDbrSource(dto);
 
     // The rule AS IT WILL BE STORED, not as it arrived: `runCrossConfigChecks`
@@ -444,7 +444,7 @@ export class BankProgramsService {
       carCondition: source.carCondition ?? null,
     });
 
-    // A copy keeps its source's debt-burden posture (v37.7.0). A follower filed under another
+    // A copy keeps its source's debt-burden posture (v37.8.0). A follower filed under another
     // name mirrors THAT name's caps; under a name whose catalog states none it keeps the
     // source's figures as its own.
     const copiedDbr =
@@ -1629,7 +1629,7 @@ export class BankProgramsService {
         exceptProgramCode: existing.programCode,
       });
     }
-    // The debt burden FIRST (v37.7.0), so the checks below validate the caps as stored.
+    // The debt burden FIRST (v37.8.0), so the checks below validate the caps as stored.
     const dbrSource = await this.applyDbrSource(dto);
     const { catalogResolution, persistedRule } = await this.crossCheckUpdate(existing, dto);
     const catalogRule = catalogRuleOf(catalogResolution);
@@ -2436,7 +2436,7 @@ export class BankProgramsService {
    * applicant (optional). Blank per-applicant entries are dropped, so "no cap of its own" has
    * one spelling.
    *
-   * MIRRORED (v37.7.0): every bank program under a name selling this product that follows the
+   * MIRRORED (v37.8.0): every bank program under a name selling this product that follows the
    * catalog (`dbrSource = 'catalog'`) is rewritten to these figures, so a change here moves
    * their live quotes. A program on its own figures is never written.
    */
@@ -2477,7 +2477,7 @@ export class BankProgramsService {
   }
 
   /**
-   * Set a catalog PROGRAM NAME's own debt-burden caps (v37.7.0) — the program catalog's figure
+   * Set a catalog PROGRAM NAME's own debt-burden caps (v37.8.0) — the program catalog's figure
    * for a name that sells no surrogate product. Same body and bounds as the product's.
    *
    * REFUSED on a name that sells a product (`PROGRAM_NAME_RULE_LINKED`): there the product's
@@ -2528,7 +2528,7 @@ export class BankProgramsService {
   }
 
   /**
-   * Rewrite every follower's caps under these names to the catalog's (v37.7.0), one audit
+   * Rewrite every follower's caps under these names to the catalog's (v37.8.0), one audit
    * event each, in ONE transaction — a catalog save never leaves half its followers on the
    * old figures. A follower already holding them is not written (no version bump for nothing).
    */
@@ -2570,7 +2570,7 @@ export class BankProgramsService {
   }
 
   /**
-   * The program catalog's debt-burden caps for one name (v37.7.0): the surrogate product's
+   * The program catalog's debt-burden caps for one name (v37.8.0): the surrogate product's
    * when the name sells one, the name's own otherwise. `null` when that states no flat cap.
    */
   private async catalogDbrFor(
@@ -2589,7 +2589,7 @@ export class BankProgramsService {
 
   /**
    * The `dbrSource` a program save stores, with the request's eligibility made to match
-   * (v37.7.0). `'catalog'` writes the catalog's caps over whatever the request carried — the
+   * (v37.8.0). `'catalog'` writes the catalog's caps over whatever the request carried — the
    * server, not the form, decides what a follower holds — and falls back to own under a name
    * whose catalog states none. Absent stays NULL (= own), so a client that never heard of the
    * field changes nothing.
@@ -3540,7 +3540,7 @@ export class BankProgramsService {
       this.surrogateProductMeta(linked),
     ]);
 
-    // The debt burden (v37.7.0): the name's own caps, the catalog's as a program mirrors
+    // The debt burden (v37.8.0): the name's own caps, the catalog's as a program mirrors
     // them, and every program under the name by whose caps it holds.
     const catalogDbr = linked === null ? name.dbrDefaults : (product?.dbrDefaults ?? null);
     const dbrRows = await this.repo.dbrSourcesUnderName(name.key);
@@ -3591,7 +3591,7 @@ export class BankProgramsService {
               cap: capShapeOf(product.key, product.templateSpec?.blueprintKey) ?? null,
               capDefaults: product.capDefaults,
               // The product's DBR caps — the catalog's for this name (`catalogDbr` above),
-              // mirrored into every program under it that follows the catalog (v37.7.0).
+              // mirrored into every program under it that follows the catalog (v37.8.0).
               dbrDefaults: product.dbrDefaults,
               // What a program under this name falls back to when it states no duration of
               // its own. The bank wizard renders it read-only in that state and offers to
@@ -4325,7 +4325,7 @@ function carConditionFor(productCategory: string, value: CarCondition | undefine
 }
 
 /**
- * The catalog caps as stored (v37.7.0): trimmed, a blank per-applicant entry dropped so "no cap
+ * The catalog caps as stored (v37.8.0): trimmed, a blank per-applicant entry dropped so "no cap
  * of its own" has one spelling. One body for the product's caps and a name's own.
  */
 function dbrDefaultsFromDto(dto: SetSurrogateProductDbrDefaultsDto): DbrDefaults {
