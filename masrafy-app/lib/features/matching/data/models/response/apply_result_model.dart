@@ -191,6 +191,12 @@ class OfferModel {
     this.vehicleMaxTenorMonths,
     this.dbrPercent,
     this.dbrCapPercent,
+    this.ltvCeilingPercent,
+    this.installmentPercent,
+    this.installmentCapPercent,
+    this.assetPriceEGP,
+    this.recognisedIncomeEGP,
+    this.existingObligationsEGP,
     this.isSaved = false,
   });
 
@@ -242,6 +248,18 @@ class OfferModel {
   /// it was measured against. Null on offers written before the fields existed.
   final double? dbrPercent;
   final double? dbrCapPercent;
+
+  /// v37.10.0 — the financed share, and this loan's installment against the
+  /// income with the bank's limit on it. Null on older offers.
+  final double? ltvCeilingPercent;
+  final double? installmentPercent;
+  final double? installmentCapPercent;
+
+  /// v37.10.1 — the unit's value (or car's price), the income the two ratios
+  /// were measured on, and the instalments already paid. Null on older offers.
+  final double? assetPriceEGP;
+  final double? recognisedIncomeEGP;
+  final double? existingObligationsEGP;
   final bool isSaved;
 
   factory OfferModel.fromJson(Map<String, dynamic> json) {
@@ -282,6 +300,24 @@ class OfferModel {
       dbrCapPercent: json['dbrCapPercent'] == null
           ? null
           : _toDouble(json['dbrCapPercent']),
+      ltvCeilingPercent: json['ltvCeilingPercent'] == null
+          ? null
+          : _toDouble(json['ltvCeilingPercent']),
+      installmentPercent: json['installmentPercent'] == null
+          ? null
+          : _toDouble(json['installmentPercent']),
+      installmentCapPercent: json['installmentCapPercent'] == null
+          ? null
+          : _toDouble(json['installmentCapPercent']),
+      assetPriceEGP: json['assetPriceEGP'] == null
+          ? null
+          : _toDouble(json['assetPriceEGP']),
+      recognisedIncomeEGP: json['recognisedIncomeEGP'] == null
+          ? null
+          : _toDouble(json['recognisedIncomeEGP']),
+      existingObligationsEGP: json['existingObligationsEGP'] == null
+          ? null
+          : _toDouble(json['existingObligationsEGP']),
       isSaved: json['isSaved'] == true,
     );
   }
@@ -310,6 +346,12 @@ class OfferModel {
         vehicleMaxTenorMonths: vehicleMaxTenorMonths,
         dbrPercent: dbrPercent,
         dbrCapPercent: dbrCapPercent,
+        ltvCeilingPercent: ltvCeilingPercent,
+        installmentPercent: installmentPercent,
+        installmentCapPercent: installmentCapPercent,
+        assetPriceEGP: assetPriceEGP,
+        recognisedIncomeEGP: recognisedIncomeEGP,
+        existingObligationsEGP: existingObligationsEGP,
         isSaved: isSaved,
       );
 }

@@ -1,6 +1,7 @@
 part of 'loan_setup.imports.dart';
 
-/// The three-step loan-setup wizard: category → income basis → catalog program.
+/// The loan-setup wizard: category → income basis → catalog program; a
+/// mortgage asks "What best describes your situation?" before its programs.
 ///
 /// Pushed from Home with the category the customer tapped, so it opens on step 2
 /// with step 1 already satisfied and still walkable-back. The order is forced by
@@ -125,6 +126,7 @@ class _LoanSetupBodyState extends State<_LoanSetupBody> {
         context.router.push(MortgageQuestionnaireRoute(
           programNameKey: programNameKey,
           incomeType: incomeType,
+          situation: state.situation,
         ));
       case LoanCategory.car:
         context.router.push(CarQuestionnaireRoute(
@@ -171,9 +173,17 @@ class _StepsView extends StatelessWidget {
           // Keyed by step so each one's staggered entrance replays when the
           // customer arrives, and does NOT replay under their finger when a tap
           // rebuilds the step they are already on.
-          LoanSetupCategoryStep(key: const ValueKey('category'), state: state),
-          LoanSetupIncomeStep(key: const ValueKey('income'), state: state),
-          LoanSetupProgramStep(key: const ValueKey('program'), state: state),
+          for (final step in state.steps)
+            switch (step) {
+              LoanSetupStep.category => LoanSetupCategoryStep(
+                  key: const ValueKey('category'), state: state),
+              LoanSetupStep.incomeType => LoanSetupIncomeStep(
+                  key: const ValueKey('income'), state: state),
+              LoanSetupStep.situation => LoanSetupSituationStep(
+                  key: const ValueKey('situation'), state: state),
+              LoanSetupStep.program => LoanSetupProgramStep(
+                  key: const ValueKey('program'), state: state),
+            },
         ],
       ),
     );

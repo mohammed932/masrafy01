@@ -26,9 +26,14 @@ class MatchOfferCard extends StatelessWidget {
     required this.offer,
     required this.productLabel,
     required this.onViewOffer,
+    this.financesUnit = false,
   });
 
   final MatchOffer offer;
+
+  /// A mortgage offer (v37.10.0): the bank's financed share is a share of the
+  /// unit's value, not of a car's price, and the captions say so.
+  final bool financesUnit;
 
   /// Localized loan-type label, e.g. "Mortgage".
   final String productLabel;
@@ -120,10 +125,15 @@ class MatchOfferCard extends StatelessWidget {
               style: noteStyle,
             ),
           ],
-          if (_limitedByLabel(l, offer.bindingConstraint) case final String limit) ...[
-            Gap(4.h),
-            Text(limit, style: noteStyle),
-          ],
+          // Only when the amount really stopped there: with room left under the
+          // ceiling (the customer asked for less), nothing capped it, whatever
+          // the tightest ceiling was.
+          if (!offer.hasUnusedHeadroom)
+            if (_limitedByLabel(l, offer.bindingConstraint, financesUnit: financesUnit)
+                case final String limit) ...[
+              Gap(4.h),
+              Text(limit, style: noteStyle),
+            ],
           Gap(16.h),
           topPick
               ? MasrafyGradientButton(
@@ -143,9 +153,17 @@ class MatchOfferCard extends StatelessWidget {
   /// Only the ceilings that CUT the amount get a line. `requested_amount` means nothing was
   /// cut, a term constraint already shows as the term, and an unknown code prints nothing —
   /// never the raw token, which is untranslated English to an Arabic-first reader.
-  static String? _limitedByLabel(AppLocalizations l, String? constraint) => switch (constraint) {
-        'ltv_ceiling' => l.offer_limited_by_ltv,
+  static String? _limitedByLabel(
+    AppLocalizations l,
+    String? constraint, {
+    required bool financesUnit,
+  }) =>
+      switch (constraint) {
+        'ltv_ceiling' =>
+          financesUnit ? l.offer_limited_by_ltv_unit : l.offer_limited_by_ltv,
         'dbr_affordability' => l.offer_limited_by_dbr,
+        // v37.10.0 — this loan's own installment limit (a mortgage's 40% of income).
+        'installment_cap' => l.offer_limited_by_installment_cap,
         'program_max' => l.offer_limited_by_program_max,
         'program_max_by_fact' => l.offer_limited_by_program_row,
         'collateral_ceiling' => l.offer_limited_by_collateral,

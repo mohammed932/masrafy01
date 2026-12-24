@@ -1,5 +1,5 @@
 /**
- * The share of a car's price a program will finance.
+ * The share of a car's price — or a unit's value — a program will finance.
  *
  * Pure module: no Nest, no Prisma, no clock (Constitution Principle V).
  *
@@ -16,15 +16,24 @@
  * exist. `quote.ts` folds it in beside the program's flat maximum, its fact-keyed cap table
  * and the collateral ceiling, and the lowest of them wins.
  *
+ * ─── A car, or a unit (v37.10.0) ──────────────────────────────────────────────
+ *
+ * A mortgage states the same share against a different asset: the bank lends at most 80% of
+ * the unit's value. Until v37.10.0 the engine read the car's price only, because a mortgage's
+ * value was a bucket midpoint; the unit's value is now a number the applicant types
+ * (`mortgage_unit_value`), so `financedAssetPriceFor` hands the quote the price of whatever the
+ * PROGRAM finances — the unit on a mortgage program, the car on every other — and the rest of
+ * this module is the same arithmetic on either.
+ *
  * ─── Absent means absent ──────────────────────────────────────────────────────
  *
  * `null` — never zero — whenever the program states no percentage, states one outside
- * (0, 100], or the applicant told us nothing about a car. A zero cap would be a blank card
+ * (0, 100], or the applicant told us nothing about the asset. A zero cap would be a blank card
  * with no stated reason, and a car-shaped cap must not reach a personal loan.
  */
 import { Decimal } from '@prisma/client/runtime/library';
 
-import type { CarDetails, LoanLimitsConfig, SurrogateFactValue } from '../types';
+import type { ApplicantProfile, LoanLimitsConfig, SurrogateFactValue } from '../types';
 import { resolveFactGrid, type FactGridConfig } from './fact-grid';
 
 const ONE_HUNDRED = new Decimal(100);
@@ -40,21 +49,48 @@ function toDecimalOrNull(value: string | number | null | undefined): Decimal | n
 }
 
 /**
- * The most this program will lend against this car, or `null` when the pair does not apply.
+ * The price of what this program finances: the unit on a mortgage program, the car on every
+ * other. `undefined` when the applicant stated none.
  *
- * Rounded to the piastre like every other money figure the quote carries (Principle I).
+ * Keyed on the program's loan category, not on which details happen to be present, so a
+ * mortgage program never caps against a car's price nor a car program against a unit's — the
+ * category is the program's own data (Principle II), not a bank branch.
  */
-export function ltvCeilingFor(
+export function financedAssetPriceFor(
+  productCategory: string | undefined,
+  profile: Pick<ApplicantProfile, 'carDetails' | 'mortgageDetails'>,
+): Decimal | undefined {
+  return productCategory === 'mortgage'
+    ? profile.mortgageDetails?.propertyValueEGP
+    : profile.carDetails?.carValueEGP;
+}
+
+/**
+ * The scalar share the program states, or `null` when it states none or one outside (0, 100].
+ * Read by the quote to freeze the share it applied (Principle I / A6).
+ */
+export function ltvPercentOf(
   loanLimits: Pick<LoanLimitsConfig, 'ltvCeilingPercent'> | undefined,
-  carDetails: CarDetails | undefined,
 ): Decimal | null {
   const percent = toDecimalOrNull(loanLimits?.ltvCeilingPercent);
   if (percent === null || percent.lessThanOrEqualTo(0) || percent.greaterThan(ONE_HUNDRED)) {
     return null;
   }
-  const price = carDetails?.carValueEGP;
-  if (price === undefined || !price.isFinite() || price.lessThanOrEqualTo(0)) return null;
-  return price.mul(percent).div(ONE_HUNDRED).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+  return percent;
+}
+
+/**
+ * The most this program will lend against this asset, or `null` when the pair does not apply.
+ *
+ * Rounded to the piastre like every other money figure the quote carries (Principle I).
+ */
+export function ltvCeilingFor(
+  loanLimits: Pick<LoanLimitsConfig, 'ltvCeilingPercent'> | undefined,
+  assetPriceEGP: Decimal | undefined,
+): Decimal | null {
+  const percent = ltvPercentOf(loanLimits);
+  if (percent === null) return null;
+  return ltvAmountFor(percent, assetPriceEGP);
 }
 
 /**
@@ -107,8 +143,8 @@ export function ltvByFactFor(args: {
 }
 
 /** The share applied to a price, rounded to the piastre like every other money figure. */
-export function ltvAmountFor(percent: Decimal, carDetails: CarDetails | undefined): Decimal | null {
-  const price = carDetails?.carValueEGP;
+export function ltvAmountFor(percent: Decimal, assetPriceEGP: Decimal | undefined): Decimal | null {
+  const price = assetPriceEGP;
   if (price === undefined || !price.isFinite() || price.lessThanOrEqualTo(0)) return null;
   return price.mul(percent).div(ONE_HUNDRED).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
 }

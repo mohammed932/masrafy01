@@ -660,6 +660,28 @@ model BankOffer {
   /// column. Absent is NOT zero: a zero ceiling would say the bank finances this car for no
   /// time at all.
   vehicleMaxTenorMonths Int?
+  /// v37.10.0 — the share of the asset's price the program financed against (the unit's value on
+  /// a mortgage, the car's price otherwise), when a financed share applied. Frozen so a surface
+  /// can say "at most 80% of the unit's value" after the program changes (Principle I / A6).
+  /// `null` when none applied, and on every offer written before the column.
+  ltvCeilingPercent     Decimal?  @db.Decimal(7, 4)
+  /// v37.10.0 — this loan's instalment as a percentage of the income the quote ran on: the
+  /// "this instalment" half of the pair `dbrPercent` is the "all instalments" half of.
+  installmentPercent    Decimal?  @db.Decimal(6, 2)
+  /// v37.10.0 — the program's cap on that share (`eligibility.installmentCapPercent`), when it
+  /// states one. `null` = no such cap, and on every offer written before the column.
+  installmentCapPercent Decimal?  @db.Decimal(7, 4)
+  /// v37.10.1 — the price of what the program finances, as the applicant stated it: the unit's
+  /// value on a mortgage, the car's price otherwise. Frozen so a mortgage offer can say what share
+  /// of the unit it finances (offer ÷ this) beside the bank's limit on that share. `null` when no
+  /// price was stated, and on every offer written before the column.
+  assetPriceEGP          Decimal? @db.Decimal(13, 2)
+  /// v37.10.1 — the monthly income `dbrPercent` and `installmentPercent` were measured on, and
+  /// the monthly instalments the applicant already pays that `dbrPercent` counted. Frozen so the
+  /// offer can say what income is left each month (income − existing − this instalment) without
+  /// re-deriving it from rounded percentages. `null` on every offer written before the columns.
+  recognisedIncomeEGP    Decimal? @db.Decimal(13, 2)
+  existingObligationsEGP Decimal? @db.Decimal(13, 2)
   createdAt             DateTime  @default(now()) @db.Timestamptz(6)
   erasedAt              DateTime? @db.Timestamptz(6)
 

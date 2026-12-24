@@ -14,7 +14,9 @@ import 'package:app/core/widgets/keyboard/masrafy_keyboard_inset.dart';
 import 'package:app/core/widgets/common/masrafy_toast.dart';
 import 'package:app/features/matching/data/models/request/apply_request.dart';
 import 'package:app/features/offers/presentation/models/match_results_args.dart';
+import 'package:app/features/questionnaire/domain/entities/question_answer.dart';
 import 'package:app/features/questionnaire/domain/enums/loan_category.dart';
+import 'package:app/features/questionnaire/presentation/pages/dynamic/question_choice_screen.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_cubit.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_shimmer.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_step.dart';
@@ -34,9 +36,25 @@ class QuestionnaireView extends StatelessWidget {
     required this.category,
     required this.buildRequest,
     this.programNameKey,
+    this.choiceScreens = const [],
+    this.answeredBefore = const {},
+    this.wordingOf,
   });
 
   final LoanCategory category;
+
+  /// Answers picked before the questionnaire, on loan setup, by question code —
+  /// sent when the program serves the question, and not asked again.
+  final Map<String, QuestionAnswer> answeredBefore;
+
+  /// Single-choice questions this loan type draws on a screen of their own, as
+  /// choice cards, with each answer's look. Drawn only when the program serves
+  /// the question; its place in the order stays the program's.
+  final List<QuestionChoiceScreen> choiceScreens;
+
+  /// Wording this loan type draws on some of its questions given the answers
+  /// so far, or null to draw the server's wording everywhere.
+  final QuestionWordingOf? wordingOf;
 
   /// The catalog program the applicant picked on loan setup. The server serves what a
   /// program behind that name asks, in its own order, so two applicants on the same
@@ -49,12 +67,16 @@ class QuestionnaireView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<QuestionnaireCubit>(
-      create: (_) =>
-          getIt<QuestionnaireCubit>()..load(category, programNameKey: programNameKey),
+      create: (_) => getIt<QuestionnaireCubit>()
+        ..answeredBefore(answeredBefore)
+        ..showOnOwnScreen({for (final s in choiceScreens) s.questionCode})
+        ..load(category, programNameKey: programNameKey),
       child: _QuestionnaireBody(
         category: category,
         buildRequest: buildRequest,
         programNameKey: programNameKey,
+        choiceScreens: choiceScreens,
+        wordingOf: wordingOf,
       ),
     );
   }
@@ -65,11 +87,15 @@ class _QuestionnaireBody extends StatefulWidget {
     required this.category,
     required this.buildRequest,
     this.programNameKey,
+    this.choiceScreens = const [],
+    this.wordingOf,
   });
 
   final LoanCategory category;
   final ApplyRequest Function(QuestionnaireState state) buildRequest;
   final String? programNameKey;
+  final List<QuestionChoiceScreen> choiceScreens;
+  final QuestionWordingOf? wordingOf;
 
   @override
   State<_QuestionnaireBody> createState() => _QuestionnaireBodyState();
@@ -159,7 +185,12 @@ class _QuestionnaireBodyState extends State<_QuestionnaireBody> {
                 ),
               RequestState.loaded => state.steps.isEmpty
                   ? const _MessageView()
-                  : _LoadedView(state: state, controller: _controller),
+                  : _LoadedView(
+                      state: state,
+                      controller: _controller,
+                      choiceScreens: widget.choiceScreens,
+                      wordingOf: widget.wordingOf,
+                    ),
             },
             // Hosted here, NOT as a Column sibling of the body: _ScaffoldLayout
             // pins the bottom slot to `size.height - ctaHeight` ignoring the
@@ -176,10 +207,17 @@ class _QuestionnaireBodyState extends State<_QuestionnaireBody> {
 }
 
 class _LoadedView extends StatelessWidget {
-  const _LoadedView({required this.state, required this.controller});
+  const _LoadedView({
+    required this.state,
+    required this.controller,
+    required this.choiceScreens,
+    this.wordingOf,
+  });
 
   final QuestionnaireState state;
   final PageController controller;
+  final List<QuestionChoiceScreen> choiceScreens;
+  final QuestionWordingOf? wordingOf;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +239,8 @@ class _LoadedView extends StatelessWidget {
               state: state,
               group: state.steps[i],
               stepIndex: i,
+              choiceScreens: choiceScreens,
+              wordingOf: wordingOf,
             ),
         ],
       ),

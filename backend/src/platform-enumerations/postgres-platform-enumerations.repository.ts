@@ -1,4 +1,5 @@
 import { CAR_QUESTION_CODES } from '@/questionnaire/car-questions';
+import { MORTGAGE_QUESTION_CODES } from '@/questionnaire/mortgage-questions';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { asProgramConditions, factsReadByConditions } from '@/matching/pipeline/program-conditions';
 import { asProgramCases, factsReadByCases } from '@/matching/pipeline/program-cases';
@@ -803,6 +804,7 @@ export class PostgresPlatformEnumerationsRepository
         },
         select: {
           programCode: true,
+          productCategory: true,
           programNameKey: true,
           plansSource: true,
           incomeAssumption: true,
@@ -872,6 +874,8 @@ export class PostgresPlatformEnumerationsRepository
         fees: effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans),
         // Program policy, never inherited from a product (feature 013).
         conditions: program.conditions,
+        // What a financed share is a share OF (v37.10.0): the unit on a mortgage program.
+        productCategory: program.productCategory,
       };
     });
     return factReaders(key, { programs: resolved, rules });
@@ -1011,6 +1015,7 @@ export class PostgresPlatformEnumerationsRepository
           tenor: effectivePlanTenor((program.tenor ?? {}) as unknown as TenorConfig, src, plans),
           fees: effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans),
           conditions: program.conditions,
+          productCategory: program.productCategory,
         };
         return {
           programCode: program.programCode,
@@ -1199,7 +1204,7 @@ export class PostgresPlatformEnumerationsRepository
         src,
         plans,
       );
-      for (const key of factsReadByLoanLimits(loanLimits)) reads.add(key);
+      for (const key of factsReadByLoanLimits(loanLimits, program.productCategory)) reads.add(key);
       const pricing = effectivePlanPricing(
         (program.pricing ?? {}) as unknown as PricingConfig,
         src,
@@ -1235,6 +1240,7 @@ export class PostgresPlatformEnumerationsRepository
         tenor,
         fees,
         conditions: program.conditions,
+        productCategory: program.productCategory,
       })) {
         if (bankAxisByFactKey(key) === undefined) mustAnswer.add(key);
       }
@@ -2713,8 +2719,8 @@ export class PostgresPlatformEnumerationsRepository
           : undefined,
       },
     });
-    if (input.categories?.includes('car' as LoanCategory))
-      await tickCarQuestions(this.prisma, [row.id]);
+    for (const category of input.categories ?? [])
+      await tickLoanTypeQuestions(this.prisma, [row.id], category);
     return toEnumerationRow(row);
   }
 
@@ -2922,8 +2928,8 @@ export class PostgresPlatformEnumerationsRepository
           ...bornBasisFlags(kept, category, linked),
         })),
       });
-      if (categories.includes('car' as LoanCategory) && !kept.has('car' as LoanCategory)) {
-        await tickCarQuestions(tx, [enumerationId]);
+      for (const category of categories) {
+        if (!kept.has(category)) await tickLoanTypeQuestions(tx, [enumerationId], category);
       }
     });
   }
@@ -3009,8 +3015,8 @@ export class PostgresPlatformEnumerationsRepository
             ...bornBasisFlags(kept, category, linked.has(a.enumerationId)),
           })),
         });
-        if (a.categories.includes('car' as LoanCategory) && !kept.has('car' as LoanCategory)) {
-          await tickCarQuestions(tx, [a.enumerationId]);
+        for (const category of a.categories) {
+          if (!kept.has(category)) await tickLoanTypeQuestions(tx, [a.enumerationId], category);
         }
       }
     });
@@ -3627,22 +3633,32 @@ function incomeBasesOfRows(
 }
 
 /**
- * A name newly offered under car asks the car questions (v37.1.0) — "new or used?" and what it
- * opens, the category, brand, price and down payment — as ticks, whichever screen gave it the
- * loan type. Insert-only: an operator's own later untick is theirs.
+ * The questions a name asks, as ticks, the moment it is offered under a loan type — whichever
+ * screen gave it the loan type:
+ *  - car (v37.1.0): "new or used?" and what it opens, the category, brand, price and down payment;
+ *  - mortgage (v37.10.0): the situation, the unit's value and its type.
+ * The other loan types tick nothing. Insert-only: an operator's own later untick is theirs.
  */
-async function tickCarQuestions(
+const TICKED_WHEN_OFFERED: Readonly<Partial<Record<LoanCategory, readonly string[]>>> = {
+  car: CAR_QUESTION_CODES,
+  mortgage: MORTGAGE_QUESTION_CODES,
+};
+
+async function tickLoanTypeQuestions(
   db: Pick<Prisma.TransactionClient, 'question' | 'programNameQuestionAddition'>,
   enumerationIds: readonly string[],
+  category: LoanCategory,
 ): Promise<void> {
+  const codes = TICKED_WHEN_OFFERED[category];
+  if (codes === undefined) return;
   const questions = await db.question.findMany({
-    where: { code: { in: [...CAR_QUESTION_CODES] }, isActive: true },
+    where: { code: { in: [...codes] }, isActive: true },
     select: { id: true },
   });
   if (questions.length === 0) return;
   await db.programNameQuestionAddition.createMany({
     data: enumerationIds.flatMap((enumerationId) =>
-      questions.map((q) => ({ enumerationId, category: 'car' as LoanCategory, questionId: q.id })),
+      questions.map((q) => ({ enumerationId, category, questionId: q.id })),
     ),
     skipDuplicates: true,
   });

@@ -52,12 +52,12 @@ import type { ProductRule } from './product-rule';
 import { SURROGATE_FACTS_BY_STRATEGY } from './surrogate-fact-bindings';
 import {
   CAR_DOWN_PAYMENT_FACT_KEY,
-  CAR_DOWN_PAYMENT_PERCENT_FACT_KEY,
   CAR_MODEL_YEAR_FACT_KEY,
   CAR_PRICE_FACT_KEY,
   DERIVED_FACT_INPUTS,
   isGridOnlyFactKey,
 } from './car-details';
+import { MORTGAGE_UNIT_VALUE_FACT_KEY } from './mortgage-details';
 import { factKeyOf } from '../types';
 
 /** Where a fact key was found, and what an operator would have to open to remove it. */
@@ -118,6 +118,13 @@ export interface FactReaderProgramRow {
   conditions: unknown;
   /** v36.4.0 — the program's cases; asked, never required. Optional: absent = none. */
   cases?: unknown;
+  /**
+   * v37.10.0 — the program's loan category. Read for ONE thing: what a financed share is a
+   * share OF — the unit's value on a mortgage program, the car's price on every other
+   * (`financedShareInputs`). Absent reads as "not a mortgage", which is what every row was
+   * before the field existed.
+   */
+  productCategory?: string;
 }
 
 export interface FactReaderRuleRow {
@@ -187,7 +194,7 @@ export function factsReadByIncomeRule(raw: unknown): Set<string> {
  * Separate from the rule because it is a separate column and, for a cap-only product,
  * the only one: nothing about `loanLimits` passes through an income rule.
  */
-export function factsReadByLoanLimits(raw: unknown): Set<string> {
+export function factsReadByLoanLimits(raw: unknown, productCategory?: string): Set<string> {
   const keys = new Set<string>();
   if (!isRecord(raw)) return keys;
 
@@ -220,16 +227,28 @@ export function factsReadByLoanLimits(raw: unknown): Set<string> {
   // amount it caps is the price less the deposit. Until v32.0.0 both were fixed questions, asked
   // on every car program, so nothing had to say a programme read them; since then a car program
   // asks them because it ticked them or because a programme reads them — and this is the read.
-  if (raw.ltvCeilingPercent !== undefined && raw.ltvCeilingPercent !== null) {
-    keys.add(CAR_PRICE_FACT_KEY);
-    keys.add(CAR_DOWN_PAYMENT_FACT_KEY);
-  }
-  if (isRecord(raw.ltvCeilingByFact)) {
-    keys.add(CAR_PRICE_FACT_KEY);
-    keys.add(CAR_DOWN_PAYMENT_FACT_KEY);
+  //
+  // v37.10.0 — on a MORTGAGE program the share is of the unit's value instead, and the amount
+  // it caps is the amount asked: the unit's value is the one answer it reads.
+  if (
+    (raw.ltvCeilingPercent !== undefined && raw.ltvCeilingPercent !== null) ||
+    isRecord(raw.ltvCeilingByFact)
+  ) {
+    for (const key of financedShareInputs(productCategory)) keys.add(key);
   }
 
   return keys;
+}
+
+/**
+ * The answers a financed share reads, by what the program finances: the unit's value on a
+ * mortgage program (v37.10.0), the car's price and deposit on every other. One place, so the
+ * question-scope rule, the check script and the delete/untick guards agree on it.
+ */
+export function financedShareInputs(productCategory: string | undefined): readonly string[] {
+  return productCategory === 'mortgage'
+    ? [MORTGAGE_UNIT_VALUE_FACT_KEY]
+    : [CAR_PRICE_FACT_KEY, CAR_DOWN_PAYMENT_FACT_KEY];
 }
 
 /**
@@ -333,9 +352,11 @@ export function factsReadByProgram(row: {
   pricing: unknown;
   tenor: unknown;
   fees: unknown;
+  /** What the financed share is a share of (`financedShareInputs`). */
+  productCategory?: string;
 }): Set<string> {
   const keys = factsReadByIncomeRule(row.incomeAssumption);
-  for (const key of factsReadByLoanLimits(row.loanLimits)) keys.add(key);
+  for (const key of factsReadByLoanLimits(row.loanLimits, row.productCategory)) keys.add(key);
   for (const key of factsReadByPricing(row.pricing)) keys.add(key);
   for (const key of factsReadByTenor(row.tenor)) keys.add(key);
   for (const key of factsReadByFees(row.fees)) keys.add(key);
@@ -435,9 +456,10 @@ export function factSurfacesOfProgram(row: FactReaderProgramRow): Map<string, Fa
       }
     }
     grid(limits.ltvCeilingByFact, 'financed_share');
-    // The flat financed share is a share OF THE PRICE the applicant states.
+    // The flat financed share is a share OF THE PRICE the applicant states — the unit's value
+    // on a mortgage program (v37.10.0).
     if (typeof limits.ltvCeilingPercent === 'string' && limits.ltvCeilingPercent !== '') {
-      for (const input of DERIVED_FACT_INPUTS[CAR_DOWN_PAYMENT_PERCENT_FACT_KEY] ?? []) {
+      for (const input of financedShareInputs(row.productCategory)) {
         add(input, 'financed_share');
       }
     }
@@ -494,7 +516,7 @@ export function factReaders(
     if (factsReadByIncomeRule(program.incomeAssumption).has(factKey)) {
       readers.push({ source: 'bank_program', ref: program.programCode });
     }
-    if (factsReadByLoanLimits(program.loanLimits).has(factKey)) {
+    if (factsReadByLoanLimits(program.loanLimits, program.productCategory).has(factKey)) {
       readers.push({ source: 'bank_program_cap', ref: program.programCode });
     }
     if (

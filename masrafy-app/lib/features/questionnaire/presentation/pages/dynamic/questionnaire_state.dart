@@ -27,9 +27,13 @@ class QuestionnaireState with _$QuestionnaireState {
   /// merges a question into the FIRST group claiming its code, so a later group
   /// arrives empty, and `enabledWhen` can hide a group's last question for THIS
   /// applicant. Either way it must not occupy a blank step with a live Next.
+  /// Nor does a question answered before the questionnaire (loan setup): it
+  /// stays in [groups], so its answer is sent, but it is not asked again.
   List<QuestionGroupEntity> get steps {
     final byCode = _questionsByCode;
-    return groups.where((g) => _visible(g, byCode).isNotEmpty).toList();
+    return groups
+        .where((g) => !g.isAnsweredBefore && _visible(g, byCode).isNotEmpty)
+        .toList();
   }
 
   int get totalSteps => steps.length;

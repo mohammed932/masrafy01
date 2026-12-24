@@ -463,6 +463,7 @@ class MortgageQuestionnaireRoute
     _i26.Key? key,
     String? programNameKey,
     String? incomeType,
+    String? situation,
     List<_i25.PageRouteInfo>? children,
   }) : super(
          MortgageQuestionnaireRoute.name,
@@ -470,6 +471,7 @@ class MortgageQuestionnaireRoute
            key: key,
            programNameKey: programNameKey,
            incomeType: incomeType,
+           situation: situation,
          ),
          initialChildren: children,
        );
@@ -486,6 +488,7 @@ class MortgageQuestionnaireRoute
         key: args.key,
         programNameKey: args.programNameKey,
         incomeType: args.incomeType,
+        situation: args.situation,
       );
     },
   );
@@ -496,6 +499,7 @@ class MortgageQuestionnaireRouteArgs {
     this.key,
     this.programNameKey,
     this.incomeType,
+    this.situation,
   });
 
   final _i26.Key? key;
@@ -504,9 +508,11 @@ class MortgageQuestionnaireRouteArgs {
 
   final String? incomeType;
 
+  final String? situation;
+
   @override
   String toString() {
-    return 'MortgageQuestionnaireRouteArgs{key: $key, programNameKey: $programNameKey, incomeType: $incomeType}';
+    return 'MortgageQuestionnaireRouteArgs{key: $key, programNameKey: $programNameKey, incomeType: $incomeType, situation: $situation}';
   }
 }
 

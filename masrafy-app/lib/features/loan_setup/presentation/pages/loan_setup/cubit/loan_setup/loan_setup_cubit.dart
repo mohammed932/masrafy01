@@ -68,6 +68,7 @@ class LoanSetupCubit extends Cubit<LoanSetupState> {
       category: category,
       incomeType: null,
       programKey: null,
+      situation: null,
       options: null,
     ));
     await _fetch(category);
@@ -81,7 +82,12 @@ class LoanSetupCubit extends Cubit<LoanSetupState> {
     emit(state.copyWith(incomeType: incomeType, programKey: null));
   }
 
-  /// Pick a catalog program name on step 3.
+  /// Pick a mortgage's situation (`have` / `need`). Clears nothing — it is
+  /// recorded, and no later list depends on it.
+  void selectSituation(String situation) =>
+      emit(state.copyWith(situation: situation));
+
+  /// Pick a catalog program name on the last step.
   void selectProgram(String programKey) =>
       emit(state.copyWith(programKey: programKey));
 

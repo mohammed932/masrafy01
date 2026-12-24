@@ -2,17 +2,32 @@ import 'package:app/features/matching/data/models/request/apply_request.dart';
 import 'package:app/features/questionnaire/domain/entities/question_answer.dart';
 import 'package:app/features/questionnaire/presentation/mappers/apply_mapping.dart';
 
+/// The unit's value the applicant types (v37.10.0) — what a bank's financed
+/// share ("up to 80% of the unit") is a share of. Mirrors
+/// `MORTGAGE_UNIT_VALUE_QUESTION_CODE` in
+/// `backend/src/questionnaire/mortgage-questions.ts`.
+const String kMortgageUnitValueQuestion = 'mortgage_unit_value';
+
+/// "What best describes your situation?" — I have a unit / I need a unit
+/// (v37.10.0), recorded only. Mirrors `MORTGAGE_SITUATION_QUESTION_CODE`; its
+/// two answer codes mirror `MORTGAGE_SITUATIONS`.
+const String kMortgageSituationQuestion = 'mortgage_situation';
+const String kMortgageSituationHave = 'have';
+const String kMortgageSituationNeed = 'need';
+
 /// Maps the questionnaire answers to a mortgage `ApplyRequest`.
 ///
 /// Amount, tenor, income and current installments come from the bound NUMERIC
-/// questions via [MoneyFigures] (feature 010 — no bucket midpoints). Property
-/// value and down-payment percentage are still choice answers with no NUMERIC
-/// binding, so they keep their documented representative values and feed
-/// `mortgageDetails` only; the financed principal is the amount the applicant
-/// actually asked for. Job, months in the current job and salary transfer go
-/// through the same shared helpers as personal and car. The full answer set
-/// rides along as `questionnaireAnswers` — the only path for an answer with no
-/// field of its own on the request. No `age`: the server derives it from the
+/// questions via [MoneyFigures] (feature 010 — no bucket midpoints). The unit's
+/// value is a NUMERIC answer too (v37.10.0): it feeds `mortgageDetails`, and the
+/// down payment is what the applicant does not borrow (value − amount). The
+/// situation ("I have a unit" / "I need a unit") and the unit type ride along in
+/// `questionnaireAnswers` only: they are recorded for the bank and change no
+/// figure. The server reads the unit's value from the answers itself, so this
+/// payload is a convenience, never the only copy.
+///
+/// Job, months in the current job and salary transfer go through the same
+/// shared helpers as personal and car. No `age`: the server derives it from the
 /// profile's birthday (A31).
 ///
 /// Codes mirror `backend/prisma/seed-questionnaire.ts`.
@@ -24,11 +39,6 @@ ApplyRequest mapMortgageAnswersToApplyRequest(
   final money = MoneyFigures.fromAnswers(answers);
   final employmentType =
       employmentTypeFor(pickedOption(answers, 'employment_status'));
-
-  final propertyValue =
-      _propertyValueEgp[pickedOption(answers, 'property_value')] ?? 0;
-  final downPayment = propertyValue *
-      (_downPaymentPct[pickedOption(answers, 'down_payment')] ?? 0);
 
   return ApplyRequest(
     loanPurpose: 'mortgage',
@@ -52,14 +62,7 @@ ApplyRequest mapMortgageAnswersToApplyRequest(
       hasPreviousRejection: pickedOption(answers, 'prior_rejection') == 'yes',
     ),
     assets: const AssetsPayload(),
-    mortgageDetails: MortgageDetailsPayload(
-      propertyValueEGP: egp(propertyValue),
-      downPaymentEGP: egp(downPayment),
-      propertyType: _propertyType(pickedOption(answers, 'property_type')),
-      isCompound: pickedOption(answers, 'in_compound') == 'yes',
-      constructionStage:
-          _constructionStage(pickedOption(answers, 'registration_status')),
-    ),
+    mortgageDetails: _mortgageDetails(answers, money.requestedAmountEGP),
     category: 'mortgage',
     programNameKey: programNameKey,
     programType: programType,
@@ -67,36 +70,25 @@ ApplyRequest mapMortgageAnswersToApplyRequest(
   );
 }
 
-/// Representative property value (EGP) per `property_value` bucket.
-const Map<String, double> _propertyValueEgp = {
-  'less_than_egp_1_million': 800000,
-  'egp_1_3_million': 2000000,
-  'egp_3_5_million': 4000000,
-  'more_than_egp_5_million': 7000000,
-};
-
-/// `down_payment` bucket → representative fraction of the property value.
-///
-/// Keyed by the option codes the server serves. `more_than_30` never existed
-/// there, and `no_down_payment`, `30_40` and `more_than_40` were missing, so
-/// those three sent a 0% down payment (fixed 2026-09-24).
-const Map<String, double> _downPaymentPct = {
-  'no_down_payment': 0,
-  'less_than_10': 0.05,
-  '10_20': 0.15,
-  '20_30': 0.25,
-  '30_40': 0.35,
-  'more_than_40': 0.45,
-};
-
-/// Questionnaire `property_type` code → matching-registry `property_type` key.
-/// The registry accepts only `apartment | twin_house | villa`, so the richer
-/// questionnaire set collapses: `villa` maps through, everything else
-/// (`apartment`, `duplex`, `commercial_shop`, `administrative_office`, `other`)
-/// → `apartment` (documented MVP approximation).
-String _propertyType(String? code) => code == 'villa' ? 'villa' : 'apartment';
-
-/// `registration_status` code → `constructionStage` free string (backend
-/// unconstrained; the engine cascade reads it for a subset of programs).
-String _constructionStage(String? code) =>
-    code == 'officially_registered' ? 'ready' : 'under_construction';
+/// The unit as the applicant described it, or null when the program did not
+/// ask its value (an older questionnaire) — never a made-up figure.
+MortgageDetailsPayload? _mortgageDetails(
+  Map<String, QuestionAnswer> answers,
+  String requestedAmountEGP,
+) {
+  final value = num.tryParse(
+    numericOf(answers, kMortgageUnitValueQuestion) ?? '',
+  );
+  if (value == null || !value.isFinite || value <= 0) return null;
+  final asked = num.tryParse(requestedAmountEGP) ?? 0;
+  return MortgageDetailsPayload(
+    propertyValueEGP: egp(value),
+    downPaymentEGP: egp(value - asked),
+    // The registry accepts only `apartment | twin_house | villa`; the unit
+    // type the applicant picks (residential / commercial / North Coast) is
+    // recorded through `questionnaireAnswers`, and nothing prices it.
+    propertyType: 'apartment',
+    isCompound: false,
+    constructionStage: 'ready',
+  );
+}

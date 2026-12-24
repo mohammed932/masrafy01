@@ -131,6 +131,17 @@ export class EligibilityConfigDto {
   @Validate(CoarseEmploymentPercentMap)
   dbrCapPercentByEmploymentType?: Record<string, string>;
 
+  /**
+   * v37.10.0 — the most THIS loan's instalment may take of the applicant's income, beside the
+   * debt-burden cap on every instalment together. The mortgage sheets state both ("the
+   * mortgage instalment at most 40% of income, all instalments at most 50%"); any program may
+   * state one. Omitted or null = no such cap. The engine ignores 0 and anything above 100
+   * (`dbr.ts#installmentCapOf`), so the DTO refuses them here, where the operator can see why.
+   */
+  @IsOptional()
+  @DecimalRange({ min: '0.01', max: '100', precision: 7, scale: 4, nullable: true })
+  installmentCapPercent?: string | null;
+
   @IsBoolean()
   skipDbrCheck!: boolean;
 

@@ -46,6 +46,7 @@ class MasrafyChoiceCard extends StatelessWidget {
     this.subtitle,
     this.iconAsset,
     this.icon,
+    this.iconColor,
     this.trailingLabel,
     this.trailingTone = MasrafyChoiceChipTone.neutral,
     this.showRadio,
@@ -64,6 +65,11 @@ class MasrafyChoiceCard extends StatelessWidget {
 
   /// Line glyph, drawn Bank blue on a blue-tinted tile.
   final IconData? icon;
+
+  /// A theme colour to draw [icon] and its tile in instead of Bank blue — two
+  /// cards that mean different things can be told apart at a glance. Pass a
+  /// token from `MasrafyColorTheme`, never a literal (A18).
+  final Color? iconColor;
 
   /// Short trailing chip, e.g. "7 banks". Hidden while disabled — a count on an
   /// option nobody can pick is noise.
@@ -116,6 +122,7 @@ class MasrafyChoiceCard extends StatelessWidget {
           _Leading(
             iconAsset: iconAsset,
             icon: icon,
+            color: iconColor,
             enabled: enabled,
             selected: isSelected,
           ),
@@ -206,12 +213,14 @@ class _Leading extends StatelessWidget {
   const _Leading({
     required this.iconAsset,
     required this.icon,
+    required this.color,
     required this.enabled,
     required this.selected,
   });
 
   final String? iconAsset;
   final IconData? icon;
+  final Color? color;
   final bool enabled;
   final bool selected;
 
@@ -219,7 +228,7 @@ class _Leading extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final asset = iconAsset;
-    final hue = enabled ? colors.primary.main : colors.text.disabled;
+    final hue = enabled ? (color ?? colors.primary.main) : colors.text.disabled;
     final tile = asset != null
         ? ClipRRect(
             borderRadius: BorderRadius.circular(15.r),

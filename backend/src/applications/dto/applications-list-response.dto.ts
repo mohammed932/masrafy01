@@ -71,6 +71,22 @@ export interface ApplicationOfferDto {
   requiredDownPaymentEGP?: string | null;
   /** The term ceiling this vehicle carried, so a card can explain a shortened term. */
   vehicleMaxTenorMonths?: number | null;
+  /**
+   * v37.10.0 — the share of the asset's price the program financed against (a unit's value on a
+   * mortgage), this loan's instalment as a percentage of income, and the program's cap on that
+   * percentage. `null` where none applied and on offers written before the columns.
+   */
+  ltvCeilingPercent?: string | null;
+  installmentPercent?: string | null;
+  installmentCapPercent?: string | null;
+  /**
+   * v37.10.1 — the price of what the program finances (the unit's value on a mortgage), the
+   * monthly income the two percentages above were measured on, and the instalments the applicant
+   * already pays. `null` on offers written before the columns.
+   */
+  assetPriceEGP?: string | null;
+  recognisedIncomeEGP?: string | null;
+  existingObligationsEGP?: string | null;
 }
 
 export interface ApplicationListItemDto {

@@ -214,6 +214,7 @@ async function main(): Promise<void> {
               src,
               plans,
             ),
+            program.productCategory,
           )) {
             viaCap.add(key);
           }
@@ -257,6 +258,7 @@ async function main(): Promise<void> {
             fees: effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans),
             // Feature 013 — a program eligibility condition refuses a blank answer too.
             conditions: program.conditions,
+            productCategory: program.productCategory,
           });
           for (const key of keys) {
             if (bankAxisByFactKey(key) !== undefined) continue; // unanswered → new-to-bank column

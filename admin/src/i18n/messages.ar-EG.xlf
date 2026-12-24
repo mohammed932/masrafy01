@@ -6232,6 +6232,17 @@ RAV4</target></trans-unit>
       <trans-unit id="pnd.sub4" datatype="html"><source>Which loan types banks may sell it under, what its applicants are asked, and the debt burden its bank programs follow.</source><target>أنواع القروض التي يمكن للبنوك بيعه تحتها، وما يُسأل عنه المتقدمون، وعبء الدين الذي تتبعه برامجه البنكية.</target></trans-unit>
       <trans-unit id="ps.dbr_follows" datatype="html"><source> Every bank program selling this product follows these figures unless the bank overrides them on its own program. An override never changes them here. </source><target>كل برنامج بنكي يبيع هذا المنتج يتبع هذه الأرقام ما لم يخصّصها البنك في برنامجه. التخصيص لا يغيّرها هنا أبدًا.</target></trans-unit>
       <trans-unit id="bank_programs.dbr.override_aria" datatype="html"><source>Override for this bank: debt-burden caps</source><target>تخصيص لهذا البنك: حدود عبء الدين</target></trans-unit>
+      <trans-unit id="bank_programs.field.installment_cap" datatype="html"><source>Limit on this loan's instalment</source><target>حد قسط هذا القرض</target></trans-unit>
+      <trans-unit id="bank_programs.field.installment_cap.hint" datatype="html"><source> The most this loan's monthly instalment may take of the income. The cap above counts every instalment together. Leave it blank for no such limit. </source><target> أقصى ما يأخذه القسط الشهري لهذا القرض من الدخل. أما الحد أعلاه فيحتسب كل الأقساط معًا. اتركه فارغًا إن لم يكن هناك حد كهذا. </target></trans-unit>
+      <trans-unit id="bank_programs.review.installment_cap" datatype="html"><source>Limit on this loan's instalment</source><target>حد قسط هذا القرض</target></trans-unit>
+      <trans-unit id="apps.mortgage.situation.have" datatype="html"><source>I have a unit</source><target>أمتلك وحدة</target></trans-unit>
+      <trans-unit id="apps.mortgage.situation.need" datatype="html"><source>I need a unit</source><target>أحتاج إلى وحدة</target></trans-unit>
+      <trans-unit id="apps.mortgage.situation.lead" datatype="html"><source>Mortgage leads</source><target>طلبات التمويل العقاري</target></trans-unit>
+      <trans-unit id="apps.mortgage.situation.aria" datatype="html"><source>Filter mortgage leads by situation</source><target>تصفية طلبات التمويل العقاري حسب وضع العميل</target></trans-unit>
+      <trans-unit id="app.detail.selected.cutByInstallmentCap" datatype="html"><source>Reduced so this loan's instalment stays within the bank's limit of <x id="INTERPOLATION"/>% of income.</source><target>خُفِّض المبلغ حتى يبقى قسط هذا القرض في حدود <x id="INTERPOLATION"/>% من الدخل، وهو حد البنك.</target></trans-unit>
+      <trans-unit id="app.detail.selected.installmentShare" datatype="html"><source>This loan vs. income</source><target>قسط هذا القرض مقابل الدخل</target></trans-unit>
+      <trans-unit id="app.detail.selected.ltv" datatype="html"><source>Bank finances up to</source><target>يموّل البنك حتى</target></trans-unit>
+      <trans-unit id="app.detail.selected.ltvOfPrice" datatype="html"><source>of the price</source><target>من السعر</target></trans-unit>
     </body>
   </file>
 </xliff>

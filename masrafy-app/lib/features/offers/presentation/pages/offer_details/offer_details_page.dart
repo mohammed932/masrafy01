@@ -185,6 +185,12 @@ class _OfferDetailsView extends StatelessWidget {
       ],
     ];
 
+    final isMortgage = summary.loanTypeKey == 'mortgage';
+    // v37.10.1 — a mortgage states its three limits (and the figures beside
+    // them) on one card of its own, the client's calculator result; the ratio
+    // tiles below then step aside rather than say the same numbers twice.
+    final showMortgageLimits =
+        isMortgage && OfferMortgageLimitsCard.hasContent(offer);
     final principal = offer.totalLoanPrincipal;
     final rate = _trimRate(offer.ratePct);
     final canApply = !offer.alreadyApplied && offer.applicationId.isNotEmpty;
@@ -205,11 +211,25 @@ class _OfferDetailsView extends StatelessWidget {
           valueColor: colors.success.text,
           icon: Icons.account_balance_wallet_outlined,
         ),
-      if (offer.dbrPct != null)
+      if (offer.dbrPct != null && !showMortgageLimits)
         OfferStatTile(
           label: l.offer_dbr,
           value: '${_trimRate(offer.dbrPct!)}%',
           caption: l.offer_dbr_caption,
+          valueColor: colors.warning.text,
+        ),
+      // v37.10.0 — this loan's own installment against the income, where the
+      // bank limits it (a mortgage's 40%): the second of the two limits the
+      // bank checks, beside the debt burden above.
+      if (offer.installmentPct != null &&
+          offer.installmentCapPct != null &&
+          !showMortgageLimits)
+        OfferStatTile(
+          label: l.offer_installment_share,
+          value: '${_trimRate(offer.installmentPct!)}%',
+          caption: l.offer_installment_share_caption(
+            _trimRate(offer.installmentCapPct!),
+          ),
           valueColor: colors.warning.text,
         ),
     ];
@@ -249,6 +269,15 @@ class _OfferDetailsView extends StatelessWidget {
         if (offer.hasUnusedHeadroom) ...[
           Gap(12.h),
           rise(_Note(text: l.offer_headroom_hint)),
+        ],
+        if (showMortgageLimits) ...[
+          Gap(24.h),
+          rise(
+            _Section(
+              title: l.offer_mortgage_limits,
+              child: OfferMortgageLimitsCard(offer: offer),
+            ),
+          ),
         ],
         Gap(24.h),
         rise(
@@ -303,6 +332,18 @@ class _OfferDetailsView extends StatelessWidget {
             documentKeys: offer.requiredDocuments,
             optionalKeys: offer.optionalDocuments,
           )),
+        ],
+        // v37.10.0 — the client's mortgage calculator says it under every
+        // result: these figures are an estimate, and the bank decides.
+        if (isMortgage) ...[
+          Gap(16.h),
+          Text(
+            l.disclaimer_indicative_estimate,
+            textAlign: TextAlign.center,
+            style: MasrafyTextTheme.of(context).caption.copyWith(
+                  color: colors.text.secondary,
+                ),
+          ),
         ],
       ],
     );

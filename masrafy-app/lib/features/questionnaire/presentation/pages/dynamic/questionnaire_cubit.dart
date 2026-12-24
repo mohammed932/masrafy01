@@ -28,6 +28,37 @@ class QuestionnaireCubit extends Cubit<QuestionnaireState> {
 
   final QuestionnaireUseCase _useCase;
 
+  /// Single-choice questions this loan type draws on a screen of their own.
+  Set<String> _ownScreens = const {};
+
+  /// Questions answered before the questionnaire (loan setup).
+  Set<String> _answeredBefore = const {};
+
+  /// Seed [answers] picked before the questionnaire, on loan setup. Each is
+  /// sent when the program serves its question and never asked again
+  /// ([QuestionnaireSnapshotEntity.withOwnScreens]). Set once, before [load].
+  void answeredBefore(Map<String, QuestionAnswer> answers) {
+    if (answers.isEmpty) return;
+    _answeredBefore = Set.unmodifiable(answers.keys);
+    emit(state.copyWith(answers: {...state.answers, ...answers}));
+  }
+
+  /// Draw each of [questionCodes] as a screen of choice cards
+  /// ([QuestionnaireSnapshotEntity.withOwnScreens]). Set once, before [load];
+  /// a snapshot already loaded is re-cut, so a retry cannot lose it.
+  void showOnOwnScreen(Set<String> questionCodes) {
+    _ownScreens = Set.unmodifiable(questionCodes);
+    final snapshot = state.snapshot;
+    if (snapshot != null) {
+      emit(state.copyWith(
+        snapshot: snapshot.withOwnScreens(
+          _ownScreens,
+          answeredBefore: _answeredBefore,
+        ),
+      ));
+    }
+  }
+
   /// Fetch (or re-fetch, on retry) the snapshot for [category] — the questions the
   /// program behind [programNameKey] asks on that loan type.
   ///
@@ -46,7 +77,10 @@ class QuestionnaireCubit extends Cubit<QuestionnaireState> {
           emit(state.copyWith(status: RequestState.error, failure: failure)),
       (snapshot) => emit(state.copyWith(
         status: RequestState.loaded,
-        snapshot: snapshot,
+        snapshot: snapshot.withOwnScreens(
+          _ownScreens,
+          answeredBefore: _answeredBefore,
+        ),
         failure: null,
       )),
     );

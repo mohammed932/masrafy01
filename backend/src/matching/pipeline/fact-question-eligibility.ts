@@ -36,6 +36,7 @@ import {
   GRID_ONLY_FACT_KEYS,
   VEHICLE_FACT_KEYS,
 } from './car-details';
+import { MORTGAGE_UNIT_VALUE_FACT_KEY } from './mortgage-details';
 
 /**
  * Fact keys nothing may be created under.
@@ -52,6 +53,9 @@ export const RESERVED_FACT_KEYS: readonly string[] = [
   // one at another question or delete it out from under them.
   CAR_PRICE_FACT_KEY,
   CAR_DOWN_PAYMENT_FACT_KEY,
+  // The unit's value is the platform's for the same reason (v37.10.0): the financed share of
+  // every mortgage program that states one is a share of it.
+  MORTGAGE_UNIT_VALUE_FACT_KEY,
   // The two the engine works out per quote — the down-payment SHARE and the term the loan is
   // repaid over. A grid can key on either; neither has a question, and a customer answer
   // overwriting a figure the engine computed would be silently wrong (`car-details.ts`).

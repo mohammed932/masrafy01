@@ -197,6 +197,12 @@ export interface EligibilityConfig {
    * answer into, never the questionnaire's own vocabulary.
    */
   dbrCapPercentByEmploymentType?: Record<string, string>;
+  /**
+   * v37.10.0 — THIS loan's own instalment as a share of income, beside the debt-burden cap
+   * that counts every instalment ("installment ≤ 40% of income, all installments ≤ 50%").
+   * Absent = no such limit. Stated on the mortgage programs.
+   */
+  installmentCapPercent?: string | null;
   skipDbrCheck: boolean;
   acceptedTransferTypes: string[];
   requiresCD: boolean;

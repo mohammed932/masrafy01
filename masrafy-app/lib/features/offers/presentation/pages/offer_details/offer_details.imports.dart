@@ -34,6 +34,7 @@ import 'cubit/national_id_status/national_id_status_cubit.dart';
 import 'cubit/save_offer/save_offer_cubit.dart';
 import 'cubit/select_offer/select_offer_cubit.dart';
 import 'widgets/offer_fees_card.dart';
+import 'widgets/offer_mortgage_limits_card.dart';
 import 'widgets/offer_stat_tile.dart';
 
 part 'offer_details_page.dart';

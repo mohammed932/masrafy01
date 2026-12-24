@@ -62,6 +62,7 @@ import type { LoanCategory, DecisionOutcome } from '@prisma/client';
 import type { ApplicantProfile, BankProgramSnapshot, Offer } from '../matching/types';
 import { MATCHING_ENGINE_VERSION } from '../matching/types';
 import { carDetailsFrom } from '../matching/pipeline/car-details';
+import { mortgageDetailsFrom } from '../matching/pipeline/mortgage-details';
 import {
   employmentInputsFromAnswers,
   type EmploymentInputs,
@@ -123,6 +124,14 @@ type PersistedOfferRow = {
   /** The down payment the offer implies (car programs). `null` everywhere else. */
   requiredDownPaymentEGP?: Decimal | null;
   vehicleMaxTenorMonths?: number | null;
+  /** v37.10.0 — `null` on offers predating the columns, and where none applied. */
+  ltvCeilingPercent?: Decimal | null;
+  installmentPercent?: Decimal | null;
+  installmentCapPercent?: Decimal | null;
+  /** v37.10.1 — `null` on offers predating the columns. */
+  assetPriceEGP?: Decimal | null;
+  recognisedIncomeEGP?: Decimal | null;
+  existingObligationsEGP?: Decimal | null;
 };
 
 /** An applied application's row + the offer the customer proceeded with. */
@@ -744,6 +753,26 @@ export class ApplicationsService {
       requiredDownPaymentEGP: offer.requiredDownPaymentEGP
         ? new Decimal(offer.requiredDownPaymentEGP.toString())
         : null,
+      // v37.10.0 — the financed share applied, and this instalment against the income with
+      // the program's cap on it. Frozen on the same terms as everything above.
+      ltvCeilingPercent: offer.ltvCeilingPercent
+        ? new Decimal(offer.ltvCeilingPercent.toString())
+        : null,
+      installmentPercent: offer.installmentPercent
+        ? new Decimal(offer.installmentPercent.toString())
+        : null,
+      installmentCapPercent: offer.installmentCapPercent
+        ? new Decimal(offer.installmentCapPercent.toString())
+        : null,
+      // v37.10.1 — the asset's price, the income and the existing instalments the ratios were
+      // measured on. Frozen on the same terms.
+      assetPriceEGP: offer.assetPriceEGP ? new Decimal(offer.assetPriceEGP.toString()) : null,
+      recognisedIncomeEGP: offer.recognisedIncomeEGP
+        ? new Decimal(offer.recognisedIncomeEGP.toString())
+        : null,
+      existingObligationsEGP: offer.existingObligationsEGP
+        ? new Decimal(offer.existingObligationsEGP.toString())
+        : null,
     };
   }
 
@@ -799,6 +828,14 @@ export class ApplicationsService {
       bindingConstraint: o.bindingConstraint ?? null,
       requiredDownPaymentEGP: o.requiredDownPaymentEGP?.toFixed(2) ?? null,
       vehicleMaxTenorMonths: o.vehicleMaxTenorMonths ?? null,
+      // v37.10.0 — read off the frozen columns; `null` on an offer written before them.
+      ltvCeilingPercent: o.ltvCeilingPercent?.toFixed(4) ?? null,
+      installmentPercent: o.installmentPercent?.toFixed(2) ?? null,
+      installmentCapPercent: o.installmentCapPercent?.toFixed(4) ?? null,
+      // v37.10.1 — read off the frozen columns; `null` on an offer written before them.
+      assetPriceEGP: o.assetPriceEGP?.toFixed(2) ?? null,
+      recognisedIncomeEGP: o.recognisedIncomeEGP?.toFixed(2) ?? null,
+      existingObligationsEGP: o.existingObligationsEGP?.toFixed(2) ?? null,
     };
   }
 
@@ -985,15 +1022,22 @@ export class ApplicationsService {
         ownsCompoundProperty: dto.assets.ownsCompoundProperty,
         clubMembership: dto.assets.clubMembership,
       },
-      mortgageDetails: dto.mortgageDetails
-        ? {
-            propertyValueEGP: new Decimal(dto.mortgageDetails.propertyValueEGP),
-            downPaymentEGP: new Decimal(dto.mortgageDetails.downPaymentEGP),
-            propertyType: dto.mortgageDetails.propertyType,
-            isCompound: dto.mortgageDetails.isCompound,
-            constructionStage: dto.mortgageDetails.constructionStage,
-          }
-        : undefined,
+      // The unit's value the applicant TYPED (v37.10.0), with the request body as the fallback
+      // for builds that predate the question. One shared derivation with preview and the admin
+      // simulator (A33): every path caps the loan at the same share of the same value.
+      mortgageDetails: mortgageDetailsFrom(
+        surrogateFacts.byKey,
+        new Decimal(dto.requestedAmountEGP),
+        dto.mortgageDetails
+          ? {
+              propertyValueEGP: new Decimal(dto.mortgageDetails.propertyValueEGP),
+              downPaymentEGP: new Decimal(dto.mortgageDetails.downPaymentEGP),
+              propertyType: dto.mortgageDetails.propertyType,
+              isCompound: dto.mortgageDetails.isCompound,
+              constructionStage: dto.mortgageDetails.constructionStage,
+            }
+          : undefined,
+      ),
       // The price and the down payment the applicant TYPED, with the request body as the
       // fallback for clients that predate those questions. One shared derivation with
       // preview (A33): both paths cap the loan at the same share of the same price.

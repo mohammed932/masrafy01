@@ -197,6 +197,7 @@ class _ResultsContent extends StatelessWidget {
             child: MatchOfferCard(
               offer: offer,
               productLabel: typeLabel,
+              financesUnit: args.loanTypeKey == 'mortgage',
               onViewOffer: () => context.router.push(
                 OfferDetailsRoute(offer: offer, summary: args),
               ),

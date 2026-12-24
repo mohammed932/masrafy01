@@ -1,7 +1,8 @@
 part of 'loan_setup_cubit.dart';
 
-/// The three wizard steps, in the order each one's options become knowable.
-enum LoanSetupStep { category, incomeType, program }
+/// The wizard steps, in the order each one's options become knowable.
+/// [situation] is a mortgage's only ("I have a unit / I need a unit").
+enum LoanSetupStep { category, incomeType, situation, program }
 
 @freezed
 class LoanSetupState with _$LoanSetupState {
@@ -21,6 +22,11 @@ class LoanSetupState with _$LoanSetupState {
     /// The chosen catalog name, or null before step 3 is answered / when the
     /// chosen basis offers none.
     String? programKey,
+
+    /// A mortgage's "I have a unit" / "I need a unit" (`have` / `need`), or null
+    /// before it is picked. Recorded for the bank; changes no program and no
+    /// figure, so no other answer is cleared when it changes.
+    String? situation,
     @Default(0) int currentStep,
 
     /// One-shot: the page has everything it needs and should route on.
@@ -30,7 +36,17 @@ class LoanSetupState with _$LoanSetupState {
   // ignore: unused_element
   const LoanSetupState._();
 
-  static const List<LoanSetupStep> steps = LoanSetupStep.values;
+  /// The steps for [category]. A mortgage asks "What best describes your
+  /// situation?" before its programs, as the reference flow does; it is asked
+  /// here rather than inside the questionnaire, which is only known once a
+  /// program is.
+  List<LoanSetupStep> get steps => category == LoanCategory.mortgage
+      ? LoanSetupStep.values
+      : const [
+          LoanSetupStep.category,
+          LoanSetupStep.incomeType,
+          LoanSetupStep.program,
+        ];
 
   int get totalSteps => steps.length;
 
@@ -86,6 +102,7 @@ class LoanSetupState with _$LoanSetupState {
         LoanSetupStep.category => !isLoading && !hasError && hasAnyProgram,
         LoanSetupStep.incomeType =>
           incomeType != null && isIncomeTypeAvailable(incomeType!),
+        LoanSetupStep.situation => situation != null,
         LoanSetupStep.program => !requiresProgram || programKey != null,
       };
 }

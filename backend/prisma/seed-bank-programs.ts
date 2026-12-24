@@ -239,7 +239,11 @@ function compose(args: {
     operatorTips: [...(delta.operatorTips ?? [])],
     requiredDocuments,
     tenor: { minMonths, maxMonths },
-    loanLimits: { minAmountEGP: minAmount, maxAmountEGP: maxAmount },
+    loanLimits: {
+      minAmountEGP: minAmount,
+      maxAmountEGP: maxAmount,
+      ...(egpBase?.ltvCeilingPercent ? { ltvCeilingPercent: egpBase.ltvCeilingPercent } : {}),
+    },
     pricing,
     eligibility: {
       acceptedEmploymentTypes: skeleton.acceptedEmploymentTypes,
@@ -248,6 +252,7 @@ function compose(args: {
       minMonthlyIncomeEGP: minIncome,
       minMonthsInJob: skeleton.minMonthsInJob,
       dbrCapPercent: clampPercent(el.dbrCapPercent ?? '50.0000', delta.dbrCapDeltaPercent),
+      ...(el.installmentCapPercent ? { installmentCapPercent: el.installmentCapPercent } : {}),
       ...(el.dbrBands ? { dbrBands: el.dbrBands } : {}),
       skipDbrCheck: el.skipDbrCheck ?? false,
       acceptedTransferTypes: skeleton.acceptedTransferTypes,

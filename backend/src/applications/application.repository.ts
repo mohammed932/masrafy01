@@ -16,6 +16,7 @@ import {
 } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../infra/prisma/prisma.service';
+import { MORTGAGE_SITUATION_QUESTION_CODE } from '../questionnaire/mortgage-questions';
 import { ApplicationStatus, LeadStatus } from './dto/enums';
 
 /** Domain JSON value type — exposed to services / DTOs.
@@ -108,6 +109,14 @@ export interface CreateBankOfferInput {
   requiredDownPaymentEGP?: Decimal | null;
   /** The term ceiling this vehicle carried. `null` on every non-car offer. */
   vehicleMaxTenorMonths?: number | null;
+  /** v37.10.0 — the financed share applied, this instalment ÷ income and its cap, frozen. */
+  ltvCeilingPercent?: Decimal | null;
+  installmentPercent?: Decimal | null;
+  installmentCapPercent?: Decimal | null;
+  /** v37.10.1 — the asset's price, the income and the existing instalments, frozen. */
+  assetPriceEGP?: Decimal | null;
+  recognisedIncomeEGP?: Decimal | null;
+  existingObligationsEGP?: Decimal | null;
 }
 
 export interface PersistMatchInput {
@@ -391,6 +400,13 @@ export class ApplicationRepository {
         },
         // Applicant name for the admin list rows (no longer anonymous).
         applicantCustomer: { select: { firstName: true, lastName: true } },
+        // v37.10.0 — the mortgage situation ("I have a unit" / "I need a unit"), the one
+        // answer the list splits leads by. One row at most per application.
+        dynamicAnswers: {
+          where: { questionCode: MORTGAGE_SITUATION_QUESTION_CODE },
+          select: { selectedOptionCode: true },
+          take: 1,
+        },
       },
     });
   }

@@ -2483,6 +2483,44 @@ function keyedByDeposit(grid: FactGridConfig): boolean {
                     </div>
                   }
 
+                  <!-- THIS LOAN'S OWN INSTALMENT (v37.10.0). The client's mortgage rule is two
+                       limits: this loan's instalment at most 40% of income, and every instalment
+                       together at most the cap above. The bank's own figure either way, never the
+                       catalog's, so it sits outside the follow / override block. Shown on a
+                       mortgage program, or wherever one is already stored. -->
+                  @if (showsInstallmentCap()) {
+                    <div class="dbr-grid">
+                      <nz-form-item class="dbr-cap" [class.is-muted]="skipDbr">
+                        <nz-form-label [nzFor]="'installmentCapPercent'">
+                          <span i18n="@@bank_programs.field.installment_cap"
+                            >Limit on this loan's instalment</span
+                          >
+                        </nz-form-label>
+                        <nz-form-control [nzErrorTip]="fieldErrorTpl">
+                          <nz-input-group nzAddOnAfter="%" class="rate-group">
+                            <input
+                              nz-input
+                              id="installmentCapPercent"
+                              formControlName="installmentCapPercent"
+                              inputmode="decimal"
+                              placeholder="40"
+                              aria-describedby="installmentCapPercentHint"
+                            />
+                          </nz-input-group>
+                          <p
+                            id="installmentCapPercentHint"
+                            class="field-hint"
+                            i18n="@@bank_programs.field.installment_cap.hint"
+                          >
+                            The most this loan's monthly instalment may take of the income. The cap
+                            above counts every instalment together. Leave it blank for no such
+                            limit.
+                          </p>
+                        </nz-form-control>
+                      </nz-form-item>
+                    </div>
+                  }
+
                   <!-- WHAT THE BUREAU SCORE IS WORTH. On this card and not on the money
                        step, beside the three debt-burden caps, because it is the other half
                        of the same sentence: those decide what share of the income may go to
@@ -5225,9 +5263,9 @@ export class BankProgramFormPage implements OnInit {
       qualitativeReviewMaxEGP: new FormControl<string | null>(null),
       /**
        * The share of the asset's price this program finances — 40% against a 60% down
-       * payment. Rendered on a car or a mortgage program only: the engine reads it for a CAR
-       * (`pipeline/ltv-ceiling.ts`), and a mortgage states it for the record until its own
-       * price stops being a bucket.
+       * payment. Rendered on a car or a mortgage program only, and the engine reads it on both
+       * (`pipeline/ltv-ceiling.ts`): of the car's price, or (v37.10.0) of the unit's value the
+       * mortgage applicant states.
        */
       ltvCeilingPercent: new FormControl<string | null>(null, {
         // Bounded here as well as at the DTO: an out-of-range share is refused by the server
@@ -5297,6 +5335,18 @@ export class BankProgramFormPage implements OnInit {
       dbrCapPercent: new FormControl(DEFAULT_DBR_CAP_PERCENT, {
         nonNullable: true,
         validators: [Validators.required],
+      }),
+      /**
+       * v37.10.0 — the most THIS loan's instalment may take of the income (a mortgage's 40%),
+       * beside the cap above, which counts every instalment. Blank = no such limit. Bounded
+       * here as well as at the DTO, for the reason `ltvCeilingPercent` states.
+       */
+      installmentCapPercent: new FormControl<string | null>(null, {
+        validators: [
+          Validators.pattern(/^\d{1,3}(\.\d{1,4})?$/),
+          Validators.min(0.01),
+          Validators.max(100),
+        ],
       }),
       skipDbrCheck: new FormControl(false, { nonNullable: true }),
       requiresCD: new FormControl(false, { nonNullable: true }),
@@ -5495,13 +5545,23 @@ export class BankProgramFormPage implements OnInit {
   /**
    * Whether this program lends against something with a price — a car or a property.
    *
-   * The LTV field is theirs alone: a personal loan has no price to take a share of, and the
-   * engine reads the percentage for a CAR only (a mortgage's price is still a bucket, and
-   * capping money by a bucket midpoint is the defect FR-018 exists to prevent).
+   * The LTV field is theirs alone: a personal loan has no price to take a share of. The engine
+   * reads the percentage of the car's price, or (v37.10.0) of the unit's value a mortgage
+   * applicant types — an exact amount now, not the bucket it once was.
    */
   protected financesAnAsset(): boolean {
     const cat = this.productCategorySignal();
     return cat === 'car' || cat === 'mortgage';
+  }
+
+  /**
+   * The "this loan's instalment" limit (v37.10.0): a mortgage program states it; any other
+   * shows it only where a figure is already stored, so a stored limit is never invisible.
+   */
+  protected showsInstallmentCap(): boolean {
+    if (this.productCategorySignal() === 'mortgage') return true;
+    const stored = this.form.controls.eligibility.controls.installmentCapPercent.value;
+    return stored !== null && stored.trim() !== '';
   }
 
   /**
@@ -6393,6 +6453,15 @@ export class BankProgramFormPage implements OnInit {
                 {
                   label: $localize`:@@bank_programs.review.dbr_rule_cap:Cap for the calculation's figure`,
                   value: pct(this.dbrOverrideValue() ?? ''),
+                },
+              ]
+            : []),
+          // v37.10.0 — only when stated: this loan's own instalment limit.
+          ...(v.eligibility.installmentCapPercent?.trim()
+            ? [
+                {
+                  label: $localize`:@@bank_programs.review.installment_cap:Limit on this loan's instalment`,
+                  value: pct(v.eligibility.installmentCapPercent),
                 },
               ]
             : []),
@@ -9270,6 +9339,9 @@ export class BankProgramFormPage implements OnInit {
         ...(Object.keys(this.dbrByEmployment()).length > 0
           ? { dbrCapPercentByEmploymentType: this.dbrByEmployment() }
           : {}),
+        // Sent on every save, blank as null: the server stores `eligibility` whole, so a save
+        // that left it out would quietly drop the limit a mortgage program states.
+        installmentCapPercent: el.installmentCapPercent?.trim() ? el.installmentCapPercent.trim() : null,
         skipDbrCheck: el.skipDbrCheck,
         acceptedTransferTypes: el.acceptedTransferTypes,
         requiresCD: el.requiresCD,
@@ -9484,6 +9556,9 @@ export class BankProgramFormPage implements OnInit {
       minMonthlyIncomeEGP: initial.eligibility.minMonthlyIncomeEGP,
       minMonthsInJob: initial.eligibility.minMonthsInJob,
       dbrCapPercent: trimZeros(initial.eligibility.dbrCapPercent),
+      installmentCapPercent: initial.eligibility.installmentCapPercent
+        ? trimZeros(initial.eligibility.installmentCapPercent)
+        : null,
       skipDbrCheck: initial.eligibility.skipDbrCheck,
       requiresCD: initial.eligibility.requiresCD,
       requiresAutoLoanAtABK: initial.eligibility.requiresAutoLoanAtABK,

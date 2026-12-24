@@ -7,6 +7,7 @@ import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/utils/grouped_number_input_formatter.dart';
+import 'package:app/core/widgets/cards/masrafy_choice_card.dart';
 import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_helper.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_metrics.dart';
@@ -16,6 +17,7 @@ import 'package:app/core/widgets/input_controls/masrafy_text_field/masrafy_text_
 import 'package:app/features/questionnaire/domain/entities/question_answer.dart';
 import 'package:app/features/questionnaire/domain/entities/questionnaire_snapshot_entity.dart';
 import 'package:app/features/questionnaire/domain/enums/question_type.dart';
+import 'package:app/features/questionnaire/presentation/pages/dynamic/question_choice_screen.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_cubit.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_step_scaffold.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
@@ -32,11 +34,21 @@ class QuestionnaireStep extends StatelessWidget {
     required this.state,
     required this.group,
     required this.stepIndex,
+    this.choiceScreens = const [],
+    this.wordingOf,
   });
 
   final QuestionnaireState state;
   final QuestionGroupEntity group;
   final int stepIndex;
+
+  /// The looks of the questions this loan type draws on a screen of their own;
+  /// used when [group] is one ([QuestionGroupEntity.isOwnScreen]).
+  final List<QuestionChoiceScreen> choiceScreens;
+
+  /// Wording this loan type draws on some questions given the answers so far
+  /// (the mortgage unit value and amount, by the situation picked).
+  final QuestionWordingOf? wordingOf;
 
   @override
   Widget build(BuildContext context) {
@@ -55,39 +67,163 @@ class QuestionnaireStep extends StatelessWidget {
       stepIndex: stepIndex,
       totalSteps: state.totalSteps,
       onBack: onBack,
-      // Grows and shrinks smoothly as an answer opens or closes follow-ups,
-      // instead of the fields below jumping.
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        alignment: AlignmentDirectional.topStart,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < questions.length; i++) ...[
-              if (i > 0) Gap(18.h),
-              // Keyed by code so a branch rule that swaps the visible set never
-              // hands one question's text controller (or its finished entrance)
-              // to another; a follow-up that appears gets its own entrance.
-              MasrafyStaggerIn(
-                key: ValueKey('in-${questions[i].code}'),
-                // A follow-up opened by an answer comes in at once; the step's
-                // own questions cascade on arrival, capped so a long page
-                // never waits on its last field.
-                index: questions[i].enabledWhen != null ? 0 : (i < 8 ? i : 8),
-                child: _QuestionField(
-                  key: ValueKey(questions[i].code),
-                  question: questions[i],
-                  answer: state.answers[questions[i].code],
-                  answers: state.answers,
-                  isAr: isAr,
-                  isDerived: state.isDerivedObligationsTotal(questions[i]),
-                ),
+      child: group.isOwnScreen && questions.length == 1
+          ? _ChoiceCards(
+              question: questions.single,
+              options: questions.single.optionsFor(state.answers),
+              value: switch (state.answers[questions.single.code]) {
+                SingleChoiceAnswer(:final optionCode) => optionCode,
+                _ => null,
+              },
+              look: _screenFor(questions.single.code),
+              isAr: isAr,
+            )
+          : _fields(context, questions, isAr),
+    );
+  }
+
+  QuestionChoiceScreen? _screenFor(String code) {
+    for (final screen in choiceScreens) {
+      if (screen.questionCode == code) return screen;
+    }
+    return null;
+  }
+
+  /// [question] with the wording this loan type draws on it, if any.
+  QuestionEntity _worded(BuildContext context, QuestionEntity question) {
+    final wording = wordingOf?.call(context, question.code, state.answers);
+    if (wording == null) return question;
+    return question.reworded(
+      question: wording.question,
+      helper: wording.helper,
+    );
+  }
+
+  /// The step's questions as fields, one under another.
+  Widget _fields(
+    BuildContext context,
+    List<QuestionEntity> questions,
+    bool isAr,
+  ) {
+    // Grows and shrinks smoothly as an answer opens or closes follow-ups,
+    // instead of the fields below jumping.
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: AlignmentDirectional.topStart,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < questions.length; i++) ...[
+            if (i > 0) Gap(18.h),
+            // Keyed by code so a branch rule that swaps the visible set never
+            // hands one question's text controller (or its finished entrance)
+            // to another; a follow-up that appears gets its own entrance.
+            MasrafyStaggerIn(
+              key: ValueKey('in-${questions[i].code}'),
+              // A follow-up opened by an answer comes in at once; the step's
+              // own questions cascade on arrival, capped so a long page
+              // never waits on its last field.
+              index: questions[i].enabledWhen != null ? 0 : (i < 8 ? i : 8),
+              child: _QuestionField(
+                key: ValueKey(questions[i].code),
+                question: _worded(context, questions[i]),
+                answer: state.answers[questions[i].code],
+                answers: state.answers,
+                isAr: isAr,
+                isDerived: state.isDerivedObligationsTotal(questions[i]),
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
+    );
+  }
+}
+
+/// A question on a screen of its own: the prompt as the screen's heading, then
+/// one full card per answer (icon, the answer's label, a line under it) — the
+/// mortgage "I have a unit / I need a unit" pick. A tap picks; Next moves on.
+///
+/// Not an A36 field: the cards ARE the screen, as on loan setup's
+/// "How do you prove your income?", so there is no form for a dropdown to
+/// compete with.
+class _ChoiceCards extends StatelessWidget {
+  const _ChoiceCards({
+    required this.question,
+    required this.options,
+    required this.value,
+    required this.look,
+    required this.isAr,
+  });
+
+  final QuestionEntity question;
+  final List<QuestionOptionEntity> options;
+  final String? value;
+  final QuestionChoiceScreen? look;
+  final bool isAr;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final cubit = context.read<QuestionnaireCubit>();
+    final looks = [
+      for (final option in options) look?.lookOf(context, option.code),
+    ];
+    // The helper explains the answers in one line; when every card says what
+    // it means under its own label, that line would only repeat them.
+    final helper = question.helper(isAr)?.trim();
+    final showHelper = helper != null &&
+        helper.isNotEmpty &&
+        looks.every((l) => l?.description == null);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MasrafyStaggerIn(
+          index: 0,
+          child: Text(
+            question.label(isAr),
+            style: text.heading5.bold().copyWith(
+                  color: colors.text.heading,
+                  height: 1.3,
+                ),
+          ),
+        ),
+        if (showHelper) ...[
+          Gap(6.h),
+          MasrafyStaggerIn(
+            index: 0,
+            child: Text(
+              helper,
+              style: text.body.regular().copyWith(
+                    color: colors.text.secondary,
+                    height: 1.5,
+                  ),
+            ),
+          ),
+        ],
+        Gap(18.h),
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) Gap(12.h),
+          MasrafyStaggerIn(
+            key: ValueKey('card-${options[i].code}'),
+            index: i + 1,
+            child: MasrafyChoiceCard(
+              title: options[i].label(isAr),
+              subtitle: looks[i]?.description,
+              // Every card keeps a tile so labels line up; an answer this
+              // build has no icon for gets a plain check-circle.
+              icon: looks[i]?.icon ?? Icons.radio_button_checked_rounded,
+              iconColor: looks[i]?.iconColor,
+              showRadio: true,
+              selected: value == options[i].code,
+              onTap: () => cubit.selectOne(question.code, options[i].code),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

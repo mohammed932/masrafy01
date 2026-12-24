@@ -18,6 +18,7 @@ import {
   CAR_PRICE_FACT_KEY,
   carDetailsFrom,
 } from '@/matching/pipeline/car-details';
+import { mortgageDetailsFrom } from '@/matching/pipeline/mortgage-details';
 import {
   DEBT_TYPES_QUESTION_CODE,
   MONEY_FIELD_BINDINGS,
@@ -80,6 +81,10 @@ export interface PreviewFigures {
   /** Car programs: the price less the cash paid out — what the customer puts in. */
   requiredDownPaymentEGP: string | null;
   vehicleMaxTenorMonths: number | null;
+  /** v37.10.0 — the financed share applied, this instalment ÷ income, and its cap. */
+  ltvCeilingPercent: string | null;
+  installmentPercent: string | null;
+  installmentCapPercent: string | null;
   fees: {
     adminFeeEGP: string;
     stampDutyEGP: string;
@@ -553,6 +558,9 @@ export class MatchingPreviewService {
     answered: EmploymentInputs,
   ): ApplicantProfile {
     const carDetails = carDetailsFrom(surrogateFacts.byKey);
+    // v37.10.0 — the unit, from the same answer and through the same function apply reads it
+    // with (A33). No body fallback: preview has no request body.
+    const mortgageDetails = mortgageDetailsFrom(surrogateFacts.byKey, money.requestedAmountEGP);
     return {
       age,
       loanPurpose: 'personal',
@@ -595,6 +603,7 @@ export class MatchingPreviewService {
       // the same input derived two ways, which A33 forbids. No body fallback: preview has no
       // request body.
       ...(carDetails !== undefined ? { carDetails } : {}),
+      ...(mortgageDetails !== undefined ? { mortgageDetails } : {}),
       ...(surrogateFacts.bankAxisSlugs !== undefined
         ? { bankAxisSlugs: surrogateFacts.bankAxisSlugs }
         : {}),
@@ -625,6 +634,9 @@ function toPreviewFigures(q: Quote): PreviewFigures {
     ltvCeilingEGP: q.ltvCeilingEGP?.toFixed(2) ?? null,
     requiredDownPaymentEGP: q.requiredDownPaymentEGP?.toFixed(2) ?? null,
     vehicleMaxTenorMonths: q.vehicleMaxTenorMonths ?? null,
+    ltvCeilingPercent: q.ltvCeilingPercent?.toFixed(4) ?? null,
+    installmentPercent: q.installmentPercent?.toFixed(2) ?? null,
+    installmentCapPercent: q.installmentCapPercent?.toFixed(4) ?? null,
     fees: {
       adminFeeEGP: new Decimal(q.feesBreakdown.adminFeeEGP).toFixed(2),
       stampDutyEGP: new Decimal(q.feesBreakdown.stampDutyEGP).toFixed(2),

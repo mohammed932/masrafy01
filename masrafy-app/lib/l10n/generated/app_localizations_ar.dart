@@ -2449,6 +2449,112 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم تقصير المدة إلى أطول مدة يموّل بها هذا البنك سيارة مثل سيارتك';
 
   @override
+  String get offer_limited_by_ltv_unit =>
+      'محدود بنسبة تمويل البنك من قيمة الوحدة';
+
+  @override
+  String get offer_limited_by_installment_cap =>
+      'محدود حتى يبقى قسط هذا القرض في حدود نسبة البنك من دخلك';
+
+  @override
+  String get mortgage_situation_question => 'ما الذي يصف وضعك؟';
+
+  @override
+  String get mortgage_situation_have => 'أمتلك وحدة';
+
+  @override
+  String get mortgage_situation_need => 'أحتاج إلى وحدة';
+
+  @override
+  String get loan_setup_step_situation_helper => 'يصل هذا إلى البنك مع طلبك.';
+
+  @override
+  String get mortgage_situation_have_description =>
+      'أمتلك وحدة بالفعل وأريد تمويلًا عقاريًا بضمانها (مثل إعادة التمويل).';
+
+  @override
+  String get mortgage_situation_need_description =>
+      'أريد شراء وحدة والحصول على تمويل عقاري لشرائها.';
+
+  @override
+  String get mortgage_value_have_question => 'كم تساوي وحدتك اليوم؟';
+
+  @override
+  String get mortgage_value_have_helper =>
+      'قيمة الوحدة التي تملكها اليوم، بالجنيه.';
+
+  @override
+  String get mortgage_value_need_question => 'ما سعر الوحدة؟';
+
+  @override
+  String get mortgage_value_need_helper =>
+      'سعر الوحدة التي تريد شراءها، بالجنيه.';
+
+  @override
+  String get mortgage_amount_have_question => 'كم تريد أن تقترض بضمانها؟';
+
+  @override
+  String get mortgage_amount_have_helper =>
+      'المبلغ الذي تريد اقتراضه بضمان وحدتك.';
+
+  @override
+  String get mortgage_amount_need_question => 'كم تريد أن تموّل؟';
+
+  @override
+  String get mortgage_amount_need_helper =>
+      'الجزء من السعر الذي تريد أن يدفعه البنك.';
+
+  @override
+  String get offer_installment_share => 'قسط هذا القرض';
+
+  @override
+  String offer_installment_share_caption(String cap) {
+    return 'من دخلك · الحد $cap%';
+  }
+
+  @override
+  String get offer_mortgage_limits => 'حدود التمويل العقاري';
+
+  @override
+  String get offer_mortgage_within_limits => 'ضمن حدود هذا البنك';
+
+  @override
+  String get offer_mortgage_outside_limits => 'تجاوز أحد حدود هذا البنك';
+
+  @override
+  String get offer_mortgage_finance_to_value => 'التمويل من قيمة الوحدة';
+
+  @override
+  String get offer_mortgage_installment_to_income =>
+      'قسط التمويل العقاري من الدخل';
+
+  @override
+  String get offer_mortgage_all_installments => 'كل الأقساط من الدخل';
+
+  @override
+  String offer_mortgage_limit(String limit) {
+    return 'الحد $limit%';
+  }
+
+  @override
+  String get offer_mortgage_unit_value => 'قيمة الوحدة';
+
+  @override
+  String get offer_mortgage_highest_finance => 'أعلى تمويل حسب أرقامك';
+
+  @override
+  String get offer_mortgage_finance_used => 'التمويل في هذا العرض';
+
+  @override
+  String get offer_mortgage_income_counted => 'الدخل الشهري الذي يحتسبه البنك';
+
+  @override
+  String get offer_mortgage_installments_today => 'أقساطك الحالية من الدخل';
+
+  @override
+  String get offer_mortgage_income_left => 'المتبقي من الدخل كل شهر';
+
+  @override
   String get results_unavailable_no_max_for_answer =>
       'هذا البنك لا يحدد مبلغًا للإجابات التي ذكرتها.';
 

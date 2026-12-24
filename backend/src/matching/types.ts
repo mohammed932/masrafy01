@@ -236,11 +236,14 @@ export interface LoanLimitsConfig {
    */
   maxLoanAdjustments?: MaxLoanAdjustment[];
   /**
-   * The share of an asset's price this program finances — 40% against a 60% down payment.
+   * The share of an asset's price this program finances — 40% against a 60% down payment, or
+   * 80% of a unit's value.
    *
-   * Read by `pipeline/ltv-ceiling.ts` for a CAR only, because a car's price is a figure the
-   * applicant types exactly (`car_price`) while a mortgage's is still a bucket midpoint, and
-   * capping money by a midpoint is the defect FR-018 exists to prevent.
+   * Read by `pipeline/ltv-ceiling.ts` against the price of what the program finances: the car
+   * (`car_price`) on every program but a mortgage, the unit (`mortgage_unit_value`, v37.10.0)
+   * on a mortgage program. Both are figures the applicant types exactly; until v37.10.0 a
+   * mortgage's value was a bucket midpoint, and capping money by a midpoint is the defect
+   * FR-018 exists to prevent.
    */
   ltvCeilingPercent?: string;
   /**
@@ -359,6 +362,18 @@ export interface EligibilityConfig {
    * partial map narrows nothing.
    */
   dbrCapPercentByEmploymentType?: Record<string, string>;
+  /**
+   * v37.10.0 — the most THIS loan's instalment may take of the applicant's income, as a
+   * percentage, beside the debt-burden cap on every instalment together (`dbrCapPercent`).
+   *
+   * The mortgage sheets state both: "the mortgage instalment at most 40% of income, all
+   * instalments at most 50%". Generic, not mortgage-only (Principle II — a figure on the
+   * program, never a category branch): any program may state one. Absent = no such cap, and
+   * the debt-burden cap alone decides, exactly as before the field existed. Decimal string in
+   * (0, 100]; anything else is ignored by the engine rather than capping at a figure nobody
+   * wrote. Untouched by the catalog's debt-burden mirror (`dbr-mirror.ts` spreads it through).
+   */
+  installmentCapPercent?: string;
 }
 
 /**
@@ -1065,6 +1080,23 @@ export interface Offer {
   /** The down payment this offer implies (car only), frozen for the same reason. */
   requiredDownPaymentEGP: Decimal | null;
   /**
+   * v37.10.0 — the financed share applied, this loan's instalment as a share of income, and
+   * the program's cap on that share; frozen for the reason `dbrCapPercent` is (Principle I / A6).
+   * `null` when the quote carried none, and on every offer written before the columns.
+   */
+  ltvCeilingPercent: Decimal | null;
+  installmentPercent: Decimal | null;
+  installmentCapPercent: Decimal | null;
+  /**
+   * v37.10.1 — the price of what the program finances (the unit's value on a mortgage, the car's
+   * price otherwise), the income the two ratios above were measured on, and the instalments the
+   * applicant already pays that `dbrPercent` counted. Frozen so a mortgage offer can show the
+   * share of the unit it finances and the income left each month (Principle I / A6).
+   */
+  assetPriceEGP: Decimal | null;
+  recognisedIncomeEGP: Decimal | null;
+  existingObligationsEGP: Decimal | null;
+  /**
    * The longest term this program would have written for THIS VEHICLE, before the applicant's
    * age or the program's own floor touched it.
    *
@@ -1161,6 +1193,13 @@ export const BINDING_CONSTRAINTS = [
    * apply, whichever produced the FINAL term is the one reported — see `resolveTenor`.
    */
   'vehicle_tenor_cap',
+  /**
+   * v37.10.0 — the amount was cut so THIS loan's instalment stays within the program's
+   * `eligibility.installmentCapPercent` of income, which bound before the debt-burden cap on
+   * every instalment together did. Ranked with `dbr_affordability`: both are the income saying
+   * "no more", and the customer can act on either the same way — a longer term or a smaller ask.
+   */
+  'installment_cap',
 ] as const;
 
 export type BindingConstraint = (typeof BINDING_CONSTRAINTS)[number];
@@ -1325,6 +1364,28 @@ export interface Quote {
    * affordability. Absent when the program states no LTV or the applicant stated no car.
    */
   ltvCeilingEGP?: Decimal;
+  /**
+   * v37.10.0 — the share of the asset's price that produced `ltvCeilingEGP` (the scalar or the
+   * table row). Absent exactly when `ltvCeilingEGP` is. Frozen on the offer so a surface can say
+   * "at most 80% of the unit's value" without re-reading a program that may have changed.
+   */
+  ltvCeilingPercent?: Decimal;
+  /**
+   * v37.10.0 — this loan's instalment as a percentage of the recognised income, two decimals.
+   * The "this instalment" half of the pair `dbrPercent` is the "all instalments" half of.
+   * Absent when the income is not positive (no ratio exists).
+   */
+  installmentPercent?: Decimal;
+  /** v37.10.0 — the program's `eligibility.installmentCapPercent`, when it states one. */
+  installmentCapPercent?: Decimal;
+  /**
+   * v37.10.1 — the price of what this program finances, as the applicant stated it
+   * (`financedAssetPriceFor`: the unit's value on a mortgage, the car's price otherwise).
+   * Absent when none was stated.
+   */
+  assetPriceEGP?: Decimal;
+  /** v37.10.1 — the monthly instalments the applicant already pays, as the DBR counted them. */
+  existingObligationsEGP: Decimal;
   /**
    * What the customer has to put in: the car's price less the cash this offer pays out.
    *

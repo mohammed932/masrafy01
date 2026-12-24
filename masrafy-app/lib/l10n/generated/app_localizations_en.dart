@@ -2498,6 +2498,118 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shortened to the longest term this bank finances a car like yours for';
 
   @override
+  String get offer_limited_by_ltv_unit =>
+      'Capped at this bank\'s share of the unit\'s value';
+
+  @override
+  String get offer_limited_by_installment_cap =>
+      'Capped so this loan\'s installment stays within the bank\'s share of your income';
+
+  @override
+  String get mortgage_situation_question =>
+      'What best describes your situation?';
+
+  @override
+  String get mortgage_situation_have => 'I have a unit';
+
+  @override
+  String get mortgage_situation_need => 'I need a unit';
+
+  @override
+  String get loan_setup_step_situation_helper =>
+      'This goes to the bank with your request.';
+
+  @override
+  String get mortgage_situation_have_description =>
+      'I already own a unit and want a mortgage against it (e.g. home equity or refinance).';
+
+  @override
+  String get mortgage_situation_need_description =>
+      'I want to buy a unit and get a mortgage to finance the purchase.';
+
+  @override
+  String get mortgage_value_have_question => 'What is your unit worth today?';
+
+  @override
+  String get mortgage_value_have_helper =>
+      'Today\'s value of the unit you own, in pounds.';
+
+  @override
+  String get mortgage_value_need_question => 'What is the unit\'s price?';
+
+  @override
+  String get mortgage_value_need_helper =>
+      'The price of the unit you want to buy, in pounds.';
+
+  @override
+  String get mortgage_amount_have_question =>
+      'How much do you want against it?';
+
+  @override
+  String get mortgage_amount_have_helper =>
+      'The amount you want to borrow against your unit.';
+
+  @override
+  String get mortgage_amount_need_question =>
+      'How much do you want to finance?';
+
+  @override
+  String get mortgage_amount_need_helper =>
+      'The part of the price you want the bank to pay.';
+
+  @override
+  String get offer_installment_share => 'This loan\'s installment';
+
+  @override
+  String offer_installment_share_caption(String cap) {
+    return 'of your income · limit $cap%';
+  }
+
+  @override
+  String get offer_mortgage_limits => 'Mortgage limits';
+
+  @override
+  String get offer_mortgage_within_limits => 'Within this bank\'s limits';
+
+  @override
+  String get offer_mortgage_outside_limits => 'Past one of this bank\'s limits';
+
+  @override
+  String get offer_mortgage_finance_to_value => 'Finance to unit value';
+
+  @override
+  String get offer_mortgage_installment_to_income =>
+      'Mortgage installment to income';
+
+  @override
+  String get offer_mortgage_all_installments => 'All installments to income';
+
+  @override
+  String offer_mortgage_limit(String limit) {
+    return 'Limit $limit%';
+  }
+
+  @override
+  String get offer_mortgage_unit_value => 'Unit value';
+
+  @override
+  String get offer_mortgage_highest_finance =>
+      'Highest finance for your numbers';
+
+  @override
+  String get offer_mortgage_finance_used => 'Finance in this offer';
+
+  @override
+  String get offer_mortgage_income_counted => 'Monthly income the bank counts';
+
+  @override
+  String get offer_mortgage_installments_today =>
+      'Installments to income today';
+
+  @override
+  String get offer_mortgage_income_left => 'Income left each month';
+
+  @override
   String get results_unavailable_no_max_for_answer =>
       'This bank sets no limit for the answers you gave.';
 

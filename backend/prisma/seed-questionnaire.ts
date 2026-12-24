@@ -23,6 +23,12 @@ import {
 import { Prisma, PrismaClient, type QuestionType } from '@prisma/client';
 import { CAR_BRANDS, CAR_CATEGORIES, CAR_MODELS } from './data/car-list.data';
 import { CAR_QUESTION_CODES } from '../src/questionnaire/car-questions';
+import {
+  MORTGAGE_QUESTION_CODES,
+  MORTGAGE_SITUATION_QUESTION_CODE,
+  MORTGAGE_UNIT_TYPE_QUESTION_CODE,
+  MORTGAGE_UNIT_VALUE_QUESTION_CODE,
+} from '../src/questionnaire/mortgage-questions';
 import { bankSlug } from '../src/matching/pipeline/bank-relationship';
 import {
   DEBT_TYPES_QUESTION_CODE,
@@ -377,6 +383,19 @@ const FIXED_FIRST_RUN_SERVED_ON: Readonly<Record<string, 'every_name' | 'income_
  * INSERTS one, on a database that has none, and never rewrites, sweeps or revives it.
  */
 const ADMIN_OWNED_CAR_QUESTIONS: ReadonlySet<string> = new Set(CAR_QUESTION_CODES);
+
+/**
+ * The three mortgage questions (v37.10.0): ticked on every mortgage program, owned by the admin
+ * the way the car questions are — inserted on a database that has none, never rewritten, swept
+ * or revived. Migration `20261224110000_mortgage_questions` writes them on an existing one.
+ */
+const ADMIN_OWNED_MORTGAGE_QUESTIONS: ReadonlySet<string> = new Set(MORTGAGE_QUESTION_CODES);
+
+/** Every ticked-per-loan-type question this seed only inserts, with the loan type it is ticked on. */
+const ADMIN_OWNED_TICKED_QUESTIONS: ReadonlyMap<string, 'car' | 'mortgage'> = new Map([
+  ...[...ADMIN_OWNED_CAR_QUESTIONS].map((code) => [code, 'car'] as const),
+  ...[...ADMIN_OWNED_MORTGAGE_QUESTIONS].map((code) => [code, 'mortgage'] as const),
+]);
 
 /** A first-run fixed question as this seed authors it: its shape and its words from above. */
 function baseSeedQuestion(code: string): SeedQuestion {
@@ -1506,12 +1525,64 @@ const PERSONAL: CategoryConfig = {
   ],
 };
 
+/**
+ * The mortgage questions (v37.10.0) — the calculator the client handed over (`masrafy-mortgage`):
+ * which situation, the unit's value, its type. Asked FIRST on a mortgage program, ahead of the
+ * amount and the years (they are re-seated to the front of the pool below).
+ *
+ *  - The situation is RECORD-ONLY (operator's call, 2026-12-24): it moves no figure and hides no
+ *    program; the admin splits the leads by it.
+ *  - The unit's value is a fact (`mortgage_unit_value`): it is what a bank's financed share
+ *    ("up to 80% of the unit") is a share of, and the down payment is value − amount.
+ *  - The type is stored for the bank; nothing prices it.
+ */
+const MORTGAGE_SITUATION_Q: SeedQuestion = {
+  code: MORTGAGE_SITUATION_QUESTION_CODE,
+  questionEn: 'What best describes your situation?',
+  questionAr: 'ما الذي يصف وضعك؟',
+  helperTextEn:
+    'I have a unit: you own one and want finance against it. I need a unit: you want finance to buy one.',
+  helperTextAr: 'أمتلك وحدة: تملك وحدة وتريد تمويلًا بضمانها. أحتاج إلى وحدة: تريد تمويلًا لشراء وحدة.',
+  options: [
+    { code: 'have', labelEn: 'I have a unit', labelAr: 'أمتلك وحدة' },
+    { code: 'need', labelEn: 'I need a unit', labelAr: 'أحتاج إلى وحدة' },
+  ],
+};
+
+const MORTGAGE_UNIT_VALUE_Q: SeedQuestion = {
+  code: MORTGAGE_UNIT_VALUE_QUESTION_CODE,
+  type: 'NUMERIC',
+  questionEn: "What is the unit's value?",
+  questionAr: 'ما قيمة الوحدة؟',
+  helperTextEn: "The price of the unit you want to buy, or today's value of the unit you own, in pounds.",
+  helperTextAr: 'سعر الوحدة التي تريد شراءها، أو القيمة الحالية للوحدة التي تمتلكها، بالجنيه.',
+  numeric: { minValue: '100000', maxValue: '200000000', unitEn: 'EGP', unitAr: 'جنيه' },
+  options: [],
+};
+
+const MORTGAGE_UNIT_TYPE_Q: SeedQuestion = {
+  code: MORTGAGE_UNIT_TYPE_QUESTION_CODE,
+  questionEn: 'What type of unit is it?',
+  questionAr: 'ما نوع الوحدة؟',
+  options: [
+    { code: 'residential', labelEn: 'Residential', labelAr: 'سكنية' },
+    { code: 'commercial', labelEn: 'Commercial', labelAr: 'تجارية' },
+    { code: 'north_coast', labelEn: 'North Coast / touristic', labelAr: 'ساحل شمالي / سياحية' },
+  ],
+};
+
 // ── MORTGAGE ──────────────────────────────────────────────────────────────
 const MORTGAGE: CategoryConfig = {
   category: 'mortgage',
   groups: [
     // The home questions (governorate, type, value, down payment) were retired in v31.0.0:
     // nothing priced them (no mortgage programme states an LTV), and the app sends its defaults.
+    // v37.10.0 — three are back, because a mortgage programme now states its financed share:
+    // the situation, the unit's value and its type, first on the page (re-seated below).
+    {
+      code: 'financing_info', titleEn: 'About the financing', titleAr: 'معلومات التمويل',
+      questions: [MORTGAGE_SITUATION_Q, MORTGAGE_UNIT_VALUE_Q, MORTGAGE_UNIT_TYPE_Q],
+    },
     // Shared groups are referenced by CODE, never re-declared with a new code:
     // an `income_employment` of its own held only questions that dedupe into
     // PERSONAL's `employment_income`, so it published as an empty step and sat in
@@ -1823,6 +1894,17 @@ export async function mergeSeedPool(client: PrismaClient = prisma): Promise<Seed
     questionOrder.unshift(question.code);
   }
 
+  // ---- 1b-i. The mortgage questions, first of all (v37.10.0) ------------------
+  // Ahead of the amount and the years: what the applicant has or needs, and what the unit is
+  // worth, frame the amount they ask for. Only a mortgage program ticks them, so no other
+  // program's page moves.
+  for (const code of MORTGAGE_QUESTION_CODES) {
+    const at = questionOrder.indexOf(code);
+    if (at === -1) throw new Error(`seed-questionnaire: mortgage question '${code}' missing from the pool`);
+    questionOrder.splice(at, 1);
+  }
+  questionOrder.unshift(...MORTGAGE_QUESTION_CODES);
+
   // ---- 1b-ii. The bureau score --------------------------------------------
   // Registered the same way and for the same reason as 1b — a question the engine reads
   // through a fact — but NOT `unshift`ed: it is the least important thing in its group and
@@ -1968,7 +2050,7 @@ export async function seedQuestionnaire(): Promise<void> {
     // a first-run default, and never rewrites its wording, answers or place — `qOrder` still
     // advances so every other question keeps its position. The car questions likewise.
     const owned = await prisma.question.findUnique({ where: { code }, select: { fixedServedOn: true } });
-    if (owned !== null && (owned.fixedServedOn !== null || ADMIN_OWNED_CAR_QUESTIONS.has(code))) {
+    if (owned !== null && (owned.fixedServedOn !== null || ADMIN_OWNED_TICKED_QUESTIONS.has(code))) {
       continue;
     }
     // Per-type rule columns: only the owning type keeps them, so a bucket
@@ -2009,18 +2091,20 @@ export async function seedQuestionnaire(): Promise<void> {
         ...helperColumns, ...typeColumns, ...branchColumn,
       },
     });
-    // A car question created on THIS run (a fresh database) is ticked on every name already
-    // offered under car — the ticks the v32.0.0 migration gave every car name on an existing
-    // database. Never on a later run: the ticks are the admin's from then on.
-    if (owned === null && ADMIN_OWNED_CAR_QUESTIONS.has(code)) {
-      const carNames = await prisma.platformEnumerationLoanCategory.findMany({
-        where: { category: 'car', enumeration: { type: 'program_name' } },
+    // A car or mortgage question created on THIS run (a fresh database) is ticked on every name
+    // already offered under its loan type — the ticks the v32.0.0 (car) and v37.10.0 (mortgage)
+    // migrations gave every such name on an existing database. Never on a later run: the ticks
+    // are the admin's from then on.
+    const tickedOn = ADMIN_OWNED_TICKED_QUESTIONS.get(code);
+    if (owned === null && tickedOn !== undefined) {
+      const names = await prisma.platformEnumerationLoanCategory.findMany({
+        where: { category: tickedOn, enumeration: { type: 'program_name' } },
         select: { enumerationId: true },
       });
       await prisma.programNameQuestionAddition.createMany({
-        data: carNames.map((n) => ({
+        data: names.map((n) => ({
           enumerationId: n.enumerationId,
-          category: 'car' as const,
+          category: tickedOn,
           questionId: question.id,
         })),
         skipDuplicates: true,
@@ -2046,7 +2130,7 @@ export async function seedQuestionnaire(): Promise<void> {
   // one: the admin owns it, and only their confirmed delete switches one off.
   await prisma.question.updateMany({
     where: {
-      code: { notIn: [...questionOrder, ...ADMIN_OWNED_CAR_QUESTIONS] },
+      code: { notIn: [...questionOrder, ...ADMIN_OWNED_TICKED_QUESTIONS.keys()] },
       fixedServedOn: null,
     },
     data: { isActive: false },
@@ -2456,6 +2540,9 @@ async function upsertCarFacts(): Promise<void> {
     },
     // v37.2.0 — a bank may price one model on the car pricing card.
     { key: 'what_model_is_the_car', labelEn: 'Car model', labelAr: 'موديل السيارة', sortOrder: 133 },
+    // v37.10.0 — what a mortgage programme's financed share is a share of. Platform-owned like
+    // the car's price, and for the same reason. (125 was `vehicle_condition`'s, retired.)
+    { key: MORTGAGE_UNIT_VALUE_QUESTION_CODE, labelEn: 'Unit value', labelAr: 'قيمة الوحدة', sortOrder: 125 },
   ] as const;
 
   for (const fact of facts) {

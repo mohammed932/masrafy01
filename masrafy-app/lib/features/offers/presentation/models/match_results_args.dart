@@ -130,6 +130,12 @@ class MatchOffer {
     this.vehicleMaxTenorMonths,
     this.dbrPct,
     this.dbrCapPct,
+    this.ltvCeilingPct,
+    this.installmentPct,
+    this.installmentCapPct,
+    this.assetPrice,
+    this.recognisedIncome,
+    this.existingObligations,
     this.isTopPick = false,
     this.alreadyApplied = false,
     this.isSaved = false,
@@ -218,6 +224,52 @@ class MatchOffer {
   final double? dbrPct;
   final double? dbrCapPct;
 
+  /// v37.10.0 — the most this bank finances, as a share of the price (the car's,
+  /// or the unit's value on a mortgage). Null where the bank states none.
+  final double? ltvCeilingPct;
+
+  /// v37.10.0 — THIS loan's installment as a share of income, and the bank's
+  /// limit on it (a mortgage's 40%). Shown only where the limit is stated.
+  final double? installmentPct;
+  final double? installmentCapPct;
+
+  /// v37.10.1 — the unit's value (EGP) the bank finances a share of, on a
+  /// mortgage; the car's price otherwise. Null where none was stated.
+  final double? assetPrice;
+
+  /// v37.10.1 — the monthly income (EGP) [dbrPct] and [installmentPct] were
+  /// measured on, and the instalments the customer already pays. Together they
+  /// say what income is left each month.
+  final double? recognisedIncome;
+  final double? existingObligations;
+
+  /// The financed share of the unit (or car) this offer takes, in percent:
+  /// the cash it pays out over the price — the figure the bank's limit
+  /// ([ltvCeilingPct]) is measured against. Null without a price.
+  double? get financedSharePct {
+    final price = assetPrice;
+    if (price == null || price <= 0) return null;
+    return (cashReceived ?? offeredPrincipal) * 100 / price;
+  }
+
+  /// The instalments already paid as a share of the income, in percent. Null
+  /// without both figures.
+  double? get existingSharePct {
+    final income = recognisedIncome;
+    final existing = existingObligations;
+    if (income == null || income <= 0 || existing == null) return null;
+    return existing * 100 / income;
+  }
+
+  /// What the income leaves each month after the instalments already paid and
+  /// this one (EGP). Null without both figures.
+  double? get incomeLeft {
+    final income = recognisedIncome;
+    final existing = existingObligations;
+    if (income == null || existing == null) return null;
+    return income - existing - monthly;
+  }
+
   /// True when the customer asked for less than they could have had. The only
   /// case where the ceiling tells them something the offer itself doesn't.
   bool get hasUnusedHeadroom => maxLoan != null && maxLoan! > offeredPrincipal;
@@ -289,6 +341,12 @@ class MatchOffer {
       vehicleMaxTenorMonths: e.vehicleMaxTenorMonths,
       dbrPct: e.dbrPercent,
       dbrCapPct: e.dbrCapPercent,
+      ltvCeilingPct: e.ltvCeilingPercent,
+      installmentPct: e.installmentPercent,
+      installmentCapPct: e.installmentCapPercent,
+      assetPrice: e.assetPriceEGP,
+      recognisedIncome: e.recognisedIncomeEGP,
+      existingObligations: e.existingObligationsEGP,
       isTopPick: isTopPick,
       alreadyApplied: alreadyApplied,
       isSaved: e.isSaved,

@@ -247,6 +247,18 @@ export class EngineService {
       bindingConstraint: quote.bindingConstraint,
       requiredDownPaymentEGP: quote.requiredDownPaymentEGP ?? null,
       vehicleMaxTenorMonths: quote.vehicleMaxTenorMonths ?? null,
+      // v37.10.0 — the financed share applied, and this instalment against the income with
+      // the program's cap on it. Off the quote, for the reason every field above is.
+      ltvCeilingPercent: quote.ltvCeilingPercent ?? null,
+      installmentPercent: quote.installmentPercent ?? null,
+      installmentCapPercent: quote.installmentCapPercent ?? null,
+      // v37.10.1 — the asset's price, the income and the existing instalments the ratios above
+      // were measured on, off the quote for the same reason.
+      assetPriceEGP: quote.assetPriceEGP ?? null,
+      recognisedIncomeEGP: quote.recognisedIncomeEGP.greaterThan(0)
+        ? quote.recognisedIncomeEGP
+        : null,
+      existingObligationsEGP: quote.existingObligationsEGP,
     };
   }
 

@@ -4550,6 +4550,192 @@ abstract class AppLocalizations {
   /// **'تم تقصير المدة إلى أطول مدة يموّل بها هذا البنك سيارة مثل سيارتك'**
   String get offer_limited_by_vehicle;
 
+  /// No description provided for @offer_limited_by_ltv_unit.
+  ///
+  /// In ar, this message translates to:
+  /// **'محدود بنسبة تمويل البنك من قيمة الوحدة'**
+  String get offer_limited_by_ltv_unit;
+
+  /// No description provided for @offer_limited_by_installment_cap.
+  ///
+  /// In ar, this message translates to:
+  /// **'محدود حتى يبقى قسط هذا القرض في حدود نسبة البنك من دخلك'**
+  String get offer_limited_by_installment_cap;
+
+  /// No description provided for @mortgage_situation_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما الذي يصف وضعك؟'**
+  String get mortgage_situation_question;
+
+  /// No description provided for @mortgage_situation_have.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمتلك وحدة'**
+  String get mortgage_situation_have;
+
+  /// No description provided for @mortgage_situation_need.
+  ///
+  /// In ar, this message translates to:
+  /// **'أحتاج إلى وحدة'**
+  String get mortgage_situation_need;
+
+  /// No description provided for @loan_setup_step_situation_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'يصل هذا إلى البنك مع طلبك.'**
+  String get loan_setup_step_situation_helper;
+
+  /// No description provided for @mortgage_situation_have_description.
+  ///
+  /// In ar, this message translates to:
+  /// **'أمتلك وحدة بالفعل وأريد تمويلًا عقاريًا بضمانها (مثل إعادة التمويل).'**
+  String get mortgage_situation_have_description;
+
+  /// No description provided for @mortgage_situation_need_description.
+  ///
+  /// In ar, this message translates to:
+  /// **'أريد شراء وحدة والحصول على تمويل عقاري لشرائها.'**
+  String get mortgage_situation_need_description;
+
+  /// No description provided for @mortgage_value_have_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'كم تساوي وحدتك اليوم؟'**
+  String get mortgage_value_have_question;
+
+  /// No description provided for @mortgage_value_have_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيمة الوحدة التي تملكها اليوم، بالجنيه.'**
+  String get mortgage_value_have_helper;
+
+  /// No description provided for @mortgage_value_need_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما سعر الوحدة؟'**
+  String get mortgage_value_need_question;
+
+  /// No description provided for @mortgage_value_need_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر الوحدة التي تريد شراءها، بالجنيه.'**
+  String get mortgage_value_need_helper;
+
+  /// No description provided for @mortgage_amount_have_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'كم تريد أن تقترض بضمانها؟'**
+  String get mortgage_amount_have_question;
+
+  /// No description provided for @mortgage_amount_have_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ الذي تريد اقتراضه بضمان وحدتك.'**
+  String get mortgage_amount_have_helper;
+
+  /// No description provided for @mortgage_amount_need_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'كم تريد أن تموّل؟'**
+  String get mortgage_amount_need_question;
+
+  /// No description provided for @mortgage_amount_need_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجزء من السعر الذي تريد أن يدفعه البنك.'**
+  String get mortgage_amount_need_helper;
+
+  /// No description provided for @offer_installment_share.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسط هذا القرض'**
+  String get offer_installment_share;
+
+  /// No description provided for @offer_installment_share_caption.
+  ///
+  /// In ar, this message translates to:
+  /// **'من دخلك · الحد {cap}%'**
+  String offer_installment_share_caption(String cap);
+
+  /// No description provided for @offer_mortgage_limits.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدود التمويل العقاري'**
+  String get offer_mortgage_limits;
+
+  /// No description provided for @offer_mortgage_within_limits.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضمن حدود هذا البنك'**
+  String get offer_mortgage_within_limits;
+
+  /// No description provided for @offer_mortgage_outside_limits.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجاوز أحد حدود هذا البنك'**
+  String get offer_mortgage_outside_limits;
+
+  /// No description provided for @offer_mortgage_finance_to_value.
+  ///
+  /// In ar, this message translates to:
+  /// **'التمويل من قيمة الوحدة'**
+  String get offer_mortgage_finance_to_value;
+
+  /// No description provided for @offer_mortgage_installment_to_income.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسط التمويل العقاري من الدخل'**
+  String get offer_mortgage_installment_to_income;
+
+  /// No description provided for @offer_mortgage_all_installments.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل الأقساط من الدخل'**
+  String get offer_mortgage_all_installments;
+
+  /// No description provided for @offer_mortgage_limit.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحد {limit}%'**
+  String offer_mortgage_limit(String limit);
+
+  /// No description provided for @offer_mortgage_unit_value.
+  ///
+  /// In ar, this message translates to:
+  /// **'قيمة الوحدة'**
+  String get offer_mortgage_unit_value;
+
+  /// No description provided for @offer_mortgage_highest_finance.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعلى تمويل حسب أرقامك'**
+  String get offer_mortgage_highest_finance;
+
+  /// No description provided for @offer_mortgage_finance_used.
+  ///
+  /// In ar, this message translates to:
+  /// **'التمويل في هذا العرض'**
+  String get offer_mortgage_finance_used;
+
+  /// No description provided for @offer_mortgage_income_counted.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدخل الشهري الذي يحتسبه البنك'**
+  String get offer_mortgage_income_counted;
+
+  /// No description provided for @offer_mortgage_installments_today.
+  ///
+  /// In ar, this message translates to:
+  /// **'أقساطك الحالية من الدخل'**
+  String get offer_mortgage_installments_today;
+
+  /// No description provided for @offer_mortgage_income_left.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتبقي من الدخل كل شهر'**
+  String get offer_mortgage_income_left;
+
   /// No description provided for @results_unavailable_no_max_for_answer.
   ///
   /// In ar, this message translates to:

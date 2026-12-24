@@ -31,6 +31,10 @@ mixin _$LoanSetupState {
   /// The chosen catalog name, or null before step 3 is answered / when the
   /// chosen basis offers none.
   String? get programKey => throw _privateConstructorUsedError;
+  /// A mortgage's "I have a unit" / "I need a unit" (`have` / `need`), or null
+  /// before it is picked. Recorded for the bank; changes no program and no
+  /// figure, so no other answer is cleared when it changes.
+  String? get situation => throw _privateConstructorUsedError;
   int get currentStep => throw _privateConstructorUsedError;
 
   /// One-shot: the page has everything it needs and should route on.
@@ -56,6 +60,7 @@ abstract class $LoanSetupStateCopyWith<$Res> {
       Failure? failure,
       IncomeType? incomeType,
       String? programKey,
+      String? situation,
       int currentStep,
       bool submitted});
 }
@@ -81,6 +86,7 @@ class _$LoanSetupStateCopyWithImpl<$Res, $Val extends LoanSetupState>
     Object? failure = freezed,
     Object? incomeType = freezed,
     Object? programKey = freezed,
+    Object? situation = freezed,
     Object? currentStep = null,
     Object? submitted = null,
   }) {
@@ -109,6 +115,10 @@ class _$LoanSetupStateCopyWithImpl<$Res, $Val extends LoanSetupState>
           ? _value.programKey
           : programKey // ignore: cast_nullable_to_non_nullable
               as String?,
+      situation: freezed == situation
+          ? _value.situation
+          : situation // ignore: cast_nullable_to_non_nullable
+              as String?,
       currentStep: null == currentStep
           ? _value.currentStep
           : currentStep // ignore: cast_nullable_to_non_nullable
@@ -136,6 +146,7 @@ abstract class _$$LoanSetupStateImplCopyWith<$Res>
       Failure? failure,
       IncomeType? incomeType,
       String? programKey,
+      String? situation,
       int currentStep,
       bool submitted});
 }
@@ -159,6 +170,7 @@ class __$$LoanSetupStateImplCopyWithImpl<$Res>
     Object? failure = freezed,
     Object? incomeType = freezed,
     Object? programKey = freezed,
+    Object? situation = freezed,
     Object? currentStep = null,
     Object? submitted = null,
   }) {
@@ -187,6 +199,10 @@ class __$$LoanSetupStateImplCopyWithImpl<$Res>
           ? _value.programKey
           : programKey // ignore: cast_nullable_to_non_nullable
               as String?,
+      situation: freezed == situation
+          ? _value.situation
+          : situation // ignore: cast_nullable_to_non_nullable
+              as String?,
       currentStep: null == currentStep
           ? _value.currentStep
           : currentStep // ignore: cast_nullable_to_non_nullable
@@ -209,6 +225,7 @@ class _$LoanSetupStateImpl extends _LoanSetupState {
       this.failure,
       this.incomeType,
       this.programKey,
+      this.situation,
       this.currentStep = 0,
       this.submitted = false})
       : super._();
@@ -236,6 +253,11 @@ class _$LoanSetupStateImpl extends _LoanSetupState {
   /// chosen basis offers none.
   @override
   final String? programKey;
+  /// A mortgage's "I have a unit" / "I need a unit" (`have` / `need`), or null
+  /// before it is picked. Recorded for the bank; changes no program and no
+  /// figure, so no other answer is cleared when it changes.
+  @override
+  final String? situation;
   @override
   @JsonKey()
   final int currentStep;
@@ -247,7 +269,7 @@ class _$LoanSetupStateImpl extends _LoanSetupState {
 
   @override
   String toString() {
-    return 'LoanSetupState(category: $category, options: $options, status: $status, failure: $failure, incomeType: $incomeType, programKey: $programKey, currentStep: $currentStep, submitted: $submitted)';
+    return 'LoanSetupState(category: $category, options: $options, status: $status, failure: $failure, incomeType: $incomeType, programKey: $programKey, situation: $situation, currentStep: $currentStep, submitted: $submitted)';
   }
 
   @override
@@ -264,6 +286,8 @@ class _$LoanSetupStateImpl extends _LoanSetupState {
                 other.incomeType == incomeType) &&
             (identical(other.programKey, programKey) ||
                 other.programKey == programKey) &&
+            (identical(other.situation, situation) ||
+                other.situation == situation) &&
             (identical(other.currentStep, currentStep) ||
                 other.currentStep == currentStep) &&
             (identical(other.submitted, submitted) ||
@@ -272,7 +296,7 @@ class _$LoanSetupStateImpl extends _LoanSetupState {
 
   @override
   int get hashCode => Object.hash(runtimeType, category, options, status,
-      failure, incomeType, programKey, currentStep, submitted);
+      failure, incomeType, programKey, situation, currentStep, submitted);
 
   /// Create a copy of LoanSetupState
   /// with the given fields replaced by the non-null parameter values.
@@ -292,6 +316,7 @@ abstract class _LoanSetupState extends LoanSetupState {
       final Failure? failure,
       final IncomeType? incomeType,
       final String? programKey,
+      final String? situation,
       final int currentStep,
       final bool submitted}) = _$LoanSetupStateImpl;
   const _LoanSetupState._() : super._();
@@ -317,6 +342,11 @@ abstract class _LoanSetupState extends LoanSetupState {
   /// chosen basis offers none.
   @override
   String? get programKey;
+  /// A mortgage's "I have a unit" / "I need a unit" (`have` / `need`), or null
+  /// before it is picked. Recorded for the bank; changes no program and no
+  /// figure, so no other answer is cleared when it changes.
+  @override
+  String? get situation;
   @override
   int get currentStep;
 

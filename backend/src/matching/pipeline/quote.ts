@@ -45,14 +45,21 @@ import { applyIScoreFactor, iScoreOf, resolveIScoreFactor } from './iscore';
 import { calculateFees } from './fees';
 import { carInsuranceFor } from './car-insurance';
 import { calculateEffectiveLoanAmount, calculateMonthlyInstallment } from './pmt';
-import { calculateDbr, calculateMaxLoanFromDbr, resolveDbrCap } from './dbr';
+import {
+  calculateDbr,
+  calculateMaxLoanFromDbr,
+  installmentCapOf,
+  installmentPercentOf,
+  maxInstallmentAllowed,
+  resolveDbrCap,
+} from './dbr';
 import { rateBasisOf } from './rate-basis';
 import { ceilingToIncome } from './product-rule-ceiling';
 import { factsForProgram } from './bank-relationship';
 import { resolveFactGrid } from './fact-grid';
 import { resolveAdditionalIncome } from './additional-income';
 import { resolveMaxLoanByFact } from './max-loan-by-fact';
-import { ltvAmountFor, ltvByFactFor, ltvCeilingFor } from './ltv-ceiling';
+import { financedAssetPriceFor, ltvAmountFor, ltvByFactFor, ltvPercentOf } from './ltv-ceiling';
 import { applyMaxLoanAdjustments } from './max-loan-adjustments';
 import {
   answerEffectsForProgram,
@@ -112,6 +119,9 @@ export interface QuoteInput {
  */
 const BINDING_PRECEDENCE: Record<BindingConstraint, number> = {
   dbr_affordability: 6,
+  // v37.10.0 — with the debt-burden cut: both are the income saying "no more", and whichever
+  // bound is the one reported (`quoteProgram` step 6 notes exactly one of the two).
+  installment_cap: 6,
   // Above `program_max` and below the DBR shrink: a collateral ceiling is the more
   // specific of the two amount ceilings ("the program would lend more, this unit will
   // not carry more"), but if affordability then cut it further, that is the headline.
@@ -937,10 +947,13 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     // every other one. Listed with a stated reason, never filtered (A33).
     return { ok: false, unavailable: vehicleRefusal(ltvByFact.missingFactKeys) };
   }
+  // v37.10.0 — the price of what THIS program finances: the unit's value on a mortgage
+  // program, the car's price on every other (`financedAssetPriceFor`).
+  const assetPriceEGP = financedAssetPriceFor(program.productCategory, profile);
+  const ltvPercentApplied =
+    ltvByFact.kind === 'percent' ? ltvByFact.value : ltvPercentOf(program.loanLimits);
   const ltvCeilingEGP =
-    ltvByFact.kind === 'percent'
-      ? ltvAmountFor(ltvByFact.value, profile.carDetails)
-      : ltvCeilingFor(program.loanLimits, profile.carDetails);
+    ltvPercentApplied === null ? null : ltvAmountFor(ltvPercentApplied, assetPriceEGP);
   if (ltvCeilingEGP !== null && ltvCeilingEGP.lessThan(programMax)) {
     programMax = ltvCeilingEGP;
     noteConstraint('ltv_ceiling');
@@ -1123,8 +1136,13 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
       : 'program_default';
 
   const obligations = profile.obligations.existingMonthlyObligationsEGP;
-  const dbrAt = (installment: Decimal) =>
-    calculateDbr(
+  // v37.10.0 — the cap on THIS loan's instalment alone, beside the debt-burden cap on all of
+  // them together. `undefined` when the program states none, and then every line below reads
+  // exactly as it did before the field existed.
+  const installmentCap = installmentCapOf(program.eligibility?.installmentCapPercent);
+  const capArgs = installmentCap === undefined ? {} : { installmentCapPercent: installmentCap };
+  const dbrAt = (installment: Decimal) => {
+    const result = calculateDbr(
       {
         monthlyIncomeEGP: recognisedIncomeEGP,
         existingMonthlyObligationsEGP: obligations,
@@ -1132,6 +1150,12 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
       },
       dbrCapPercent,
     );
+    if (installmentCap === undefined || !result.withinCap) return result;
+    // Same rounding as the debt-burden figure (two decimals), so the two caps are compared on
+    // the same footing and the shrink loop below converges on both the same way.
+    const share = installmentPercentOf(installment, recognisedIncomeEGP);
+    return { ...result, withinCap: share !== null && share.lessThanOrEqualTo(installmentCap) };
+  };
 
   let priced = priceAt(cash);
   let dbr = dbrAt(priced.installment);
@@ -1149,6 +1173,7 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     tenorMonths,
     amountStepEGP,
     rateBasis,
+    ...capArgs,
   });
   const maxAffordableAmountEGP = uncappedMax.greaterThan(programMax)
     ? round2(programMax)
@@ -1173,10 +1198,12 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
   const dbrDisabled = (input.skipDbrCheck ?? false) || program.eligibility.skipDbrCheck === true;
 
   if (!dbr.withinCap && !dbrDisabled) {
-    const maxAffordableInstallment = recognisedIncomeEGP
-      .mul(dbrCapPercent)
-      .div(100)
-      .minus(obligations);
+    const maxAffordableInstallment = maxInstallmentAllowed({
+      monthlyIncomeEGP: recognisedIncomeEGP,
+      existingMonthlyObligationsEGP: obligations,
+      dbrCapPercent,
+      ...capArgs,
+    });
     if (maxAffordableInstallment.lessThanOrEqualTo(0)) {
       return {
         ok: false,
@@ -1193,6 +1220,7 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
       applicantRequestedEGP: cash,
       amountStepEGP,
       rateBasis,
+      ...capArgs,
     });
 
     for (let pass = 0; ; pass++) {
@@ -1223,7 +1251,15 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
       }
     }
 
-    noteConstraint('dbr_affordability');
+    // Which of the two allowances did the cutting: the one that is lower. Equal → the
+    // debt-burden cap, the older and broader statement of the two.
+    const byInstallmentOnly =
+      installmentCap !== undefined &&
+      recognisedIncomeEGP
+        .mul(installmentCap)
+        .div(100)
+        .lessThan(recognisedIncomeEGP.mul(dbrCapPercent).div(100).minus(obligations));
+    noteConstraint(byInstallmentOnly ? 'installment_cap' : 'dbr_affordability');
   }
 
   // ── 7. Assemble ─────────────────────────────────────────────────────────
@@ -1233,6 +1269,7 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
   const cashToCustomerEGP = round2(offeredAmountEGP.minus(totalFeesEGP));
   const monthlyInstallmentEGP = round2(priced.installment);
   const totalPayableEGP = round2(monthlyInstallmentEGP.mul(tenorMonths));
+  const installmentPercent = installmentPercentOf(monthlyInstallmentEGP, recognisedIncomeEGP);
 
   return {
     ok: true,
@@ -1259,6 +1296,18 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
       // table cannot be re-read later (Principle I / A6).
       ...(vehicleMaxMonths !== null ? { vehicleMaxTenorMonths: vehicleMaxMonths } : {}),
       ...(ltvCeilingEGP !== null ? { ltvCeilingEGP } : {}),
+      ...(ltvCeilingEGP !== null && ltvPercentApplied !== null
+        ? { ltvCeilingPercent: ltvPercentApplied }
+        : {}),
+      // v37.10.0 — this loan's instalment against the income, and the program's cap on it.
+      ...(installmentPercent !== null ? { installmentPercent } : {}),
+      ...(installmentCap !== undefined ? { installmentCapPercent: installmentCap } : {}),
+      // v37.10.1 — what the program finances and what the applicant already pays, as the
+      // two ratios above read them, so the offer can freeze them beside the ratios.
+      ...(assetPriceEGP !== undefined && assetPriceEGP.isFinite() && assetPriceEGP.greaterThan(0)
+        ? { assetPriceEGP }
+        : {}),
+      existingObligationsEGP: obligations,
       // What the customer puts in: the price they stated less the cash this offer pays out.
       // The cash leg is what reaches the dealer — fees are financed on top (see the header) —
       // and it is floored at zero rather than allowed negative, which an offer above the
