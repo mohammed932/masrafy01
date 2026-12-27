@@ -178,7 +178,7 @@ abstract class MasrafyAppBar extends StatelessWidget implements PreferredSizeWid
                           style: MasrafyTextTheme.of(ctx)
                               .bodyLarge
                               .semiBold()
-                              .copyWith(color: colors.primary.main),
+                              .copyWith(color: colors.primary.text),
                         ),
                       ),
                     ],

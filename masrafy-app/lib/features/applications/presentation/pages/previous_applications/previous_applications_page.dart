@@ -41,13 +41,15 @@ class _PreviousApplicationsView extends StatelessWidget {
               title: l.previous_applications_title,
               onBack: () => context.router.maybePop(),
             ),
-            Gap(17.h),
+            Gap(10.h),
             Expanded(
               child: BlocBuilder<PreviousApplicationsCubit,
                   PreviousApplicationsState>(
                 builder: (ctx, state) {
                   final cubit = ctx.read<PreviousApplicationsCubit>();
-                  if (state.isLoading) return const _PreviousApplicationsShimmer();
+                  if (state.isLoading) {
+                    return const _PreviousApplicationsShimmer();
+                  }
                   if (state.isError) {
                     return MasrafyFetchErrorState(onRetry: cubit.load);
                   }
@@ -65,21 +67,25 @@ class _PreviousApplicationsView extends StatelessWidget {
                     padding: EdgeInsetsDirectional.symmetric(horizontal: 24.w),
                     child: Column(
                       children: [
-                        for (final app in state.applications) ...[
-                          PastApplicationCard(
-                            application: app,
-                            // Only the application id travels: the details
-                            // screen fetches the offer itself, so it never
-                            // renders the copy this list was drawn from (a bank
-                            // decision, a saved/unsaved toggle, or an erased
-                            // offer can land in between).
-                            onViewOffer: () => context.router.push(
-                              OfferDetailsRoute(
-                                applicationId: app.applicationId,
+                        for (var i = 0; i < state.applications.length; i++) ...[
+                          MasrafyStaggerIn(
+                            index: i < 6 ? i : 6,
+                            child: PastApplicationCard(
+                              application: state.applications[i],
+                              // Only the application id travels: the details
+                              // screen fetches the offer itself, so it never
+                              // renders the copy this list was drawn from (a bank
+                              // decision, a saved/unsaved toggle, or an erased
+                              // offer can land in between).
+                              onViewOffer: () => context.router.push(
+                                OfferDetailsRoute(
+                                  applicationId:
+                                      state.applications[i].applicationId,
+                                ),
                               ),
                             ),
                           ),
-                          Gap(25.h),
+                          Gap(14.h),
                         ],
                       ],
                     ),
@@ -108,7 +114,7 @@ class _PreviousApplicationsShimmer extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsetsDirectional.symmetric(horizontal: 24.w),
         itemCount: 3,
-        separatorBuilder: (_, __) => Gap(25.h),
+        separatorBuilder: (_, __) => Gap(14.h),
         itemBuilder: (_, __) => Container(
           padding: EdgeInsetsDirectional.all(17.r),
           decoration: BoxDecoration(
@@ -117,7 +123,7 @@ class _PreviousApplicationsShimmer extends StatelessWidget {
             // the inner placeholders. Border + boxes only → reads as a card
             // outline loading its content.
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(18.r),
+            borderRadius: BorderRadius.circular(24.r),
             border: Border.all(color: colors.border.secondary),
           ),
           child: Column(

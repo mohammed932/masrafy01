@@ -44,8 +44,17 @@ class LoanSetupCubit extends Cubit<LoanSetupState> {
   Future<void> retry() => _fetch(state.category);
 
   Future<void> _fetch(LoanCategory category) async {
+    // A business loan reads no programs: it is a request for a call
+    // (v37.11.0), and the step has nothing to wait for.
+    if (category == LoanCategory.business) {
+      emit(state.copyWith(status: RequestState.loaded, failure: null));
+      return;
+    }
     emit(state.copyWith(status: RequestState.loading, failure: null));
     final result = await _useCase.forCategory(category);
+    // The customer changed category while this read was out: its answer
+    // belongs to a list no longer on screen.
+    if (state.category != category) return;
     result.fold(
       (failure) =>
           emit(state.copyWith(status: RequestState.error, failure: failure)),
@@ -68,6 +77,7 @@ class LoanSetupCubit extends Cubit<LoanSetupState> {
       category: category,
       incomeType: null,
       programKey: null,
+      situation: null,
       options: null,
     ));
     await _fetch(category);
@@ -81,7 +91,12 @@ class LoanSetupCubit extends Cubit<LoanSetupState> {
     emit(state.copyWith(incomeType: incomeType, programKey: null));
   }
 
-  /// Pick a catalog program name on step 3.
+  /// Pick a mortgage's situation (`have` / `need`). Clears nothing — it is
+  /// recorded, and no later list depends on it.
+  void selectSituation(String situation) =>
+      emit(state.copyWith(situation: situation));
+
+  /// Pick a catalog program name on the last step.
   void selectProgram(String programKey) =>
       emit(state.copyWith(programKey: programKey));
 

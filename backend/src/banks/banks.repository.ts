@@ -106,6 +106,7 @@ export class BanksRepository {
         programType: true,
         active: true,
         isShariaCompliant: true,
+        carCondition: true,
         version: true,
         pricing: true,
         loanLimits: true,

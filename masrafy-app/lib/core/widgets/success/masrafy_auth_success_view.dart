@@ -3,8 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
-import 'package:app/core/utils/masrafy_assets.dart';
 import 'package:app/core/widgets/buttons/masrafy_primary_button.dart';
+import 'package:app/core/widgets/common/masrafy_logo.dart';
 import 'package:app/core/widgets/icons/masrafy_success_check_icon.dart';
 
 /// Shared "operation completed" template used by every post-action
@@ -92,20 +92,5 @@ class MasrafyAuthSuccessView extends StatelessWidget {
 
 class _Logo extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final img = Image.asset(MasrafyAssets.masrafyLogo, height: 48.h);
-    if (!isDark) return Center(child: img);
-    return Center(
-      child: ColorFiltered(
-        colorFilter: const ColorFilter.matrix([
-          -1, 0, 0, 0, 255,
-          0, -1, 0, 0, 255,
-          0, 0, -1, 0, 255,
-          0, 0, 0, 1, 0,
-        ]),
-        child: img,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Center(child: MasrafyLogo(size: 48.r));
 }

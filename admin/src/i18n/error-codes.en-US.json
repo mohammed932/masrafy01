@@ -173,6 +173,7 @@
   "SUPPORT_REQUEST_NOT_FOUND": "Support request not found.",
   "SUPPORT_REQUEST_ALREADY_RESOLVED": "This support request is already resolved.",
   "SUPPORT_CONFIG_NOT_FOUND": "Support settings have not been configured yet.",
+  "BUSINESS_LEAD_NOT_FOUND": "This business lead no longer exists.",
   "ONBOARDING_SCREEN_NOT_FOUND": "Onboarding screen not found.",
   "ONBOARDING_ORDER_DUPLICATE": "Another onboarding screen already uses this position.",
   "TELEMETRY_EVENT_NOT_ALLOWED": "This telemetry event name is not allowed.",
@@ -203,6 +204,7 @@
   "PRODUCT_BLUEPRINT_UNKNOWN": "There is no ready-made product by that name. Reload the page and try again.",
   "PRODUCT_TEMPLATE_INVALID": "This form can't be turned into a calculation yet: {reason}",
   "PRODUCT_TEMPLATE_ORPHANS_FIGURES": "Saving this would throw away figures {count} bank program(s) have already entered. Clear them first, or leave this part of the calculation in place.",
+  "PRODUCT_TEMPLATE_REDEFINES_FIGURES": "Saving this would make figures {count} bank program(s) have already entered count for a different calculation — usually because a way was removed from the middle, so the ways after it moved up. Remove the last way instead, or clear those figures first.",
   "PRODUCT_TEMPLATE_NOT_EDITABLE": "This product's calculation was built step by step, so there is no form to edit. Start again from a shape to get one.",
   "PRODUCT_RULE_GATE_FAILED": "This program has a condition your answers don't meet, so no figures can be shown.",
   "GATE_DOWN_PAYMENT_BELOW_MIN": "The amount you've already paid is below this bank's minimum for this program.",
@@ -216,7 +218,8 @@
   "GATE_LOAN_TOO_NEW": "This bank needs the loan you already have to be further through its term.",
   "GATE_NOT_MET": "One of this program's conditions isn't met by your answers.",
   "SURROGATE_PRODUCT_REQUIRED": "Pick the surrogate product this name works its income out from. A program sold without a payslip has to say what the bank reads instead.",
-  "SURROGATE_PRODUCT_IN_USE": "{count} program name(s) still take their calculation from this surrogate product. Move them to another one first, then retire it.",
+  "SURROGATE_PRODUCT_IN_USE": "{count} program name(s) or bank program(s) still use this product. Move them to another product first, then delete it — or switch it off instead.",
+  "SURROGATE_PRODUCT_NOT_READY": "This product can't go live yet: give it a calculation and at least one question first.",
   "PROGRAM_NAME_RULE_LINKED": "This name takes its calculation from a surrogate product, so it cannot be edited here. Edit the product instead — the change reaches every name linked to it.",
   "SURROGATE_PRODUCT_CAP_ONLY": "That product only asks a question — it works out no income, so a program name cannot take its calculation from it. Each bank states its own maximum for the answer on its own program.",
   "SURROGATE_PRODUCT_NO_CAP": "This product states no maximum-loan grid, so there are no default amounts to set. The grid comes from the product library.",
@@ -236,5 +239,11 @@
   "PRODUCT_ASK_READ_BY_OWN_RULE": "This product’s own calculation still reads that answer. Take it out of the calculation first, then stop reading the question.",
   "NO_RATE_FOR_ANSWER": "This bank states no rate for that combination of down payment, term and insurance, so no figures can be shown.",
   "VEHICLE_NOT_ELIGIBLE": "This bank does not finance a car of that model year, origin, or at that down payment.",
-  "FACT_GRID_INVALID": "This program’s rate grid cannot be saved as it stands — check that every axis names a question the applicant is asked, that each cell fills one box per axis, and that every figure is set."
+  "FACT_GRID_INVALID": "This program’s rate grid cannot be saved as it stands — check that every axis names a question the applicant is asked, that each cell fills one box per axis, and that every figure is set.",
+  "METHOD_TEMPLATE_NOT_FOUND": "That ready method doesn't exist any more. It may have been deleted.",
+  "METHOD_TEMPLATE_NAME_TAKEN": "Another ready method already has that name. Pick a different name.",
+  "METHOD_TEMPLATE_IN_USE": "{count} product(s) use this ready method: {products}. Unlink it on those products first.",
+  "QUESTION_FACT_ALREADY_LINKED": "This question already answers the figure “{factKey}”. A question answers one figure — unlink it first, or work with that one.",
+  "SURROGATE_FACT_SHAPE_MISMATCH": "The figure “{factKey}” is already read by bank tables that this question's answers cannot fill. Linking it would make those tables miss.",
+  "LOAN_ENGINE_RULE_INVALID": "This rule can't be saved as written. Check the highlighted row and try again."
 }

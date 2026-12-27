@@ -76,9 +76,14 @@ import 'package:app/features/offers/presentation/pages/offer_details/cubit/appli
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/national_id_status/national_id_status_cubit.dart';
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/save_offer/save_offer_cubit.dart';
 import 'package:app/features/offers/presentation/pages/offer_details/cubit/select_offer/select_offer_cubit.dart';
-import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit_contact/profile_edit_contact_cubit.dart';
-import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit_personal/profile_edit_personal_cubit.dart';
+import 'package:app/features/offers/presentation/pages/offer_documents/cubit/offer_documents/offer_documents_cubit.dart';
+import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit/profile_edit_cubit.dart';
 import 'package:app/features/splash/presentation/pages/splash/cubit/splash/splash_cubit.dart';
+import 'package:app/features/business_lead/data/datasources/business_lead_remote_datasource.dart';
+import 'package:app/features/business_lead/data/repositories/business_lead_repository_impl.dart';
+import 'package:app/features/business_lead/domain/repositories/business_lead_repository.dart';
+import 'package:app/features/business_lead/domain/usecases/business_lead_usecase.dart';
+import 'package:app/features/business_lead/presentation/pages/business_lead/cubit/business_lead/business_lead_cubit.dart';
 import 'package:app/features/account/presentation/pages/settings_security/cubit/settings_security/settings_security_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
@@ -249,9 +254,23 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
   );
   getIt.registerFactory(() => LoanSetupCubit(getIt<ProgramOptionsUseCase>()));
 
+  // business lead — a business loan is a request for a call, not a quote
+  // (v37.11.0): activity → yearly revenues → contact, read from and sent to
+  // `/v1/business-leads`. Screen-scoped cubit (Principle XXXI).
+  getIt.registerLazySingleton(
+    () => BusinessLeadRemoteDataSource(getIt<BaseNetwork>()),
+  );
+  getIt.registerLazySingleton<BusinessLeadRepository>(
+    () => BusinessLeadRepositoryImpl(getIt<BusinessLeadRemoteDataSource>()),
+  );
+  getIt.registerLazySingleton(
+    () => BusinessLeadUseCase(getIt<BusinessLeadRepository>()),
+  );
+  getIt.registerFactory(() => BusinessLeadCubit(getIt<BusinessLeadUseCase>()));
+
   // questionnaire — personal + mortgage + car are backend-driven via the generic
-  // dynamic renderer (QuestionnaireCubit fetches the published snapshot); only
-  // business still uses its bespoke static-lookup cubit until migrated.
+  // dynamic renderer (QuestionnaireCubit fetches the published snapshot);
+  // business has no questionnaire — it is the lead form above.
   // Screen-scoped cubits (Principle XXXI).
   getIt.registerLazySingleton(
     () => QuestionnaireRemoteDataSource(getIt<BaseNetwork>()),
@@ -290,16 +309,16 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
     () => ProfileUseCase(getIt<ProfileRepository>()),
   );
   getIt.registerFactory(
-    () => ProfileCubit(getIt<ProfileUseCase>(), getIt<CustomerPhotoStore>()),
+    () => ProfileCubit(
+      getIt<ProfileUseCase>(),
+      getIt<CustomerAuthUseCase>(),
+      getIt<CustomerPhotoStore>(),
+    ),
   );
-  getIt.registerFactory(() => ProfileEditPersonalCubit(
+  getIt.registerFactory(() => ProfileEditCubit(
         getIt<CustomerAuthUseCase>(),
         getIt<ProfileUseCase>(),
         getIt<CustomerPhotoStore>(),
-      ));
-  getIt.registerFactory(() => ProfileEditContactCubit(
-        getIt<ProfileUseCase>(),
-        getIt<PlatformEnumerationsUseCase>(),
       ));
 
   // saved offers — list + save + unsave (backend-wired). Screen-scoped cubits.
@@ -349,6 +368,14 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
   );
   getIt.registerFactory(() => MatchingResultsCubit(getIt<MatchingUseCase>()));
   getIt.registerFactory(() => SelectOfferCubit(getIt<MatchingUseCase>()));
+  // The bank's documents for a chosen offer, uploaded against the application
+  // before select-offer sends it; labels from the required-document registry.
+  getIt.registerFactory(
+    () => OfferDocumentsCubit(
+      getIt<ApplicationsUseCase>(),
+      getIt<PlatformEnumerationsUseCase>(),
+    ),
+  );
   // Offer-details pre-check for the select-offer document gate (v9.1.0) —
   // reads the customer's own document status, hence the auth usecase.
   getIt.registerFactory(

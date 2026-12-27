@@ -11,6 +11,7 @@ import 'package:app/core/widgets/common/masrafy_app_bottom_nav.dart';
 import 'package:app/core/widgets/common/masrafy_shell_nav_bar.dart';
 import 'package:app/core/widgets/common/masrafy_back_title_header.dart';
 import 'package:app/core/widgets/common/masrafy_empty_state.dart';
+import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/core/widgets/shimmers/masrafy_shimmer.dart';
 import 'package:app/core/widgets/shimmers/masrafy_shimmer_box.dart';
 import 'package:app/l10n/generated/app_localizations.dart';

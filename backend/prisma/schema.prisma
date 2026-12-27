@@ -130,6 +130,10 @@ enum AuditEventType {
   CUSTOMER_REACTIVATED
   // Admin revealed a customer PII document binary (National ID). Principle VI.
   CUSTOMER_DOCUMENT_REVEALED
+  // v37.11.0 — business-loan leads (no PII in the payload: ids, keys and the size only).
+  BUSINESS_LEAD_CREATED
+  BUSINESS_LEAD_STATUS_CHANGED
+  BUSINESS_LEAD_DELETED
   // --- RETIRED: no writer remains. Kept because `audit_event` rows are
   // append-only (Principle VI) and a Postgres enum value cannot be dropped in
   // place without recreating the type. Do not emit these.
@@ -315,6 +319,11 @@ model BankProgram {
   operatorNotes     String?         @db.VarChar(4000)
   operatorTips      String[]        @db.VarChar(500)
   requiredDocuments String[]        @db.VarChar(80)
+  /// `required_document` keys the bank ACCEPTS but does not insist on (v37.6.0): the app lists
+  /// them marked "Optional" and sends the application without them. Never shares a key with
+  /// `requiredDocuments` (the service drops an overlap; required wins). Not counted by the
+  /// `fastest_approval` "fewest documents" sort — that counts what the customer MUST hand over.
+  optionalDocuments String[]        @default([])
 
   // JSONB sub-configurations (research.md R1). Hydrated to typed values in repo layer.
   tenor               Json
@@ -339,6 +348,29 @@ model BankProgram {
   /// the tables, it selects whose apply. A stated grid on the program still wins slot by
   /// slot, so "took the product's plans and typed my own rate" is expressible.
   plansSource String? @db.VarChar(16)
+  /// v37.8.0 — whose DEBT-BURDEN caps this program holds: `'catalog'` = a mirror of the
+  /// program catalog's (the surrogate product's `dbrDefaults` when the name sells one, else
+  /// the program name's own), `'own'` / NULL = this bank's override.
+  ///
+  /// A MIRROR, written through, not inherited at quote time: `eligibility.dbrCapPercent` and
+  /// `dbrCapPercentByEmploymentType` always hold the figures the engine reads, and a save of
+  /// the catalog figures rewrites them on every program marked `'catalog'`. So the engine, the
+  /// snapshot mapper and every reader of `eligibility` stay unchanged. NULL on every program
+  /// written before v37.8.0, which keeps each one on the figures it already quotes.
+  dbrSource String? @db.VarChar(8)
+  /// v37.1.0 — a car program finances `new` cars, `used` cars or `any`; null off a car program.
+  carCondition String? @db.VarChar(8)
+  /// v36.4.0 — the bank's CASES: `[{ id, allOf: [{ factKey, key }], effects, refuse? }]`,
+  /// first match wins (`program-cases.ts`). NULL = none.
+  cases       Json?
+
+  /// Feature 013 — program-level ELIGIBILITY CONDITIONS on the applicant's answers. NULL or
+  /// `[]` = none. `[{ id, anyOf: [{ factKey, key }], reasonCode }]`: every condition must
+  /// pass, a condition passes when ANY of its criteria matches (`key` is a `FactGridKey`, the
+  /// predicate every fact table uses). Evaluated in `quoteProgram`; a failure is a STATED
+  /// refusal (`PRODUCT_RULE_GATE_FAILED` + `gateReasonCode`), never a hidden program
+  /// (Principle V). A condition never reads an engine input (A33).
+  conditions Json?
 
   /// Feature 011 — sparse map of config dot-path → 'team_estimated'
   /// (`{"pricing.baseRatePercent": "team_estimated"}`).
@@ -531,6 +563,10 @@ model BankOffer {
   /// comes from `MATCHING_ENGINE_VERSION` in `src/matching/types.ts`.
   engineVersion           String   @db.VarChar(32)
   requiredDocuments       String[] @db.VarChar(80)
+  /// The program's optional documents, frozen with the offer like `requiredDocuments`
+  /// (Principle I / A6). `[]` on every offer made before v37.6.0 — which is what those offers
+  /// meant: every document their bank listed was required.
+  optionalDocuments       String[] @default([])
   matchReasons            String[] @db.VarChar(80)
   cascadeTrace            Json
   qualitativeReviewBadge  Boolean  @default(false)
@@ -628,6 +664,28 @@ model BankOffer {
   /// column. Absent is NOT zero: a zero ceiling would say the bank finances this car for no
   /// time at all.
   vehicleMaxTenorMonths Int?
+  /// v37.10.0 — the share of the asset's price the program financed against (the unit's value on
+  /// a mortgage, the car's price otherwise), when a financed share applied. Frozen so a surface
+  /// can say "at most 80% of the unit's value" after the program changes (Principle I / A6).
+  /// `null` when none applied, and on every offer written before the column.
+  ltvCeilingPercent     Decimal?  @db.Decimal(7, 4)
+  /// v37.10.0 — this loan's instalment as a percentage of the income the quote ran on: the
+  /// "this instalment" half of the pair `dbrPercent` is the "all instalments" half of.
+  installmentPercent    Decimal?  @db.Decimal(6, 2)
+  /// v37.10.0 — the program's cap on that share (`eligibility.installmentCapPercent`), when it
+  /// states one. `null` = no such cap, and on every offer written before the column.
+  installmentCapPercent Decimal?  @db.Decimal(7, 4)
+  /// v37.10.1 — the price of what the program finances, as the applicant stated it: the unit's
+  /// value on a mortgage, the car's price otherwise. Frozen so a mortgage offer can say what share
+  /// of the unit it finances (offer ÷ this) beside the bank's limit on that share. `null` when no
+  /// price was stated, and on every offer written before the column.
+  assetPriceEGP          Decimal? @db.Decimal(13, 2)
+  /// v37.10.1 — the monthly income `dbrPercent` and `installmentPercent` were measured on, and
+  /// the monthly instalments the applicant already pays that `dbrPercent` counted. Frozen so the
+  /// offer can say what income is left each month (income − existing − this instalment) without
+  /// re-deriving it from rounded percentages. `null` on every offer written before the columns.
+  recognisedIncomeEGP    Decimal? @db.Decimal(13, 2)
+  existingObligationsEGP Decimal? @db.Decimal(13, 2)
   createdAt             DateTime  @default(now()) @db.Timestamptz(6)
   erasedAt              DateTime? @db.Timestamptz(6)
 
@@ -876,6 +934,16 @@ model PlatformEnumeration {
   /// hand edit is how a screen ends up describing a calculation that is not the one
   /// running.
   templateSpec        Json?
+  /// `surrogate_product` ONLY (v33.1.0) — a CAP-ONLY product: it works out no income; it asks
+  /// one answer each bank caps its own maximum by (`loanLimits.maxLoanByFact`). Stored so a
+  /// product an operator creates can be one; the two seeded ones are also recognised by
+  /// their blueprint key (`isCapOnlyProductKey`), so a fresh install needs no backfill.
+  capOnly             Boolean   @default(false)
+  /// `surrogate_product` only (v36.5.0) — the loan type the product is FOR, picked when it is
+  /// made. A label, never a restriction: any loan type may still sell it (constitution
+  /// v16/v35). It decides what the product page shows (a car product's Bank defaults) and
+  /// where the catalog files it. NULL = not said yet (a product made before the field).
+  productLoanCategory LoanCategory?
   /// `surrogate_product` ONLY — the AMOUNTS every new bank program starts its
   /// maximum-loan grid from. Shape: `{ "rows": MaxLoanByFactRow[] }`.
   ///
@@ -902,6 +970,21 @@ model PlatformEnumeration {
   /// the grid's rows in place and every box empty. That is the state every product
   /// ships in.
   capDefaults         Json?
+  /// The program catalog's DEBT-BURDEN caps: on a `surrogate_product` row, the caps of every
+  /// name selling it; on a `program_name` row (v37.8.0), the name's own — read only while the
+  /// name sells no product. Shape: `{ "dbrCapPercent"?: string,
+  /// "dbrCapPercentByEmploymentType"?: { salaried?, self_employed?, retired?: string } }` —
+  /// the bank program's own `eligibility` field names, so the mirror is a plain assignment.
+  ///
+  /// MIRRORED, not inherited at quote time (v37.8.0; copied once at create before it). A bank
+  /// program marked `dbrSource = 'catalog'` holds these figures in its own `eligibility`, and
+  /// a save here rewrites them on every such program in the same transaction — so a change
+  /// here MOVES the live quotes of those programs. A program on `'own'` (every program written
+  /// before v37.8.0) keeps its figures and is never written from here.
+  ///
+  /// The flat cap is REQUIRED on every write (neither page saves without it); the
+  /// per-applicant caps are optional. NULL = never stated, and no program can follow it.
+  dbrDefaults         Json?
   /// `surrogate_product` ONLY — the loan duration every bank program selling this
   /// product falls back to. Shape: `{ "minMonths": number, "maxMonths": number }`.
   ///
@@ -1058,6 +1141,12 @@ model PlatformEnumeration {
   /// the direction `surrogateProductKey` cannot express: it is one column, and a fact
   /// is legitimately read by several products.
   askedByProducts   SurrogateProductAsk[]             @relation("SurrogateFactAskedBy")
+  /// `surrogate_product` rows: the product's OWN groups — which class each value sits in for
+  /// this product's programs only (v36.1.0). A value with no row here reads its shared
+  /// `parentKey`.
+  ownParentKeys     SurrogateProductParentKey[]       @relation("ProductOwnParentKeys")
+  /// Value rows: the products that file this value in a class of their own.
+  productParentKeys SurrogateProductParentKey[]       @relation("ParentKeyOfValue")
   /// `program_name` only: questions THIS name asks because the operator ticked them.
   questionAdditions ProgramNameQuestionAddition[]     @relation("ProgramNameQuestionAdditions")
   /// `program_name` only: where THIS name asks each question, per loan type (v32.0.0).
@@ -1317,6 +1406,29 @@ model SurrogateProductAsk {
   @@map("surrogate_product_ask")
 }
 
+/// One value's class FOR ONE PRODUCT (v36.1.0) — groups per product: the doctors' product may
+/// put Giza in tier 1 while another product keeps it in tier 2. Overrides the value's shared
+/// `platform_enumeration.parentKey` for the programs sold from that product only; a value
+/// with no row here keeps the shared class. Engine reads it through the program's product
+/// (`program_name.surrogateProductKey`).
+model SurrogateProductParentKey {
+  /// `platform_enumeration.id` of the `surrogate_product` row.
+  productId String   @db.VarChar(30)
+  /// `platform_enumeration.id` of the value (a governorate, a compound…).
+  valueId   String   @db.VarChar(30)
+  /// The class key the value sits in for this product — a row of the value's parent kind.
+  parentKey String   @db.VarChar(64)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  updatedBy String?  @db.VarChar(30)
+
+  product PlatformEnumeration @relation("ProductOwnParentKeys", fields: [productId], references: [id], onDelete: Cascade)
+  value   PlatformEnumeration @relation("ParentKeyOfValue", fields: [valueId], references: [id], onDelete: Cascade)
+
+  @@id([productId, valueId], name: "pk_surrogate_product_parent_key")
+  @@index([valueId], name: "idx_surrogate_product_parent_key_value")
+  @@map("surrogate_product_parent_key")
+}
+
 /// Who put an ask on a product. `blueprint` is the predefined library's own statement of
 /// what its product reads and is re-asserted by `npm run seed:blueprints`; `operator` is
 /// a pick made on the product's screen. Either can be removed there — a `blueprint` ask
@@ -1389,6 +1501,7 @@ model CustomerAccount {
   uploadedDocuments Document[]             @relation("DocumentCustomerUploader")
   idDocuments       Document[]             @relation("DocumentCustomerOwner")
   supportRequests   SupportRequest[]       @relation("SupportRequestCustomer")
+  businessLeads     BusinessLead[]         @relation("BusinessLeadCustomer")
   providers         CustomerProvider[]
   passwordResets    PasswordResetToken[]
   questionnaires    QuestionnaireAnswer[]
@@ -1566,6 +1679,60 @@ model SupportRequest {
   @@index([assignedStaffId, status], name: "idx_support_request_agent_status")
   @@index([applicationId], name: "idx_support_request_application")
   @@map("support_request")
+}
+
+// -----------------------------------------------------------------------------
+// BusinessLead (v37.11.0) — the business-loan request form.
+// -----------------------------------------------------------------------------
+
+/// Where the team is with a business lead. Set by staff; a new lead starts `new`.
+enum BusinessLeadStatus {
+  new
+  contacted
+  closed
+}
+
+/// A business-loan LEAD: what a company told the app — its activity and its yearly revenues —
+/// and where the Masrafy team can reach it. NOT an application: a business loan is arranged by
+/// the team, so nothing is matched or quoted and no money figure is stored.
+///
+/// The two answers are frozen as they were shown (key + both labels): the lists are the
+/// operator's on Manage values (`business_activity`, `business_revenue`), and renaming a band
+/// later must not rewrite what this company said. `sizeKey` is the `business_size` the revenue
+/// band was filed under at that moment — worked out on the server, never asked of or shown to
+/// the customer.
+model BusinessLead {
+  id              String             @id @default(cuid()) @db.VarChar(30)
+  customerId      String?            @db.VarChar(30)
+  activityKey     String             @db.VarChar(64)
+  activityLabelEn String             @db.VarChar(160)
+  activityLabelAr String             @db.VarChar(160)
+  revenueKey      String             @db.VarChar(64)
+  revenueLabelEn  String             @db.VarChar(160)
+  revenueLabelAr  String             @db.VarChar(160)
+  sizeKey         String             @db.VarChar(64)
+  /// Digits with the country code (`2010…`), as typed or prefilled from the account.
+  phone           String             @db.VarChar(20)
+  /// "Your name or company" — optional.
+  contactName     String?            @db.VarChar(120)
+  /// `ar` | `en` — the language the form was filled in.
+  language        String             @db.VarChar(2)
+  /// Where the lead came from (`app`, or a campaign name).
+  source          String             @db.VarChar(40)
+  status          BusinessLeadStatus @default(new)
+  statusChangedAt DateTime?          @db.Timestamptz(6)
+  statusChangedBy String?            @db.VarChar(30)
+  createdAt       DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(6)
+
+  customer CustomerAccount? @relation("BusinessLeadCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)], name: "idx_business_lead_created")
+  @@index([sizeKey, createdAt(sort: Desc)], name: "idx_business_lead_size_created")
+  @@index([status, createdAt(sort: Desc)], name: "idx_business_lead_status_created")
+  @@index([activityKey], name: "idx_business_lead_activity")
+  @@index([customerId], name: "idx_business_lead_customer")
+  @@map("business_lead")
 }
 
 // -----------------------------------------------------------------------------
@@ -1839,4 +2006,32 @@ model ApplicationAnswer {
   @@unique([applicationId, questionId], name: "uniq_application_answer_app_question")
   @@index([applicationId], name: "idx_application_answer_application")
   @@map("application_answer")
+}
+
+/// A ready-made way of working out a product's amount (v37.0.0) — picked from a list on the
+/// product page and COPIED into the product, so editing or deleting one here never moves a
+/// live product. `seed` rows come from `METHOD_TEMPLATE_SEEDS` and are inserted only when
+/// their key is missing; a deleted one is tombstoned (`deletedAt`) so it is never put back.
+model MethodTemplate {
+  id         String    @id @default(cuid()) @db.VarChar(30)
+  key        String    @unique @db.VarChar(64)
+  labelEn    String    @db.VarChar(120)
+  labelAr    String    @db.VarChar(120)
+  /// The way itself: `TemplateMechanism` (kind, fact, column, own groups).
+  mechanism  Json
+  /// Default figures by column: `''` = the first column, else the column's branch key.
+  figures    Json      @default("{}")
+  /// Its own groups' members, per question: `{ fact: [{ valueId, code, group }] }`. Copied to
+  /// each linked product's own groups (`surrogate_product_parent_key`) on save.
+  placements Json      @default("{}")
+  /// `seed` | `operator`.
+  source     String    @db.VarChar(16)
+  sortOrder  Int       @default(0)
+  deletedAt  DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  updatedBy  String?   @db.VarChar(30)
+
+  @@index([deletedAt, sortOrder], name: "idx_method_template_live_order")
+  @@map("method_template")
 }

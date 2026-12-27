@@ -22,12 +22,15 @@
  * a Major's 30,000 assumed income would stop implying the 15,000 capacity §13.5 asserts.
  */
 
+import { CAE_EV, CAE_NEW, CAE_USED } from './car-card-grids';
 import { PRODUCT_RULE_STRATEGY } from '@/matching/types';
 import type { CreateBankProgramDto } from '../dto/create-bank-program.dto';
 import type { FactGridDto } from '../dto/sub-configs/fact-grid.dto';
 import type { EstimatedPaths } from './sheet-figures';
+import type { ProgramCondition } from '@/matching/pipeline/program-conditions';
 import { ABK_PRACTICE_EDGES, DOWN_PAYMENT_EDGES, dpBand } from './sheet-figures';
 import { CAR_BUYERS_PROGRAMS } from './car-buyers-programs';
+import { ADIB_PROGRAMS } from './adib-programs';
 
 export interface ProgramSpec {
   /**
@@ -43,6 +46,12 @@ export interface ProgramSpec {
   sheet: string;
   dto: CreateBankProgramDto;
   estimated: EstimatedPaths;
+  /**
+   * The bank's eligibility conditions (Loan Engine, feature 013), in the stored shape. Not part
+   * of the save DTO — the program form never writes them — so the command writes them on their
+   * own after the program, and only when they differ. Absent = the seed leaves them alone.
+   */
+  conditions?: readonly ProgramCondition[];
 }
 
 const ABK = 'ABK Egypt';
@@ -108,6 +117,8 @@ interface Input {
   friendlyName: string;
   friendlyNameAr: string;
   programNameKey: string;
+  /** v37.1.0 — car programs: `new` / `used` / `any` (absent = any). */
+  carCondition?: 'new' | 'used' | 'any';
   programType: 'income_proof' | 'income_surrogate';
   sheet: string;
   notes: string[];
@@ -215,6 +226,8 @@ interface Input {
     capPercentOfBasic?: string;
   };
   estimated?: EstimatedPaths;
+  /** Loan Engine conditions, stored shape — see `ProgramSpec.conditions`. */
+  conditions?: readonly ProgramCondition[];
 }
 
 /**
@@ -233,6 +246,7 @@ function program(input: Input): ProgramSpec {
     friendlyName: input.friendlyName,
     friendlyNameAr: input.friendlyNameAr,
     programNameKey: input.programNameKey,
+    ...(input.productCategory === 'car' ? { carCondition: input.carCondition ?? 'any' } : {}),
     programType: input.programType,
     productCategory: input.productCategory ?? 'personal',
     isShariaCompliant: false,
@@ -241,7 +255,11 @@ function program(input: Input): ProgramSpec {
     ...(input.plansSource ? { plansSource: input.plansSource } : {}),
     operatorNotes: [`Figures transcribed from ${input.sheet}.`, ...input.notes].join('\n'),
     ...(input.tips ? { operatorTips: input.tips } : {}),
-    requiredDocuments: input.requiredDocuments ?? ['national_id', 'utility_bill'],
+    requiredDocuments: input.requiredDocuments ?? [
+      'NATIONAL_ID_FRONT',
+      'NATIONAL_ID_BACK',
+      'utility_bill',
+    ],
     // An EMPTY object when the spec states no months: `tenor` is a required column, and the
     // two months inside it are what is optional. That is the shape that means "read the
     // product's", and the one the wizard posts when an operator picks the same thing.
@@ -360,6 +378,7 @@ function program(input: Input): ProgramSpec {
     sheet: input.sheet,
     dto,
     estimated: input.estimated ?? [],
+    ...(input.conditions !== undefined ? { conditions: input.conditions } : {}),
   };
 }
 
@@ -424,6 +443,11 @@ function banded(
  */
 const CAE_RATE = '19';
 const CAE_ADMIN_FEE = '1';
+/** The card's rate on every deposit band is the same placeholder as the base rate (v37.0.0). */
+const caeEstimated = (grids: { rateByFact?: { cells: readonly unknown[] } }): EstimatedPaths => [
+  ...CAE_ESTIMATED,
+  ...Array.from({ length: grids.rateByFact?.cells.length ?? 0 }, (_, i) => `pricing.rateByFact.cells.${i}.value`),
+];
 const CAE_ESTIMATED: EstimatedPaths = [
   'pricing.baseRatePercent',
   'pricing.rateByTransferType.none.value',
@@ -458,20 +482,16 @@ const CAE_ESTIMATED: EstimatedPaths = [
  * claims it: the eleven origins below are the two rows the question can actually answer.
  */
 const CAE_MAX_LOAN_BY_ORIGIN = {
-  factKey: 'car_origin',
+  // v37.0.0: keyed by the car's CATEGORY (the applicant answers it) — the guide's European,
+  // Japanese & Korean 7 MEGP, everything else 4 MEGP.
+  factKey: 'car_category',
   onNoMatch: 'reject' as const,
   rows: [
-    { rowKey: 'germany', maxAmountEGP: '7000000' },
-    { rowKey: 'japan', maxAmountEGP: '7000000' },
-    { rowKey: 'korea', maxAmountEGP: '7000000' },
-    { rowKey: 'france', maxAmountEGP: '7000000' },
-    { rowKey: 'italy', maxAmountEGP: '7000000' },
-    { rowKey: 'spain', maxAmountEGP: '7000000' },
-    { rowKey: 'czechia', maxAmountEGP: '7000000' },
-    { rowKey: 'usa', maxAmountEGP: '4000000' },
-    { rowKey: 'china', maxAmountEGP: '4000000' },
-    { rowKey: 'egypt', maxAmountEGP: '4000000' },
-    { rowKey: 'other_origin', maxAmountEGP: '4000000' },
+    { rowKey: 'european', maxAmountEGP: '7000000' },
+    { rowKey: 'japanese', maxAmountEGP: '7000000' },
+    { rowKey: 'korean', maxAmountEGP: '7000000' },
+    { rowKey: 'american', maxAmountEGP: '4000000' },
+    { rowKey: 'chinese', maxAmountEGP: '4000000' },
   ],
 };
 
@@ -485,7 +505,12 @@ const CAE_MAX_LOAN_BY_ORIGIN = {
  * 422 on the way in, so minting five of them to describe a branch's own stationery would be
  * a migration bought for nothing.
  */
-const CAE_AUTO_DOCUMENTS = ['national_id', 'proforma_invoice', 'car_insurance_policy'];
+const CAE_AUTO_DOCUMENTS = [
+  'NATIONAL_ID_FRONT',
+  'NATIONAL_ID_BACK',
+  'proforma_invoice',
+  'car_insurance_policy',
+];
 
 const SPECS: readonly ProgramSpec[] = [
   // -------------------------------------------------------------------------
@@ -548,7 +573,7 @@ const SPECS: readonly ProgramSpec[] = [
     adminFeePercent: '2.5',
     feeWaiverPenalty: true,
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       primary: { keyTable: ABK_PROFESSOR_RANKS },
@@ -587,7 +612,8 @@ const SPECS: readonly ProgramSpec[] = [
     minMonthsInJob: 36,
     acceptedEmploymentTypes: SELF_EMPLOYED_ONLY,
     requiredDocuments: [
-      'national_id',
+      'NATIONAL_ID_FRONT',
+      'NATIONAL_ID_BACK',
       'utility_bill',
       // App. A §7's own list. Registry rows seeded by `20260905090100_doctor_documents`;
       // without them `validateAgainstRegistry` refuses this whole programme (422), which is
@@ -676,7 +702,7 @@ const SPECS: readonly ProgramSpec[] = [
     // `SELF_EMPLOYED_ONLY`, which is the opposite of what the sheet says. Not dead data even
     // though eligibility never filters: it rides the customer-facing programme payload.
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       // ONE slot, because §8 prints one table. The merged product carried a city-tier column
@@ -755,7 +781,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMinSelfEmployed: 25,
     ageMaxSelfEmployed: 65,
     requires: { requiresCD: true, requiresCollateral: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'bank_statement'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'bank_statement'],
     wayId: 'primary',
     stepParams: {
       primary: percent('30'),
@@ -861,7 +887,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMinSelfEmployed: 25,
     ageMaxSelfEmployed: 65,
     requires: { requiresCompoundProperty: true, requiresFRMUVerification: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     wayId: 'alt__unit_paid_to_date',
     stepParams: {
       // 15% of the down payment plus the instalments honoured to date — everything paid, so
@@ -913,7 +939,7 @@ const SPECS: readonly ProgramSpec[] = [
     minMonthlyIncomeEGP: '10000',
     minMonthlyIncomeSelfEmployedEGP: '25000',
     requires: { requiresCompoundProperty: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     wayId: 'primary',
     stepParams: {
       primary: {
@@ -999,7 +1025,7 @@ const SPECS: readonly ProgramSpec[] = [
     minMonthlyIncomeEGP: '10000',
     minMonthlyIncomeSelfEmployedEGP: '15000',
     requires: { requiresCompoundProperty: true, requiresFRMUVerification: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     // ONE way, two columns: `alt__other_product_held` is the second column of the `alt`
     // bracket table, not a way of its own. The way's id is the bare head — the first column
     // keeps it, and here that is right in substance and not only in mechanics: the first
@@ -1093,7 +1119,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMaxSelfEmployed: 65,
     dbrCapPercentByEmploymentType: { salaried: '50', self_employed: '40' },
     requires: { requiresCompoundProperty: true },
-    requiredDocuments: ['national_id', 'utility_bill', 'property_deed'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'property_deed'],
     wayId: 'alt__unit_paid_to_date',
     stepParams: {
       // 50% of the amount paid to the developer — the total, as the sheet writes it.
@@ -1130,7 +1156,7 @@ const SPECS: readonly ProgramSpec[] = [
     ratePercent: '25',
     adminFeePercent: '2.5',
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       primary: {
@@ -1178,7 +1204,7 @@ const SPECS: readonly ProgramSpec[] = [
     ratePercent: '25',
     adminFeePercent: '2.5',
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'hr_letter'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'utility_bill', 'hr_letter'],
     wayId: 'primary',
     stepParams: {
       primary: {
@@ -1227,7 +1253,13 @@ const SPECS: readonly ProgramSpec[] = [
     adminFeePercent: '2.5',
     minMonthsInJob: 3,
     acceptedEmploymentTypes: SALARIED_ONLY,
-    requiredDocuments: ['national_id', 'utility_bill', 'salary_certificate', 'bank_statement'],
+    requiredDocuments: [
+      'NATIONAL_ID_FRONT',
+      'NATIONAL_ID_BACK',
+      'utility_bill',
+      'salary_certificate',
+      'bank_statement',
+    ],
     maxLoanByFact: {
       factKey: 'employer_coding',
       onNoMatch: 'useProgramMax',
@@ -1288,7 +1320,8 @@ const SPECS: readonly ProgramSpec[] = [
     bankName: CAE,
     programType: 'income_proof',
     productCategory: 'car',
-    programNameKey: 'new_car',
+    programNameKey: 'car_loan',
+    carCondition: 'new',
     tenor: {
       minMonths: 6,
       maxMonths: 84,
@@ -1328,14 +1361,11 @@ const SPECS: readonly ProgramSpec[] = [
      * with no dealer stated still lands on 60, so the extension has to be claimed, never
      * assumed.
      */
-    maxMonthsByFact: {
-      axes: [{ factKey: 'car_origin' }, { factKey: 'car_dealer' }],
-      cells: [
-        { keys: [{ key: 'china' }, null], value: '60' },
-        { keys: [{ key: 'china' }, { key: 'ghabbour_mansour' }], value: '84' },
-      ],
-      onNoMatch: 'useFallback',
-    },
+    // Keyed by the down payment first (2026-11-20) so the program page draws it in the one
+    // plan table, from the band the financed-share table starts at; below it the program
+    // refuses anyway.
+    maxMonthsByFact: CAE_NEW.maxMonthsByFact,
+    rateByFact: CAE_NEW.rateByFact,
     maxLoanByFact: CAE_MAX_LOAN_BY_ORIGIN,
     ratePercent: CAE_RATE,
     adminFeePercent: CAE_ADMIN_FEE,
@@ -1345,7 +1375,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMaxSelfEmployed: 65,
     dbrCapPercent: '50',
     requiredDocuments: CAE_AUTO_DOCUMENTS,
-    estimated: CAE_ESTIMATED,
+    estimated: caeEstimated(CAE_NEW),
   }),
   program({
     programCode: 'CAE-CAR-USED_CAR',
@@ -1374,13 +1404,14 @@ const SPECS: readonly ProgramSpec[] = [
         'centre) and the vendor-coding criteria are eligibility steps the branch runs. ' +
         'Neither has a registry key — recorded here.',
       'The mileage ceiling — 40,000 km a year for an economy car, 100,000 for a luxury one ' +
-        '— is a stated rejection reason in the guide and no fact expresses it.',
+        '— is enforced by two conditions on the kilometres-a-year and car-class answers.',
       'The rate is a placeholder: the guide prints none. Marked as an estimate.',
     ],
     bankName: CAE,
     programType: 'income_proof',
     productCategory: 'car',
-    programNameKey: 'used_car',
+    programNameKey: 'car_loan',
+    carCondition: 'used',
     tenor: {
       minMonths: 6,
       maxMonths: 84,
@@ -1410,14 +1441,12 @@ const SPECS: readonly ProgramSpec[] = [
      * with no dealer stated still lands on 60, so the extension has to be claimed, never
      * assumed.
      */
-    maxMonthsByFact: {
-      axes: [{ factKey: 'car_origin' }, { factKey: 'car_dealer' }],
-      cells: [
-        { keys: [{ key: 'china' }, null], value: '60' },
-        { keys: [{ key: 'china' }, { key: 'ghabbour_mansour' }], value: '84' },
-      ],
-      onNoMatch: 'useFallback',
-    },
+    // Keyed by the down payment first (2026-11-20) so the program page draws it in the one
+    // plan table, from the band the financed-share table starts at; below it the program
+    // refuses anyway.
+    maxMonthsByFact: CAE_USED.maxMonthsByFact,
+    rateByFact: CAE_USED.rateByFact,
+    maxVehicleAgeYearsByFact: CAE_USED.maxVehicleAgeYearsByFact,
     /**
      * The used-car age table — a REFUSAL, not a term. Same axes as the term grid above and
      * safely so: the applicant's age is compared OUTSIDE this grid (`quote.ts`), never as a
@@ -1434,25 +1463,15 @@ const SPECS: readonly ProgramSpec[] = [
      * `useFallback` here means "this table has nothing to say about this applicant" — an
      * unanswered origin or dealer is not refused, matching the optional questions it reads.
      */
-    maxVehicleAgeYearsByFact: {
-      axes: [{ factKey: 'car_origin' }, { factKey: 'car_dealer' }],
-      cells: [
-        { keys: [{ key: 'germany' }, null], value: '8' },
-        { keys: [{ key: 'japan' }, null], value: '8' },
-        { keys: [{ key: 'korea' }, null], value: '8' },
-        { keys: [{ key: 'france' }, null], value: '8' },
-        { keys: [{ key: 'italy' }, null], value: '8' },
-        { keys: [{ key: 'spain' }, null], value: '8' },
-        { keys: [{ key: 'czechia' }, null], value: '8' },
-        { keys: [{ key: 'usa' }, null], value: '8' },
-        { keys: [{ key: 'egypt' }, null], value: '8' },
-        { keys: [{ key: 'other_origin' }, null], value: '8' },
-        { keys: [{ key: 'china' }, null], value: '5' },
-        { keys: [{ key: 'china' }, { key: 'ghabbour_mansour' }], value: '8' },
-      ],
-      onNoMatch: 'useFallback',
-    },
     maxLoanByFact: CAE_MAX_LOAN_BY_ORIGIN,
+    /**
+     * The guide's mileage ceiling (p24), as two Loan Engine conditions: an economy car is
+     * refused above 40,000 km a year, a luxury one above 100,000. "Economy, or a luxury car"
+     * is the OR that lets a luxury car past the first; the second binds everyone.
+     */
+    // The guide's mileage ceiling read the car class and kilometres a year, both retired
+    // with the car flow (v37.0.0) — written as no conditions so the seed clears them.
+    conditions: [],
     ratePercent: CAE_RATE,
     adminFeePercent: CAE_ADMIN_FEE,
     // The used-car pages raise the floor to 25. The new-car ones say 21.
@@ -1462,7 +1481,7 @@ const SPECS: readonly ProgramSpec[] = [
     ageMaxSelfEmployed: 65,
     dbrCapPercent: '50',
     requiredDocuments: CAE_AUTO_DOCUMENTS,
-    estimated: CAE_ESTIMATED,
+    estimated: caeEstimated(CAE_USED),
   }),
   program({
     programCode: 'CAE-CAR-EV',
@@ -1486,7 +1505,8 @@ const SPECS: readonly ProgramSpec[] = [
     bankName: CAE,
     programType: 'income_proof',
     productCategory: 'car',
-    programNameKey: 'new_car',
+    programNameKey: 'car_loan',
+    carCondition: 'new',
     tenor: { minMonths: 6, maxMonths: 84 },
     minAmountEGP: '15000',
     maxAmountEGP: '10000000',
@@ -1503,30 +1523,16 @@ const SPECS: readonly ProgramSpec[] = [
     // What makes this the EV programme. Rows for the two fuels it is sold against and none
     // for petrol, so `reject` refuses a petrol car HERE while the petrol card prices it
     // normally — the programme stays listed with a reason (Principle V / A33), never filtered.
-    maxMonthsByFact: {
-      // THREE axes, because this one table answers two questions at once: which fuels the
-      // programme is sold against at all, and how long a Chinese one is financed for.
-      //
-      // `specificity()` is a bitmask with axis 0 most significant, so the cells are tried
-      // 3-stated, then 2-stated, then 1-stated: a Chinese electric car from Ghabbour lands on
-      // 84, any other Chinese electric car on 60, and every other electric car on the
-      // programme's own 84. Stating the Chinese rows for BOTH fuels is not duplication — a
-      // wildcard on axis 0 would also match petrol, and petrol matching anything at all is
-      // what this grid exists to prevent.
-      axes: [{ factKey: 'car_fuel_type' }, { factKey: 'car_origin' }, { factKey: 'car_dealer' }],
-      cells: [
-        { keys: [{ key: 'electric' }, null, null], value: '84' },
-        { keys: [{ key: 'hybrid' }, null, null], value: '84' },
-        { keys: [{ key: 'electric' }, { key: 'china' }, null], value: '60' },
-        { keys: [{ key: 'hybrid' }, { key: 'china' }, null], value: '60' },
-        {
-          keys: [{ key: 'electric' }, { key: 'china' }, { key: 'ghabbour_mansour' }],
-          value: '84',
-        },
-        { keys: [{ key: 'hybrid' }, { key: 'china' }, { key: 'ghabbour_mansour' }], value: '84' },
-      ],
-      onNoMatch: 'reject',
-    },
+    maxMonthsByFact: CAE_EV.maxMonthsByFact,
+    rateByFact: CAE_EV.rateByFact,
+    // Sold against an electric car only — the card cannot refuse, so a condition does (v37.0.0).
+    conditions: [
+      {
+        id: 'electric_only',
+        anyOf: [{ factKey: 'car_fuel_type', key: { key: 'electric' } }],
+        reasonCode: 'GATE_NOT_MET',
+      },
+    ],
     maxLoanByFact: CAE_MAX_LOAN_BY_ORIGIN,
     ratePercent: CAE_RATE,
     adminFeePercent: CAE_ADMIN_FEE,
@@ -1536,13 +1542,16 @@ const SPECS: readonly ProgramSpec[] = [
     ageMaxSelfEmployed: 65,
     dbrCapPercent: '50',
     requiredDocuments: CAE_AUTO_DOCUMENTS,
-    estimated: CAE_ESTIMATED,
+    estimated: caeEstimated(CAE_EV),
   }),
 
   // -------------------------------------------------------------------------
   // Car Buyers — the programmes selling `down_payment_income` (car_buyers_program)
   // -------------------------------------------------------------------------
   ...CAR_BUYERS_PROGRAMS,
+
+  // ADIB Egypt — used car, its own rate table by deposit, term and insurance
+  ...ADIB_PROGRAMS,
 ];
 
 // No programme states an I-Score table of its own: every one reads the shared table — the

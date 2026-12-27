@@ -20,6 +20,10 @@ mixin _$ProfileState {
   ProfileData? get data => throw _privateConstructorUsedError;
   Failure? get error => throw _privateConstructorUsedError;
 
+  /// Whether both National-ID sides are on file. `null` until the server has
+  /// answered (or when it could not be asked) — unknown is not "missing".
+  bool? get idOnFile => throw _privateConstructorUsedError;
+
   /// Create a copy of ProfileState
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,7 +37,8 @@ abstract class $ProfileStateCopyWith<$Res> {
           ProfileState value, $Res Function(ProfileState) then) =
       _$ProfileStateCopyWithImpl<$Res, ProfileState>;
   @useResult
-  $Res call({RequestState status, ProfileData? data, Failure? error});
+  $Res call(
+      {RequestState status, ProfileData? data, Failure? error, bool? idOnFile});
 
   $ProfileDataCopyWith<$Res>? get data;
 }
@@ -56,6 +61,7 @@ class _$ProfileStateCopyWithImpl<$Res, $Val extends ProfileState>
     Object? status = null,
     Object? data = freezed,
     Object? error = freezed,
+    Object? idOnFile = freezed,
   }) {
     return _then(_value.copyWith(
       status: null == status
@@ -70,6 +76,10 @@ class _$ProfileStateCopyWithImpl<$Res, $Val extends ProfileState>
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
               as Failure?,
+      idOnFile: freezed == idOnFile
+          ? _value.idOnFile
+          : idOnFile // ignore: cast_nullable_to_non_nullable
+              as bool?,
     ) as $Val);
   }
 
@@ -96,7 +106,8 @@ abstract class _$$ProfileStateImplCopyWith<$Res>
       __$$ProfileStateImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({RequestState status, ProfileData? data, Failure? error});
+  $Res call(
+      {RequestState status, ProfileData? data, Failure? error, bool? idOnFile});
 
   @override
   $ProfileDataCopyWith<$Res>? get data;
@@ -118,6 +129,7 @@ class __$$ProfileStateImplCopyWithImpl<$Res>
     Object? status = null,
     Object? data = freezed,
     Object? error = freezed,
+    Object? idOnFile = freezed,
   }) {
     return _then(_$ProfileStateImpl(
       status: null == status
@@ -132,6 +144,10 @@ class __$$ProfileStateImplCopyWithImpl<$Res>
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
               as Failure?,
+      idOnFile: freezed == idOnFile
+          ? _value.idOnFile
+          : idOnFile // ignore: cast_nullable_to_non_nullable
+              as bool?,
     ));
   }
 }
@@ -140,7 +156,10 @@ class __$$ProfileStateImplCopyWithImpl<$Res>
 
 class _$ProfileStateImpl extends _ProfileState {
   const _$ProfileStateImpl(
-      {this.status = RequestState.initial, this.data, this.error})
+      {this.status = RequestState.initial,
+      this.data,
+      this.error,
+      this.idOnFile})
       : super._();
 
   @override
@@ -151,9 +170,14 @@ class _$ProfileStateImpl extends _ProfileState {
   @override
   final Failure? error;
 
+  /// Whether both National-ID sides are on file. `null` until the server has
+  /// answered (or when it could not be asked) — unknown is not "missing".
+  @override
+  final bool? idOnFile;
+
   @override
   String toString() {
-    return 'ProfileState(status: $status, data: $data, error: $error)';
+    return 'ProfileState(status: $status, data: $data, error: $error, idOnFile: $idOnFile)';
   }
 
   @override
@@ -163,11 +187,13 @@ class _$ProfileStateImpl extends _ProfileState {
             other is _$ProfileStateImpl &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.data, data) || other.data == data) &&
-            (identical(other.error, error) || other.error == error));
+            (identical(other.error, error) || other.error == error) &&
+            (identical(other.idOnFile, idOnFile) ||
+                other.idOnFile == idOnFile));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, status, data, error);
+  int get hashCode => Object.hash(runtimeType, status, data, error, idOnFile);
 
   /// Create a copy of ProfileState
   /// with the given fields replaced by the non-null parameter values.
@@ -182,7 +208,8 @@ abstract class _ProfileState extends ProfileState {
   const factory _ProfileState(
       {final RequestState status,
       final ProfileData? data,
-      final Failure? error}) = _$ProfileStateImpl;
+      final Failure? error,
+      final bool? idOnFile}) = _$ProfileStateImpl;
   const _ProfileState._() : super._();
 
   @override
@@ -191,6 +218,11 @@ abstract class _ProfileState extends ProfileState {
   ProfileData? get data;
   @override
   Failure? get error;
+
+  /// Whether both National-ID sides are on file. `null` until the server has
+  /// answered (or when it could not be asked) — unknown is not "missing".
+  @override
+  bool? get idOnFile;
 
   /// Create a copy of ProfileState
   /// with the given fields replaced by the non-null parameter values.

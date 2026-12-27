@@ -8,6 +8,7 @@
  *   5. Project to the spec response envelope (PII masked for admin reads).
  */
 
+import { hidesProgram } from '@/matching/pipeline/match-gate';
 import { Injectable } from '@nestjs/common';
 // Constitution Principle X (Repository Pattern Mandatory): this service no
 // longer imports the `Prisma` namespace at runtime. Isolation-level options
@@ -61,6 +62,7 @@ import type { LoanCategory, DecisionOutcome } from '@prisma/client';
 import type { ApplicantProfile, BankProgramSnapshot, Offer } from '../matching/types';
 import { MATCHING_ENGINE_VERSION } from '../matching/types';
 import { carDetailsFrom } from '../matching/pipeline/car-details';
+import { mortgageDetailsFrom } from '../matching/pipeline/mortgage-details';
 import {
   employmentInputsFromAnswers,
   type EmploymentInputs,
@@ -98,6 +100,7 @@ type PersistedOfferRow = {
   effectiveTenorMonths: number;
   engineVersion: string;
   requiredDocuments: string[];
+  optionalDocuments: string[];
   matchReasons: string[];
   feesBreakdown: unknown;
   cascadeTrace: unknown;
@@ -121,6 +124,14 @@ type PersistedOfferRow = {
   /** The down payment the offer implies (car programs). `null` everywhere else. */
   requiredDownPaymentEGP?: Decimal | null;
   vehicleMaxTenorMonths?: number | null;
+  /** v37.10.0 — `null` on offers predating the columns, and where none applied. */
+  ltvCeilingPercent?: Decimal | null;
+  installmentPercent?: Decimal | null;
+  installmentCapPercent?: Decimal | null;
+  /** v37.10.1 — `null` on offers predating the columns. */
+  assetPriceEGP?: Decimal | null;
+  recognisedIncomeEGP?: Decimal | null;
+  existingObligationsEGP?: Decimal | null;
 };
 
 /** An applied application's row + the offer the customer proceeded with. */
@@ -443,7 +454,6 @@ export class ApplicationsService {
     const result = this.engine.run({
       profile,
       programs: snapshots,
-      skipEligibility: true,
       parentKeyByValue,
     });
 
@@ -461,9 +471,13 @@ export class ApplicationsService {
     // these used to vanish from the customer's list with no reason given. The
     // engine already carried the reason for exactly this purpose; apply just
     // never read `result.results`.
+    // Constitution v36.0.0: the customer is shown only what they match. A program the engine
+    // could not price for a reason that is a verdict about this customer is HIDDEN — kept on
+    // the application for the admin (`hiddenPrograms`), never in the customer's list. Only
+    // "an answer is still to come" stays listed (`hidesProgram`).
     const unavailablePrograms: UnavailableProgramDto[] = result.results.flatMap((r) => {
       const u = r.unavailable;
-      if (!u) return [];
+      if (!u || hidesProgram(u.reason)) return [];
       const program = activePrograms.find((p) => p.programCode === r.programCode);
       return [
         {
@@ -492,6 +506,14 @@ export class ApplicationsService {
       // Persisted so `toResponse` — which serves both the fresh apply and the
       // idempotency replay off the stored row — returns the identical payload.
       unavailablePrograms: unavailablePrograms as unknown as JsonValueInput,
+      // What the customer was NOT shown, and why — the rules they failed, or the reason the
+      // bank's own figures refused them. For the admin's view of the application.
+      hiddenPrograms: result.results
+        .filter((r) => !r.offer && (!r.unavailable || hidesProgram(r.unavailable.reason)))
+        .map((r) => ({
+          programCode: r.programCode,
+          ...(r.unavailable ? { reason: r.unavailable.reason } : { failedChecks: r.failedChecks }),
+        })) as unknown as JsonValueInput,
     };
 
     const noMatchJson: JsonValueInput | undefined =
@@ -696,6 +718,7 @@ export class ApplicationsService {
       rankIndex,
       engineVersion: MATCHING_ENGINE_VERSION,
       requiredDocuments: offer.requiredDocuments,
+      optionalDocuments: offer.optionalDocuments,
       matchReasons: offer.matchReasons,
       cascadeTrace: offer.cascadeTrace as unknown as JsonValueInput,
       qualitativeReviewBadge: offer.qualitativeReviewBadge,
@@ -730,6 +753,26 @@ export class ApplicationsService {
       requiredDownPaymentEGP: offer.requiredDownPaymentEGP
         ? new Decimal(offer.requiredDownPaymentEGP.toString())
         : null,
+      // v37.10.0 — the financed share applied, and this instalment against the income with
+      // the program's cap on it. Frozen on the same terms as everything above.
+      ltvCeilingPercent: offer.ltvCeilingPercent
+        ? new Decimal(offer.ltvCeilingPercent.toString())
+        : null,
+      installmentPercent: offer.installmentPercent
+        ? new Decimal(offer.installmentPercent.toString())
+        : null,
+      installmentCapPercent: offer.installmentCapPercent
+        ? new Decimal(offer.installmentCapPercent.toString())
+        : null,
+      // v37.10.1 — the asset's price, the income and the existing instalments the ratios were
+      // measured on. Frozen on the same terms.
+      assetPriceEGP: offer.assetPriceEGP ? new Decimal(offer.assetPriceEGP.toString()) : null,
+      recognisedIncomeEGP: offer.recognisedIncomeEGP
+        ? new Decimal(offer.recognisedIncomeEGP.toString())
+        : null,
+      existingObligationsEGP: offer.existingObligationsEGP
+        ? new Decimal(offer.existingObligationsEGP.toString())
+        : null,
     };
   }
 
@@ -761,6 +804,7 @@ export class ApplicationsService {
       requestedTenorMonths: o.requestedTenorMonths,
       effectiveTenorMonths: o.effectiveTenorMonths,
       requiredDocuments: o.requiredDocuments,
+      optionalDocuments: o.optionalDocuments,
       matchReasons: o.matchReasons,
       feesBreakdown: o.feesBreakdown,
       cascadeTrace: o.cascadeTrace,
@@ -784,6 +828,14 @@ export class ApplicationsService {
       bindingConstraint: o.bindingConstraint ?? null,
       requiredDownPaymentEGP: o.requiredDownPaymentEGP?.toFixed(2) ?? null,
       vehicleMaxTenorMonths: o.vehicleMaxTenorMonths ?? null,
+      // v37.10.0 — read off the frozen columns; `null` on an offer written before them.
+      ltvCeilingPercent: o.ltvCeilingPercent?.toFixed(4) ?? null,
+      installmentPercent: o.installmentPercent?.toFixed(2) ?? null,
+      installmentCapPercent: o.installmentCapPercent?.toFixed(4) ?? null,
+      // v37.10.1 — read off the frozen columns; `null` on an offer written before them.
+      assetPriceEGP: o.assetPriceEGP?.toFixed(2) ?? null,
+      recognisedIncomeEGP: o.recognisedIncomeEGP?.toFixed(2) ?? null,
+      existingObligationsEGP: o.existingObligationsEGP?.toFixed(2) ?? null,
     };
   }
 
@@ -936,6 +988,12 @@ export class ApplicationsService {
         companyType: dto.employment.companyType,
         bankCategory: dto.employment.bankCategory,
       },
+      // Which rule inputs were ANSWERED — the body's fallback copies are not held against the
+      // customer (`match-gate.ts`).
+      answered: {
+        monthsInJob: employmentInputs.monthsInJob !== undefined,
+        salaryTransfer: employmentInputs.salaryTransferType !== undefined,
+      },
       obligations: {
         // Summed from the per-debt answers, NOT read off the request body — see
         // `resolveApplicantObligations`.
@@ -964,15 +1022,22 @@ export class ApplicationsService {
         ownsCompoundProperty: dto.assets.ownsCompoundProperty,
         clubMembership: dto.assets.clubMembership,
       },
-      mortgageDetails: dto.mortgageDetails
-        ? {
-            propertyValueEGP: new Decimal(dto.mortgageDetails.propertyValueEGP),
-            downPaymentEGP: new Decimal(dto.mortgageDetails.downPaymentEGP),
-            propertyType: dto.mortgageDetails.propertyType,
-            isCompound: dto.mortgageDetails.isCompound,
-            constructionStage: dto.mortgageDetails.constructionStage,
-          }
-        : undefined,
+      // The unit's value the applicant TYPED (v37.10.0), with the request body as the fallback
+      // for builds that predate the question. One shared derivation with preview and the admin
+      // simulator (A33): every path caps the loan at the same share of the same value.
+      mortgageDetails: mortgageDetailsFrom(
+        surrogateFacts.byKey,
+        new Decimal(dto.requestedAmountEGP),
+        dto.mortgageDetails
+          ? {
+              propertyValueEGP: new Decimal(dto.mortgageDetails.propertyValueEGP),
+              downPaymentEGP: new Decimal(dto.mortgageDetails.downPaymentEGP),
+              propertyType: dto.mortgageDetails.propertyType,
+              isCompound: dto.mortgageDetails.isCompound,
+              constructionStage: dto.mortgageDetails.constructionStage,
+            }
+          : undefined,
+      ),
       // The price and the down payment the applicant TYPED, with the request body as the
       // fallback for clients that predate those questions. One shared derivation with
       // preview (A33): both paths cap the loan at the same share of the same price.

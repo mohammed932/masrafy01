@@ -37,7 +37,11 @@ export const PLAN_TABLES = [
 export type PlanTable = (typeof PLAN_TABLES)[number];
 
 /** A programme's own tables, keyed by where they live on the row. */
-export type ProgramTable = PlanTable | 'maxLoanByFact' | 'maxVehicleAgeYearsByFact';
+export type ProgramTable =
+  | PlanTable
+  | 'maxLoanByFact'
+  | 'maxVehicleAgeYearsByFact'
+  | 'maxCarAgeAtEndYearsByFact';
 
 export type NeededReader =
   | { kind: 'calculation' }
@@ -56,7 +60,8 @@ export type NeededReader =
 export type NeededShape =
   | { kind: 'choice'; optionKeys: string[] }
   | { kind: 'number' }
-  | { kind: 'unknown' };
+  /** `mixed`: read both by option and as a number — no single answer type can fill it. */
+  | { kind: 'unknown'; mixed?: true };
 
 export interface NeededFact {
   factKey: string;
@@ -132,7 +137,7 @@ function sameReader(a: NeededReader, b: NeededReader): boolean {
 function mergeShape(seen: readonly Seen[]): NeededShape {
   if (seen.length === 0) return { kind: 'unknown' };
   const kinds = new Set(seen.map((s) => s.kind));
-  if (kinds.size > 1) return { kind: 'unknown' };
+  if (kinds.size > 1) return { kind: 'unknown', mixed: true };
   if (kinds.has('number')) return { kind: 'number' };
   const keys: string[] = [];
   for (const s of seen) {
@@ -164,10 +169,13 @@ function readGrid(grid: unknown, reader: NeededReader, out: Collector): void {
       if (!isRecord(key)) continue;
       if (typeof key.key === 'string') {
         if (!keys.includes(key.key)) keys.push(key.key);
-      } else if ('fromInclusive' in key || 'toExclusive' in key) {
+      } else if (BAND_EDGES.some((edge) => edge in key)) {
         banded = true;
       }
     }
+    // An axis no cell keys is never consulted, so it needs nothing (v37.0.0 — see
+    // `gridAxisKeys` in fact-readers.ts).
+    if (!banded && keys.length === 0) return;
     const seen: Seen | null = banded
       ? { kind: 'number' }
       : keys.length > 0
@@ -177,12 +185,18 @@ function readGrid(grid: unknown, reader: NeededReader, out: Collector): void {
   });
 }
 
+/** Every spelling a numeric band edge can take (feature 013 adds the last two). */
+const BAND_EDGES = ['fromInclusive', 'toExclusive', 'fromExclusive', 'toInclusive'] as const;
+
 /** `maxLoanByFact`: a row fact and an optional column fact. */
 function readMaxLoanTable(table: unknown, reader: NeededReader, out: Collector): void {
   if (!isRecord(table) || typeof table.factKey !== 'string' || table.factKey === '') return;
   const rows = Array.isArray(table.rows) ? table.rows.filter(isRecord) : [];
   const rowKeys = rows.map((r) => r.rowKey).filter((k): k is string => typeof k === 'string');
-  const banded = rows.some((r) => 'fromInclusive' in r);
+  // `toExclusive` alone stays unread here, as it always was; the 013 edges each mark a band.
+  const banded = rows.some(
+    (r) => 'fromInclusive' in r || 'fromExclusive' in r || 'toInclusive' in r,
+  );
   out.add(
     table.factKey,
     reader,
@@ -285,6 +299,7 @@ export function neededFactsOf(input: NeededFactsInput): NeededFact[] {
       readGrid(program.tenor.maxMonthsByFact, at('maxMonthsByFact'), out);
       readGrid(program.tenor.minMonthsByFact, at('minMonthsByFact'), out);
       readGrid(program.tenor.maxVehicleAgeYearsByFact, at('maxVehicleAgeYearsByFact'), out);
+      readGrid(program.tenor.maxCarAgeAtEndYearsByFact, at('maxCarAgeAtEndYearsByFact'), out);
     }
     if (isRecord(program.loanLimits)) {
       readMaxLoanTable(program.loanLimits.maxLoanByFact, at('maxLoanByFact'), out);

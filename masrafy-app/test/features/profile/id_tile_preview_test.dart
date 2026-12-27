@@ -4,8 +4,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:app/core/enums/request_state.dart';
 import 'package:app/core/features/id_capture/id_thumbnail.dart';
 import 'package:app/features/profile/presentation/models/profile_data.dart';
+import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit/profile_edit_cubit.dart';
 
 void main() {
   group('idThumbnail precedence', () {
@@ -35,24 +37,43 @@ void main() {
     });
   });
 
-  group('ProfileData.toPersonalDraft', () {
-    test('does not claim the National ID is on file', () {
-      // Regression: these were hardcoded `true`, so every customer — including
-      // one with no documents at all — saw two green "Uploaded" ticks the
-      // moment the edit screen opened. Only the server knows.
-      final draft = ProfileData.mock().toPersonalDraft();
-
-      expect(draft.frontUploaded, isFalse);
-      expect(draft.backUploaded, isFalse);
+  group('ProfileEditState', () {
+    test('does not claim the National ID is on file before the server says so',
+        () {
+      // Regression: the flags were once hardcoded `true`, so every customer —
+      // including one with no documents at all — saw two green "Uploaded"
+      // ticks the moment the edit screen opened. Only the server knows.
+      expect(const ProfileEditState().frontUploaded, isFalse);
+      expect(const ProfileEditState().backUploaded, isFalse);
+      expect(
+        const ProfileEditState(frontUploaded: true, backUploaded: true)
+            .idOnFile,
+        isFalse,
+        reason: 'flags without a status read are not an answer',
+      );
+      expect(
+        const ProfileEditState(
+          frontUploaded: true,
+          backUploaded: true,
+          docsStatus: RequestState.loaded,
+        ).idOnFile,
+        isTrue,
+      );
     });
 
-    test('still carries the scalar fields the screen edits', () {
-      final data = ProfileData.mock();
-      final draft = data.toPersonalDraft();
+    test('applyTo carries the edited fields and keeps the rest', () {
+      final base = ProfileData.mock();
+      final merged = const ProfileEditState(
+        firstName: ' Nour ',
+        lastName: 'Ibrahim',
+        email: '',
+      ).applyTo(base);
 
-      expect(draft.firstName, data.firstName);
-      expect(draft.lastName, data.lastName);
-      expect(draft.birthday, data.birthday);
+      expect(merged.firstName, 'Nour');
+      expect(merged.lastName, 'Ibrahim');
+      expect(merged.email, base.email, reason: 'blank email = unchanged');
+      expect(merged.birthday, base.birthday);
+      expect(merged.phone, base.phone);
     });
   });
 }

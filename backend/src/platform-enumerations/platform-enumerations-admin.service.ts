@@ -44,7 +44,7 @@ import {
 // the dependency is one-way at the file level as well as at runtime. The blueprint library
 // is what DEFINES which products guess no income, so reading the answer from anywhere else
 // would be a second statement of it.
-import { isCapOnlyProductKey } from '@/bank-programs/blueprints/product-blueprints';
+import { isCapOnlyProduct } from '@/bank-programs/blueprints/product-blueprints';
 import { QuestionnaireService } from '@/questionnaire/questionnaire.service';
 // ONE slug rule, not two. The key a pasted row mints must be the key the questionnaire's
 // options carry, because `question_option.code === platform_enumeration.key` is what makes
@@ -67,6 +67,7 @@ import {
   isQuestionBoundEnumerationType,
   isUnscopedEnumerationType,
   childTypesOf,
+  isDeletableType,
   parentTypeOf,
   type BoundQuestion,
   type EnumerationType,
@@ -75,6 +76,7 @@ import {
   type IncomeBasesByCategory,
 } from './platform-enumerations.repository';
 import {
+  BUILTIN_REFERENCE_COUNTED_TYPES,
   PostgresPlatformEnumerationsRepository,
   type EnumerationCategoryAssignment,
   type EnumerationRow,
@@ -107,13 +109,16 @@ const FACT_TYPE = 'surrogate_fact';
  *   `product_ask` — an operator ticking a pool question on one product's step ①. It may
  *                   create a `surrogate_fact` and NOTHING ELSE (`assertCreatableBy`): a
  *                   product is still seeded, never made by hand.
+ *   `question_link` — feature 012: an operator linking a question to the calculation from
+ *                   the question's own screen. Same reach as `product_ask` — one fact, no
+ *                   product — and its own name so the audit trail says where it came from.
  *
  * A named option rather than a boolean because the next reason to bypass a door will not
  * be this one — which is what this second value is. Reusing `'blueprint'` for an operator's
  * pick would file their row, and its audit event, as the library's own work.
  */
 export interface CreateEnumerationOptions {
-  source: 'blueprint' | 'product_ask';
+  source: 'blueprint' | 'product_ask' | 'product_admin' | 'question_link';
 }
 
 export interface AdminActor {
@@ -174,17 +179,20 @@ const SEEDED_ONLY_TYPES = new Set<string>(['surrogate_product', 'surrogate_fact'
 /**
  * Which of the closed kinds each named source may create.
  *
- * `product_ask` reaches `surrogate_fact` and NOT `surrogate_product`, and that asymmetry is
- * the whole of v22.0.0's decision that survives here: an operator picks WHICH of the seeded
- * products this platform sells and what one of them reads, and never mints a product of
- * their own. A product row created by hand is one no blueprint describes and no seed run
- * can resume — the state the three deleted admin screens used to produce.
+ * `product_ask` reaches `surrogate_fact` and NOT `surrogate_product`: ticking a question on
+ * a product's step ① files a fact under it, never a product. `product_admin` (v33.0.0) is
+ * the operator's "New product" door (`SurrogateProductLifecycleService`) and reaches
+ * `surrogate_product` alone — it creates the row OFF, and the product goes live only once
+ * it has a calculation and asks something (`SURROGATE_PRODUCT_NOT_READY`). The generic
+ * `POST admin/enumerations` and the bulk paste still refuse both kinds.
  */
 const CREATABLE_BY_SOURCE: Readonly<
   Record<NonNullable<CreateEnumerationOptions['source']>, readonly string[]>
 > = {
   blueprint: ['surrogate_product', 'surrogate_fact'],
   product_ask: ['surrogate_fact'],
+  product_admin: ['surrogate_product'],
+  question_link: ['surrogate_fact'],
 };
 
 function isCreatableBySource(
@@ -1005,8 +1013,9 @@ export class PlatformEnumerationsAdminService {
    * the very next refusal rejects.
    */
   private async linkableProductKeys(): Promise<string[]> {
-    const active = await this.repo.getActiveMembers(SURROGATE_PRODUCT_TYPE);
-    return active.map((m) => m.key).filter((key) => !isCapOnlyProductKey(key));
+    return (await this.repo.listSurrogateProducts())
+      .filter((p) => p.active && !isCapOnlyProduct(p))
+      .map((p) => p.key);
   }
 
   /**
@@ -1048,7 +1057,11 @@ export class PlatformEnumerationsAdminService {
     if (productKey === undefined || productKey === null) return null;
 
     const product = await this.repo.findByTypeAndKey(SURROGATE_PRODUCT_TYPE, productKey);
-    if (!product || !product.active || product.deprecatedAt !== null) {
+    // A NAME links only to a live product — it would sell it. A FACT may be filed under an OFF
+    // one (v33.0.0): a product an operator creates starts OFF and is given its questions
+    // before it can go live, and filing records authorship, not a sale.
+    const liveEnough = product !== null && (product.active || type === FACT_TYPE);
+    if (!product || !liveEnough || product.deprecatedAt !== null) {
       const activeProducts = (await this.repo.getActiveMembers(SURROGATE_PRODUCT_TYPE)).map(
         (m) => m.key,
       );
@@ -1068,7 +1081,9 @@ export class PlatformEnumerationsAdminService {
     // Names only. A cap-only product's own FACT is filed under it and must stay filable,
     // which is the whole reason this refusal is keyed on the type rather than on the
     // product.
-    if (type === PROGRAM_NAME_TYPE && isCapOnlyProductKey(productKey)) {
+    const productRow =
+      type === PROGRAM_NAME_TYPE ? await this.repo.findSurrogateProduct(productKey) : null;
+    if (productRow !== null && isCapOnlyProduct(productRow)) {
       throw new SurrogateProductCapOnlyException({
         type,
         key: productKey,
@@ -1448,6 +1463,261 @@ export class PlatformEnumerationsAdminService {
     });
   }
 
+  // ---- Nested lists: a value or a level with everything under it (v37.7.0) ----
+
+  /**
+   * What deleting a value WITH everything filed under it would remove, and the first reason
+   * it would be refused (`null` = it may go) — what the car list's delete dialog reads before
+   * the admin confirms. The refusal is data here, not a 4xx: the dialog says why in place.
+   */
+  async nestedDeleteImpact(id: string): Promise<NestedDeleteImpact> {
+    const defs = await this.repo.typeDefinitions();
+    const root = await this.repo.findById(id);
+    if (!root) throw new NotFoundException();
+    const rows = await this.valueTree(defs, root);
+    return {
+      id: root.id,
+      type: root.type,
+      key: root.key,
+      labelAr: root.labelAr,
+      labelEn: root.labelEn,
+      nested: countByType(rows.slice(1)),
+      blocker: await blockerOf(() => this.assertValueTreeDeletable(defs, rows)),
+    };
+  }
+
+  /**
+   * Delete a value and every value filed under it, at any depth — a brand with its models, a
+   * model with its trims. The same guards as `remove`, judged on the tree as a whole: what is
+   * filed under a value is no blocker when it goes too, but anything OUTSIDE it still is.
+   * One statement, so all go or none does; each row keeps its own audit event (its labels are
+   * the only record left that the key existed).
+   */
+  async removeWithNested(id: string, actor: AdminActor): Promise<{ removed: number }> {
+    const defs = await this.repo.typeDefinitions();
+    const root = await this.repo.findById(id);
+    if (!root) throw new NotFoundException();
+    const rows = await this.valueTree(defs, root);
+    await this.assertValueTreeDeletable(defs, rows);
+
+    await this.repo.deleteByIds(rows.map((r) => r.id));
+    let changed = false;
+    for (const type of new Set(rows.map((r) => r.type))) {
+      if (defs.get(type)?.mirrorQuestionId == null) continue;
+      const moved = await this.questionnaire.syncMirroredOptions(type, actor.staffId, {
+        publish: false,
+      });
+      changed = changed || moved;
+    }
+    if (changed) await this.questionnaire.publish(actor.staffId);
+    await this.audit.writeMany(
+      rows.map((row) => ({
+        actorId: actor.staffId,
+        targetId: null,
+        eventType: AuditEventType.PLATFORM_ENUMERATION_DELETED,
+        sourceIp: actor.sourceIp,
+        payload: {
+          type: row.type,
+          key: row.key,
+          id: row.id,
+          labelAr: row.labelAr,
+          labelEn: row.labelEn,
+          ...(row.id !== root.id ? { withParent: { type: root.type, key: root.key } } : {}),
+        },
+      })),
+    );
+    return { removed: rows.length };
+  }
+
+  /**
+   * What deleting a LIST (a level of the car list) would remove — it, every list filed under
+   * it, their values and the questions they are the answers of — and the first refusal.
+   */
+  async levelDeleteImpact(key: string): Promise<LevelDeleteImpact> {
+    const defs = await this.repo.typeDefinitions();
+    if (!defs.has(key)) throw new EnumerationTypeNotFoundException({ key });
+    const kinds = kindsUnder(defs, key);
+    const counts = await Promise.all(kinds.map((k) => this.repo.countRowsOfType(k.key)));
+    const questions = await this.levelQuestions(kinds);
+    return {
+      key,
+      levels: kinds.map((k, i) => ({
+        key: k.key,
+        labelAr: k.labelAr,
+        labelEn: k.labelEn,
+        values: counts[i] ?? 0,
+      })),
+      questions: questions.map((q) => ({ code: q.code, labelAr: q.labelAr, labelEn: q.labelEn })),
+      blocker: await blockerOf(() => this.assertLevelDeletable(defs, kinds)),
+    };
+  }
+
+  /**
+   * Delete a list, every list filed under it, all their values, and switch off the questions
+   * they are the answers of (with the facts a bank's Cases read them by). Refused, before
+   * anything is written, for a builtin or root list, a list a bank still reads, a question
+   * another question branches on, or a fixed question.
+   */
+  async deleteLevel(key: string, actor: AdminActor): Promise<{ levels: number; values: number }> {
+    const defs = await this.repo.typeDefinitions();
+    if (!defs.has(key)) throw new EnumerationTypeNotFoundException({ key });
+    const kinds = kindsUnder(defs, key);
+    const facts = await this.assertLevelDeletable(defs, kinds);
+    const counts = await Promise.all(kinds.map((k) => this.repo.countRowsOfType(k.key)));
+
+    // The facts first: a question a fact still binds is the engine's, and stays on.
+    for (const fact of facts) await this.remove(fact.id, actor);
+    await this.questionnaire.retireListQuestions(
+      kinds.flatMap((k) => (k.mirrorQuestionId === null ? [] : [k.mirrorQuestionId])),
+      actor.staffId,
+    );
+    await this.repo.deleteLevels(kinds.map((k) => k.key));
+    await this.audit.writeMany(
+      kinds.map((k, i) => ({
+        actorId: actor.staffId,
+        targetId: null,
+        eventType: AuditEventType.ENUMERATION_TYPE_DELETED,
+        sourceIp: actor.sourceIp,
+        payload: {
+          key: k.key,
+          labelAr: k.labelAr,
+          labelEn: k.labelEn,
+          values: counts[i] ?? 0,
+          ...(k.key !== key ? { withParent: key } : {}),
+        },
+      })),
+    );
+    return { levels: kinds.length, values: counts.reduce((a, b) => a + b, 0) };
+  }
+
+  /** A value and every value filed under it, at any depth — the value first. */
+  private async valueTree(
+    defs: EnumerationTypeDefinitions,
+    root: EnumerationRow,
+  ): Promise<EnumerationRow[]> {
+    const out: EnumerationRow[] = [root];
+    const seen = new Set<string>([root.id]);
+    let frontier: EnumerationRow[] = [root];
+    while (frontier.length > 0) {
+      const keysByType = new Map<string, string[]>();
+      for (const row of frontier) {
+        keysByType.set(row.type, [...(keysByType.get(row.type) ?? []), row.key]);
+      }
+      const next: EnumerationRow[] = [];
+      for (const [type, keys] of keysByType) {
+        for (const kid of await this.repo.findFiledUnder(childTypesOf(defs, type), keys)) {
+          if (seen.has(kid.id)) continue;
+          seen.add(kid.id);
+          next.push(kid);
+        }
+      }
+      out.push(...next);
+      frontier = next;
+    }
+    return out;
+  }
+
+  private async assertValueTreeDeletable(
+    defs: EnumerationTypeDefinitions,
+    rows: readonly EnumerationRow[],
+  ): Promise<void> {
+    for (const row of rows) {
+      if (row.systemOnly) {
+        throw new EnumerationSystemOnlyException({ type: row.type, key: row.key });
+      }
+      if (!isDeletableType(defs, row.type)) {
+        throw new EnumerationDeleteNotSupportedException({ type: row.type });
+      }
+    }
+    // An operator's list is pointed at only by what is filed under it — all of it going too —
+    // so only a builtin's readers are counted, row by row, as `remove` counts them.
+    for (const row of rows) {
+      if (!isBuiltinCounted(row.type)) continue;
+      const usedBy = ((await this.repo.countReferences(row.type, row.key)) ?? []).filter(
+        (r) => r.count > 0,
+      );
+      if (usedBy.length > 0) {
+        throw new EnumerationInUseException({
+          type: row.type,
+          key: row.key,
+          references: usedBy.reduce((sum, r) => sum + r.count, 0),
+          usedBy,
+        });
+      }
+    }
+    const keysByType = new Map<string, string[]>();
+    for (const row of rows)
+      keysByType.set(row.type, [...(keysByType.get(row.type) ?? []), row.key]);
+    for (const [type, keys] of keysByType) {
+      if (defs.get(type)?.mirrorQuestionId == null) continue;
+      await this.questionnaire.assertMirroredListSurvives(type, keys);
+    }
+  }
+
+  /** The live questions whose answers the lists are — each level's own question. */
+  private async levelQuestions(
+    kinds: readonly EnumerationTypeDefinition[],
+  ): Promise<{ code: string; labelAr: string; labelEn: string }[]> {
+    const ids = kinds.flatMap((k) => (k.mirrorQuestionId === null ? [] : [k.mirrorQuestionId]));
+    return (await this.questionnaire.activeQuestionsByIds(ids)).map((q) => ({
+      code: q.code,
+      labelAr: q.questionAr,
+      labelEn: q.questionEn,
+    }));
+  }
+
+  /**
+   * Every guard a level delete passes, checked before anything is written, in the order the
+   * admin can act on them; answers the facts that go with it.
+   */
+  private async assertLevelDeletable(
+    defs: EnumerationTypeDefinitions,
+    kinds: readonly EnumerationTypeDefinition[],
+  ): Promise<EnumerationRow[]> {
+    for (const def of kinds) {
+      if (def.systemOnly) {
+        throw new EnumerationTypeSystemOnlyException({ key: def.key, attempted: 'delete' });
+      }
+      // The root of a chain (`deletable: false`) is what bank tables key on; a builtin's
+      // values have readers this walk does not count.
+      if (!def.deletable || isBuiltinCounted(def.key)) {
+        throw new EnumerationDeleteNotSupportedException({ type: def.key });
+      }
+    }
+    const questionIds = new Set(
+      kinds.flatMap((k) => (k.mirrorQuestionId === null ? [] : [k.mirrorQuestionId])),
+    );
+    const facts: EnumerationRow[] = [];
+    if (questionIds.size > 0) {
+      for (const [factId, question] of await this.repo.boundQuestions({ type: FACT_TYPE })) {
+        if (!questionIds.has(question.id)) continue;
+        const fact = await this.repo.findById(factId);
+        if (!fact) continue;
+        if (fact.systemOnly) {
+          throw new EnumerationSystemOnlyException({ type: fact.type, key: fact.key });
+        }
+        // The readers themselves rather than `countReferences`' tally: the dialog names the
+        // bank programmes, so the admin knows where to take the rule off first.
+        const readers = await this.repo.surrogateFactReaders(fact.key);
+        if (readers.length > 0) {
+          throw new EnumerationInUseException({
+            type: FACT_TYPE,
+            key: fact.key,
+            references: readers.length,
+            usedBy: countBy(readers.map((r) => r.source)),
+            refs: [...new Set(readers.map((r) => r.ref))].sort(),
+          });
+        }
+        facts.push(fact);
+      }
+    }
+    await this.questionnaire.retireListQuestions([...questionIds], 'dry-run', {
+      dryRun: true,
+      factKeysGoing: facts.map((f) => f.key),
+    });
+    return facts;
+  }
+
   // ---- The questions a program asks -----------------------------------------
 
   /**
@@ -1472,6 +1742,8 @@ export class PlatformEnumerationsAdminService {
   async programNameQuestionScope(programNameKey: string | null): Promise<{
     /** Question IDS the name TICKED, per loan type — `program_name_question_addition`. */
     addedByCategory: Partial<Record<LoanCategory, string[]>>;
+    /** Question IDS in the name's own order, per loan type — empty = the pool's order. */
+    orderByCategory: Partial<Record<LoanCategory, string[]>>;
     locks: { code: string; reason: QuestionLockReason; categories?: LoanCategory[] }[];
     answeredByCategory: Partial<Record<LoanCategory, Record<string, string>>>;
   }> {
@@ -1482,10 +1754,14 @@ export class PlatformEnumerationsAdminService {
         : this.repo.memberCategories(PROGRAM_NAME_TYPE, programNameKey),
     ]);
     const addedByCategory: Partial<Record<LoanCategory, string[]>> = {};
+    const orderByCategory: Partial<Record<LoanCategory, string[]>> = {};
     const scopeIn = new Map<LoanCategory, QuestionLockScope>();
     for (const category of categories) {
       addedByCategory[category] = [
         ...(await this.repo.questionAdditions(programNameKey as string, category)),
+      ];
+      orderByCategory[category] = [
+        ...(await this.repo.questionOrder(programNameKey as string, category)),
       ];
       scopeIn.set(category, await this.repo.questionLockScopeFor(programNameKey, category));
     }
@@ -1508,7 +1784,7 @@ export class PlatformEnumerationsAdminService {
         out.push({ code: q.code, reason: 'program', categories: programIn });
       return out;
     });
-    return { addedByCategory, locks, answeredByCategory: {} };
+    return { addedByCategory, orderByCategory, locks, answeredByCategory: {} };
   }
 
   /**
@@ -2039,5 +2315,74 @@ export class PlatformEnumerationsAdminService {
       changes.deprecated = { from: false, to: true };
     }
     return changes;
+  }
+}
+
+// ---- Nested lists (v37.7.0) ---------------------------------------------------
+
+/** A refusal, as the delete dialog reads it: the code the error envelope would carry. */
+export interface DeleteBlocker {
+  code: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface NestedDeleteImpact {
+  id: string;
+  type: string;
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  /** What is filed under it, per list, at every depth. */
+  nested: { type: string; count: number }[];
+  blocker: DeleteBlocker | null;
+}
+
+export interface LevelDeleteImpact {
+  key: string;
+  /** The list and every list filed under it, nearest first, with how many values each holds. */
+  levels: { key: string; labelAr: string; labelEn: string; values: number }[];
+  /** The live questions whose answers those lists are — switched off with them. */
+  questions: { code: string; labelAr: string; labelEn: string }[];
+  blocker: DeleteBlocker | null;
+}
+
+/** `key` and every kind filed under it, at any depth, nearest first. */
+function kindsUnder(defs: EnumerationTypeDefinitions, key: string): EnumerationTypeDefinition[] {
+  const out: EnumerationTypeDefinition[] = [];
+  const seen = new Set<string>();
+  const queue = [key];
+  for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
+    if (seen.has(at)) continue;
+    seen.add(at);
+    const def = defs.get(at);
+    if (!def) continue;
+    out.push(def);
+    queue.push(...childTypesOf(defs, at));
+  }
+  return out;
+}
+
+function countByType(rows: readonly EnumerationRow[]): { type: string; count: number }[] {
+  return countBy(rows.map((r) => r.type)).map(({ source, count }) => ({ type: source, count }));
+}
+
+function countBy(values: readonly string[]): { source: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts].map(([source, count]) => ({ source, count }));
+}
+
+function isBuiltinCounted(type: string): boolean {
+  return (BUILTIN_REFERENCE_COUNTED_TYPES as readonly string[]).includes(type);
+}
+
+/** Run a guard; its refusal as data, `null` when it passes. Anything else still throws. */
+async function blockerOf(guard: () => Promise<unknown>): Promise<DeleteBlocker | null> {
+  try {
+    await guard();
+    return null;
+  } catch (err) {
+    if (err instanceof DomainException) return { code: err.code, meta: err.meta ?? null };
+    throw err;
   }
 }

@@ -464,7 +464,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get login_title => 'سجّل الدخول إلى حسابك';
 
   @override
-  String get login_subtitle => 'سجّل الدخول لاكتشاف أفضل عروض القروض';
+  String get login_subtitle => 'اكتشف أفضل عروض القروض لك.';
 
   @override
   String get login_identifier_label => 'البريد الإلكتروني';
@@ -485,10 +485,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get login_cta => 'تسجيل الدخول';
 
   @override
-  String get login_or_continue => 'أو تابع باستخدام';
+  String get login_or_continue => 'أو';
 
   @override
-  String get login_google => 'Google';
+  String get login_google => 'المتابعة باستخدام Google';
 
   @override
   String get login_no_account => 'ليس لديك حساب؟';
@@ -497,19 +497,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get login_create_account => 'إنشاء حساب';
 
   @override
-  String get login_terms => 'بالتسجيل، أنت توافق على شروط الخدمة';
+  String get login_terms => 'بتسجيل الدخول، أنت توافق على شروط الخدمة.';
 
   @override
   String get signup_title => 'أنشئ حسابك';
 
   @override
-  String get signup_subtitle => 'سجّل لاكتشاف أفضل عروض القروض';
+  String get signup_subtitle => 'سجّل لاكتشاف أفضل عروض القروض لك.';
 
   @override
-  String get signup_photo_upload => 'رفع';
+  String get signup_photo_upload => 'أضف صورة';
 
   @override
   String get signup_photo_optional => 'اختياري';
+
+  @override
+  String get signup_photo_caption => 'صورة الملف الشخصي (اختيارية)';
+
+  @override
+  String get signup_section_about => 'بياناتك';
+
+  @override
+  String get signup_section_security => 'الأمان';
+
+  @override
+  String get signup_national_id_note => 'اختياري الآن · مطلوب عند اختيار العرض';
 
   @override
   String get signup_first_name_label => 'الاسم الأول';
@@ -1900,25 +1912,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get offer_egp_month => 'ج.م / شهر';
 
   @override
-  String get offer_duration => 'المدة';
-
-  @override
-  String get offer_months => 'أشهر';
-
-  @override
-  String get offer_total_interest => 'إجمالي الفائدة';
-
-  @override
   String get offer_total_interest_caption => 'فائدة على مدة القرض';
 
   @override
-  String get offer_cash_received => 'المبلغ اللي هتستلمه';
+  String get offer_cash_received => 'الكاش في إيدك';
 
   @override
   String get offer_cash_received_caption => 'بعد خصم الرسوم';
-
-  @override
-  String get offer_egp_extra => 'ج.م إضافية';
 
   @override
   String get offer_national_id => 'الرقم القومي';
@@ -2223,11 +2223,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgot_password_phone_subtitle =>
-      'أدخل رقم هاتفك وسنرسل لك رمز تحقق.';
+      'أدخل رقم هاتفك وسنرسل لك رمز تحقق من 6 أرقام للتأكد من هويتك.';
 
   @override
   String get forgot_password_phone_hint =>
-      'سنرسل رمزًا من 6 أرقام إلى هاتفك للتأكد من هويتك.';
+      'استخدم الرقم المرتبط بحسابك في مصرفي.';
+
+  @override
+  String get forgot_password_remembered => 'تذكّرتها؟';
 
   @override
   String get forgot_password_send_cta => 'إرسال الرمز';
@@ -2446,6 +2449,112 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم تقصير المدة إلى أطول مدة يموّل بها هذا البنك سيارة مثل سيارتك';
 
   @override
+  String get offer_limited_by_ltv_unit =>
+      'محدود بنسبة تمويل البنك من قيمة الوحدة';
+
+  @override
+  String get offer_limited_by_installment_cap =>
+      'محدود حتى يبقى قسط هذا القرض في حدود نسبة البنك من دخلك';
+
+  @override
+  String get mortgage_situation_question => 'ما الذي يصف وضعك؟';
+
+  @override
+  String get mortgage_situation_have => 'أمتلك وحدة';
+
+  @override
+  String get mortgage_situation_need => 'أحتاج إلى وحدة';
+
+  @override
+  String get loan_setup_step_situation_helper => 'يصل هذا إلى البنك مع طلبك.';
+
+  @override
+  String get mortgage_situation_have_description =>
+      'أمتلك وحدة بالفعل وأريد تمويلًا عقاريًا بضمانها (مثل إعادة التمويل).';
+
+  @override
+  String get mortgage_situation_need_description =>
+      'أريد شراء وحدة والحصول على تمويل عقاري لشرائها.';
+
+  @override
+  String get mortgage_value_have_question => 'كم تساوي وحدتك اليوم؟';
+
+  @override
+  String get mortgage_value_have_helper =>
+      'قيمة الوحدة التي تملكها اليوم، بالجنيه.';
+
+  @override
+  String get mortgage_value_need_question => 'ما سعر الوحدة؟';
+
+  @override
+  String get mortgage_value_need_helper =>
+      'سعر الوحدة التي تريد شراءها، بالجنيه.';
+
+  @override
+  String get mortgage_amount_have_question => 'كم تريد أن تقترض بضمانها؟';
+
+  @override
+  String get mortgage_amount_have_helper =>
+      'المبلغ الذي تريد اقتراضه بضمان وحدتك.';
+
+  @override
+  String get mortgage_amount_need_question => 'كم تريد أن تموّل؟';
+
+  @override
+  String get mortgage_amount_need_helper =>
+      'الجزء من السعر الذي تريد أن يدفعه البنك.';
+
+  @override
+  String get offer_installment_share => 'قسط هذا القرض';
+
+  @override
+  String offer_installment_share_caption(String cap) {
+    return 'من دخلك · الحد $cap%';
+  }
+
+  @override
+  String get offer_mortgage_limits => 'حدود التمويل العقاري';
+
+  @override
+  String get offer_mortgage_within_limits => 'ضمن حدود هذا البنك';
+
+  @override
+  String get offer_mortgage_outside_limits => 'تجاوز أحد حدود هذا البنك';
+
+  @override
+  String get offer_mortgage_finance_to_value => 'التمويل من قيمة الوحدة';
+
+  @override
+  String get offer_mortgage_installment_to_income =>
+      'قسط التمويل العقاري من الدخل';
+
+  @override
+  String get offer_mortgage_all_installments => 'كل الأقساط من الدخل';
+
+  @override
+  String offer_mortgage_limit(String limit) {
+    return 'الحد $limit%';
+  }
+
+  @override
+  String get offer_mortgage_unit_value => 'قيمة الوحدة';
+
+  @override
+  String get offer_mortgage_highest_finance => 'أعلى تمويل حسب أرقامك';
+
+  @override
+  String get offer_mortgage_finance_used => 'التمويل في هذا العرض';
+
+  @override
+  String get offer_mortgage_income_counted => 'الدخل الشهري الذي يحتسبه البنك';
+
+  @override
+  String get offer_mortgage_installments_today => 'أقساطك الحالية من الدخل';
+
+  @override
+  String get offer_mortgage_income_left => 'المتبقي من الدخل كل شهر';
+
+  @override
   String get results_unavailable_no_max_for_answer =>
       'هذا البنك لا يحدد مبلغًا للإجابات التي ذكرتها.';
 
@@ -2460,4 +2569,332 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get results_unavailable_product_retired =>
       'هذا البنك لا يقدم هذا البرنامج حاليًا.';
+
+  @override
+  String get offer_docs_title => 'ارفع مستنداتك';
+
+  @override
+  String get offer_docs_subtitle => 'يحتاج البنك هذه الأوراق لمراجعة طلبك.';
+
+  @override
+  String offer_docs_section(String bank) {
+    return 'مستندات $bank';
+  }
+
+  @override
+  String offer_docs_progress(int done, int total) {
+    return 'تم رفع $done من $total';
+  }
+
+  @override
+  String get offer_docs_tap_to_upload => 'اضغط لالتقاط صورة أو اختيار واحدة';
+
+  @override
+  String get offer_docs_uploading => 'جارٍ الرفع…';
+
+  @override
+  String get offer_docs_uploaded => 'تم الرفع — اضغط للاستبدال';
+
+  @override
+  String get offer_docs_national_id_on_file => 'موجودة في ملفك الشخصي';
+
+  @override
+  String get offer_docs_source_title => 'أضف مستندًا';
+
+  @override
+  String get offer_docs_submit => 'أرسل طلبي';
+
+  @override
+  String get offer_docs_pending_hint => 'ارفع كل المستندات لإرسال طلبك.';
+
+  @override
+  String offer_top_matches_note(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أفضل $count عروض لك، بالترتيب الذي اخترته.',
+      two: 'أفضل عرضين لك، بالترتيب الذي اخترته.',
+      one: 'أفضل عرض يناسب ما طلبته.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get common_back => 'رجوع';
+
+  @override
+  String common_step_of(int current, int total) {
+    return 'الخطوة $current من $total';
+  }
+
+  @override
+  String get home_brand => 'مصرفي';
+
+  @override
+  String get home_cat_personal_hint => 'سيولة لما تحتاجه';
+
+  @override
+  String get home_cat_mortgage_hint => 'اشترِ منزلك أو أكمله';
+
+  @override
+  String get home_cat_car_hint => 'سيارة جديدة أو مستعملة';
+
+  @override
+  String get home_cat_business_hint => 'نمِّ نشاطك التجاري';
+
+  @override
+  String get home_choice_label => 'اختيارك';
+
+  @override
+  String get home_choice_personal => 'قرض شخصي';
+
+  @override
+  String get home_choice_mortgage => 'تمويل عقاري';
+
+  @override
+  String get home_choice_car => 'قرض سيارة';
+
+  @override
+  String get home_choice_business => 'قرض أعمال';
+
+  @override
+  String saved_offers_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عرضًا تتابعه',
+      few: '$count عروض تتابعها',
+      two: 'عرضان تتابعهما',
+      one: 'عرض واحد تتابعه',
+      zero: 'لا شيء محفوظ بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get saved_offers_hint => 'اضغط على القلب في أي عرض لتحتفظ به هنا.';
+
+  @override
+  String get saved_offers_unsave => 'إلغاء حفظ العرض';
+
+  @override
+  String get account_profile_hint => 'اعرض ملفك الشخصي وعدّله';
+
+  @override
+  String get offer_monthly_payment => 'القسط الشهري';
+
+  @override
+  String offer_apr_pill(String pct) {
+    return '$pct% عائد سنوي ثابت';
+  }
+
+  @override
+  String offer_term_chip(int count) {
+    return 'لمدة $count شهرًا';
+  }
+
+  @override
+  String get offer_you_borrow => 'مبلغ القرض';
+
+  @override
+  String offer_interest_over(int count) {
+    return '+ الفوائد على $count شهرًا';
+  }
+
+  @override
+  String get offer_total_you_repay => '= إجمالي ما ستسدده';
+
+  @override
+  String get offer_national_id_waiting => 'في انتظار بطاقتك الشخصية';
+
+  @override
+  String get offer_national_id_ready => 'الوجهان محفوظان في ملفك';
+
+  @override
+  String get offer_your_request => 'طلبك';
+
+  @override
+  String get offer_currency => 'ج.م';
+
+  @override
+  String get offer_more_figures => 'أرقام أخرى';
+
+  @override
+  String get offer_save => 'احفظ العرض';
+
+  @override
+  String get offer_docs_for => 'مستندات';
+
+  @override
+  String get offer_docs_take_photo => 'التقط صورة أو اختر ملفًا';
+
+  @override
+  String offer_docs_left(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يتبقى $count مستندًا قبل الإرسال',
+      few: 'يتبقى $count مستندات قبل الإرسال',
+      two: 'يتبقى مستندان قبل الإرسال',
+      one: 'يتبقى مستند واحد قبل الإرسال',
+      zero: 'كل المستندات جاهزة — يمكنك الإرسال',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String offer_docs_count(int done, int total) {
+    return '$done من $total';
+  }
+
+  @override
+  String get offer_docs_optional => 'اختياري';
+
+  @override
+  String get offer_docs_card_title => 'المستندات';
+
+  @override
+  String get offer_docs_required_in =>
+      'المستندات المطلوبة جاهزة — يمكنك الإرسال';
+
+  @override
+  String get profile_edit_title => 'تعديل الملف الشخصي';
+
+  @override
+  String get profile_save_changes => 'حفظ التغييرات';
+
+  @override
+  String get profile_cant_change => 'لا يمكن تغييره';
+
+  @override
+  String get profile_id_required => 'مطلوبة لأهلية القرض';
+
+  @override
+  String get profile_id_replace => 'استبدال';
+
+  @override
+  String get profile_id_add => 'إضافة';
+
+  @override
+  String get profile_id_on_file => 'تم رفع البطاقة الشخصية';
+
+  @override
+  String get profile_id_missing => 'أضف بطاقتك الشخصية';
+
+  @override
+  String get profile_change_photo => 'تغيير الصورة';
+
+  @override
+  String get login_show_password => 'إظهار كلمة المرور';
+
+  @override
+  String get login_hide_password => 'إخفاء كلمة المرور';
+
+  @override
+  String get profile_email_invalid => 'أدخل بريدًا إلكترونيًا صحيحًا';
+
+  @override
+  String get splash_tagline => 'مستشارك للقروض';
+
+  @override
+  String get splash_brand_label => 'مصرفي';
+
+  @override
+  String get business_lead_activity_question => 'إيه نشاط شركتك؟';
+
+  @override
+  String get business_lead_activity_helper => 'عشان نرشح لك البنوك المناسبة.';
+
+  @override
+  String get business_lead_activity_industrial_hint => 'مصانع وورش وإنتاج';
+
+  @override
+  String get business_lead_activity_services_hint =>
+      'رعاية صحية وتعليم ونقل ومطاعم وغيرها';
+
+  @override
+  String get business_lead_activity_commercial_hint =>
+      'تجارة واستيراد وتصدير وبيع جملة وتجزئة';
+
+  @override
+  String get business_lead_revenue_question => 'إيرادات شركتك كام في السنة؟';
+
+  @override
+  String get business_lead_revenue_helper => 'رقم تقريبي يكفي.';
+
+  @override
+  String get business_lead_contact_question => 'نكلمك على رقم إيه؟';
+
+  @override
+  String get business_lead_contact_helper => 'فريق تمويل الشركات هيتصل بيك.';
+
+  @override
+  String get business_lead_phone_label => 'رقم التواصل';
+
+  @override
+  String get business_lead_phone_hint => '01XXXXXXXXX';
+
+  @override
+  String get business_lead_phone_error => 'اكتب رقم التليفون كامل';
+
+  @override
+  String get business_lead_name_label => 'اسمك أو اسم الشركة (اختياري)';
+
+  @override
+  String get business_lead_send => 'اطلب مكالمة';
+
+  @override
+  String get business_lead_agree =>
+      'بإرسال الطلب، توافق إن مصرفي يتواصل معاك بخصوص تمويل الشركات.';
+
+  @override
+  String get business_lead_or => 'أو';
+
+  @override
+  String get business_lead_contact_team => 'تواصل مع فريقنا';
+
+  @override
+  String business_lead_whatsapp_or_call(String phone) {
+    return 'واتساب أو مكالمة $phone';
+  }
+
+  @override
+  String get business_lead_send_failed =>
+      'الطلب ما اتبعتش. حاول تاني أو تواصل مع فريقنا.';
+
+  @override
+  String get business_lead_whatsapp_failed => 'تعذّر فتح واتساب.';
+
+  @override
+  String get business_lead_done_title => 'فريقنا هيتواصل معاك';
+
+  @override
+  String business_lead_done_body(String phone) {
+    return 'وصلنا طلبك وهنكلمك على $phone.';
+  }
+
+  @override
+  String get business_lead_back_home => 'الرجوع للرئيسية';
+
+  @override
+  String get business_lead_error_title => 'تعذّر تحميل النموذج';
+
+  @override
+  String get business_lead_unavailable =>
+      'طلبات تمويل الشركات متوقفة حاليًا. تواصل مع فريقنا.';
+
+  @override
+  String get business_lead_msg_title => 'طلب تمويل شركات جديد';
+
+  @override
+  String get business_lead_msg_activity => 'النشاط';
+
+  @override
+  String get business_lead_msg_revenue => 'الإيرادات السنوية';
+
+  @override
+  String get business_lead_msg_mobile => 'الموبايل';
+
+  @override
+  String get business_lead_msg_name => 'الاسم';
 }

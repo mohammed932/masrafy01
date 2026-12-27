@@ -463,10 +463,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboarding_lang_toggle => 'العربية';
 
   @override
-  String get login_title => 'Sign in to your Account';
+  String get login_title => 'Sign in to your account';
 
   @override
-  String get login_subtitle => 'Sign in to explore your best loan offers';
+  String get login_subtitle => 'Explore the best loan offers for you.';
 
   @override
   String get login_identifier_label => 'Email';
@@ -487,10 +487,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get login_cta => 'Sign in';
 
   @override
-  String get login_or_continue => 'or continue with';
+  String get login_or_continue => 'or';
 
   @override
-  String get login_google => 'Google';
+  String get login_google => 'Continue with Google';
 
   @override
   String get login_no_account => 'Don\'t have an account?';
@@ -499,19 +499,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get login_create_account => 'Create account';
 
   @override
-  String get login_terms => 'By signing up, you agree to the Terms of Service';
+  String get login_terms => 'By signing in, you agree to the Terms of Service.';
 
   @override
-  String get signup_title => 'Create your Account';
+  String get signup_title => 'Create your account';
 
   @override
-  String get signup_subtitle => 'Sign up to explore your best loan offers';
+  String get signup_subtitle =>
+      'Sign up to explore the best loan offers for you.';
 
   @override
-  String get signup_photo_upload => 'Upload';
+  String get signup_photo_upload => 'Add photo';
 
   @override
   String get signup_photo_optional => 'Optional';
+
+  @override
+  String get signup_photo_caption => 'Profile photo (optional)';
+
+  @override
+  String get signup_section_about => 'About you';
+
+  @override
+  String get signup_section_security => 'Security';
+
+  @override
+  String get signup_national_id_note =>
+      'Optional now · needed when you pick an offer';
 
   @override
   String get signup_first_name_label => 'First name';
@@ -603,7 +617,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'I agree to Masrafy\'s Terms of Service and Privacy Policy, and consent to processing my financial data.';
 
   @override
-  String get signup_cta => 'Create Account';
+  String get signup_cta => 'Create account';
 
   @override
   String get signup_have_account => 'Already have an account?';
@@ -845,7 +859,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get home_cat_mortgage => 'Mortgage';
 
   @override
-  String get home_cat_car => 'Auto loan';
+  String get home_cat_car => 'Car loan';
 
   @override
   String get home_cat_business => 'Business';
@@ -1939,25 +1953,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offer_egp_month => 'EGP / month';
 
   @override
-  String get offer_duration => 'Duration';
-
-  @override
-  String get offer_months => 'months';
-
-  @override
-  String get offer_total_interest => 'Total interest';
-
-  @override
   String get offer_total_interest_caption => 'interest over the term';
 
   @override
-  String get offer_cash_received => 'Cash you receive';
+  String get offer_cash_received => 'Cash in hand';
 
   @override
   String get offer_cash_received_caption => 'after fees';
-
-  @override
-  String get offer_egp_extra => 'EGP paid extra';
 
   @override
   String get offer_national_id => 'National ID';
@@ -2263,11 +2265,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgot_password_phone_subtitle =>
-      'Enter your phone number and we\'ll send you a verification code.';
+      'Enter your phone number and we\'ll send you a 6-digit verification code to confirm it\'s you.';
 
   @override
   String get forgot_password_phone_hint =>
-      'We\'ll send a 6-digit code to your phone to confirm it\'s you.';
+      'Use the number linked to your Masrafy account.';
+
+  @override
+  String get forgot_password_remembered => 'Remembered it?';
 
   @override
   String get forgot_password_send_cta => 'Send code';
@@ -2493,6 +2498,118 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shortened to the longest term this bank finances a car like yours for';
 
   @override
+  String get offer_limited_by_ltv_unit =>
+      'Capped at this bank\'s share of the unit\'s value';
+
+  @override
+  String get offer_limited_by_installment_cap =>
+      'Capped so this loan\'s installment stays within the bank\'s share of your income';
+
+  @override
+  String get mortgage_situation_question =>
+      'What best describes your situation?';
+
+  @override
+  String get mortgage_situation_have => 'I have a unit';
+
+  @override
+  String get mortgage_situation_need => 'I need a unit';
+
+  @override
+  String get loan_setup_step_situation_helper =>
+      'This goes to the bank with your request.';
+
+  @override
+  String get mortgage_situation_have_description =>
+      'I already own a unit and want a mortgage against it (e.g. home equity or refinance).';
+
+  @override
+  String get mortgage_situation_need_description =>
+      'I want to buy a unit and get a mortgage to finance the purchase.';
+
+  @override
+  String get mortgage_value_have_question => 'What is your unit worth today?';
+
+  @override
+  String get mortgage_value_have_helper =>
+      'Today\'s value of the unit you own, in pounds.';
+
+  @override
+  String get mortgage_value_need_question => 'What is the unit\'s price?';
+
+  @override
+  String get mortgage_value_need_helper =>
+      'The price of the unit you want to buy, in pounds.';
+
+  @override
+  String get mortgage_amount_have_question =>
+      'How much do you want against it?';
+
+  @override
+  String get mortgage_amount_have_helper =>
+      'The amount you want to borrow against your unit.';
+
+  @override
+  String get mortgage_amount_need_question =>
+      'How much do you want to finance?';
+
+  @override
+  String get mortgage_amount_need_helper =>
+      'The part of the price you want the bank to pay.';
+
+  @override
+  String get offer_installment_share => 'This loan\'s installment';
+
+  @override
+  String offer_installment_share_caption(String cap) {
+    return 'of your income · limit $cap%';
+  }
+
+  @override
+  String get offer_mortgage_limits => 'Mortgage limits';
+
+  @override
+  String get offer_mortgage_within_limits => 'Within this bank\'s limits';
+
+  @override
+  String get offer_mortgage_outside_limits => 'Past one of this bank\'s limits';
+
+  @override
+  String get offer_mortgage_finance_to_value => 'Finance to unit value';
+
+  @override
+  String get offer_mortgage_installment_to_income =>
+      'Mortgage installment to income';
+
+  @override
+  String get offer_mortgage_all_installments => 'All installments to income';
+
+  @override
+  String offer_mortgage_limit(String limit) {
+    return 'Limit $limit%';
+  }
+
+  @override
+  String get offer_mortgage_unit_value => 'Unit value';
+
+  @override
+  String get offer_mortgage_highest_finance =>
+      'Highest finance for your numbers';
+
+  @override
+  String get offer_mortgage_finance_used => 'Finance in this offer';
+
+  @override
+  String get offer_mortgage_income_counted => 'Monthly income the bank counts';
+
+  @override
+  String get offer_mortgage_installments_today =>
+      'Installments to income today';
+
+  @override
+  String get offer_mortgage_income_left => 'Income left each month';
+
+  @override
   String get results_unavailable_no_max_for_answer =>
       'This bank sets no limit for the answers you gave.';
 
@@ -2507,4 +2624,333 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get results_unavailable_product_retired =>
       'This bank is not offering this program right now.';
+
+  @override
+  String get offer_docs_title => 'Upload your documents';
+
+  @override
+  String get offer_docs_subtitle =>
+      'The bank needs these papers to review your application.';
+
+  @override
+  String offer_docs_section(String bank) {
+    return 'Documents for $bank';
+  }
+
+  @override
+  String offer_docs_progress(int done, int total) {
+    return '$done of $total uploaded';
+  }
+
+  @override
+  String get offer_docs_tap_to_upload => 'Tap to take a photo or choose one';
+
+  @override
+  String get offer_docs_uploading => 'Uploading…';
+
+  @override
+  String get offer_docs_uploaded => 'Uploaded — tap to replace';
+
+  @override
+  String get offer_docs_national_id_on_file => 'On file from your profile';
+
+  @override
+  String get offer_docs_source_title => 'Add a document';
+
+  @override
+  String get offer_docs_submit => 'Send my application';
+
+  @override
+  String get offer_docs_pending_hint =>
+      'Upload every document to send your application.';
+
+  @override
+  String offer_top_matches_note(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your best $count matches, in the order you asked for.',
+      one: 'Your best match for what you asked.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get common_back => 'Back';
+
+  @override
+  String common_step_of(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get home_brand => 'Masrafy';
+
+  @override
+  String get home_cat_personal_hint => 'Cash for what you need';
+
+  @override
+  String get home_cat_mortgage_hint => 'Buy or finish a home';
+
+  @override
+  String get home_cat_car_hint => 'A new or used car';
+
+  @override
+  String get home_cat_business_hint => 'Grow your business';
+
+  @override
+  String get home_choice_label => 'Your choice';
+
+  @override
+  String get home_choice_personal => 'Personal loan';
+
+  @override
+  String get home_choice_mortgage => 'Mortgage';
+
+  @override
+  String get home_choice_car => 'Car loan';
+
+  @override
+  String get home_choice_business => 'Business loan';
+
+  @override
+  String saved_offers_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offers you\'re keeping an eye on',
+      one: '1 offer you\'re keeping an eye on',
+      zero: 'Nothing saved yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get saved_offers_hint => 'Tap the heart on any offer to keep it here.';
+
+  @override
+  String get saved_offers_unsave => 'Unsave offer';
+
+  @override
+  String get account_profile_hint => 'View and edit your profile';
+
+  @override
+  String get offer_monthly_payment => 'Monthly payment';
+
+  @override
+  String offer_apr_pill(String pct) {
+    return '$pct% fixed APR';
+  }
+
+  @override
+  String offer_term_chip(int count) {
+    return 'for $count months';
+  }
+
+  @override
+  String get offer_you_borrow => 'You borrow';
+
+  @override
+  String offer_interest_over(int count) {
+    return '+ Interest over $count months';
+  }
+
+  @override
+  String get offer_total_you_repay => '= Total you repay';
+
+  @override
+  String get offer_national_id_waiting => 'Waiting for your personal ID';
+
+  @override
+  String get offer_national_id_ready => 'Both sides are on file';
+
+  @override
+  String get offer_your_request => 'Your request';
+
+  @override
+  String get offer_currency => 'EGP';
+
+  @override
+  String get offer_more_figures => 'More figures';
+
+  @override
+  String get offer_save => 'Save offer';
+
+  @override
+  String get offer_docs_for => 'Documents for';
+
+  @override
+  String get offer_docs_take_photo => 'Take a photo or choose a file';
+
+  @override
+  String offer_docs_left(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count documents left before you can send',
+      one: '1 document left before you can send',
+      zero: 'Everything is in — you can send it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String offer_docs_count(int done, int total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get offer_docs_optional => 'Optional';
+
+  @override
+  String get offer_docs_card_title => 'Documents';
+
+  @override
+  String get offer_docs_required_in =>
+      'The required documents are in — you can send it';
+
+  @override
+  String get profile_edit_title => 'Edit profile';
+
+  @override
+  String get profile_save_changes => 'Save changes';
+
+  @override
+  String get profile_cant_change => 'Can\'t be changed';
+
+  @override
+  String get profile_id_required => 'Required for loan eligibility';
+
+  @override
+  String get profile_id_replace => 'Replace';
+
+  @override
+  String get profile_id_add => 'Add';
+
+  @override
+  String get profile_id_on_file => 'National ID uploaded';
+
+  @override
+  String get profile_id_missing => 'Add your National ID';
+
+  @override
+  String get profile_change_photo => 'Change photo';
+
+  @override
+  String get login_show_password => 'Show password';
+
+  @override
+  String get login_hide_password => 'Hide password';
+
+  @override
+  String get profile_email_invalid => 'Enter a valid email address';
+
+  @override
+  String get splash_tagline => 'Your loan advisor';
+
+  @override
+  String get splash_brand_label => 'Masrafy';
+
+  @override
+  String get business_lead_activity_question => 'What does your business do?';
+
+  @override
+  String get business_lead_activity_helper =>
+      'We use this to match you with the right banks.';
+
+  @override
+  String get business_lead_activity_industrial_hint =>
+      'Factories, workshops and production';
+
+  @override
+  String get business_lead_activity_services_hint =>
+      'Healthcare, education, transport, restaurants and more';
+
+  @override
+  String get business_lead_activity_commercial_hint =>
+      'Trading, import and export, retail and wholesale';
+
+  @override
+  String get business_lead_revenue_question =>
+      'What are your revenues per year?';
+
+  @override
+  String get business_lead_revenue_helper => 'An estimate is fine.';
+
+  @override
+  String get business_lead_contact_question => 'Where can our team reach you?';
+
+  @override
+  String get business_lead_contact_helper =>
+      'Our business finance team will call you back.';
+
+  @override
+  String get business_lead_phone_label => 'Your contact number';
+
+  @override
+  String get business_lead_phone_hint => '01XXXXXXXXX';
+
+  @override
+  String get business_lead_phone_error => 'Enter a full phone number';
+
+  @override
+  String get business_lead_name_label => 'Your name or company (optional)';
+
+  @override
+  String get business_lead_send => 'Request a call';
+
+  @override
+  String get business_lead_agree =>
+      'By sending, you agree that Masrafy may contact you about business finance.';
+
+  @override
+  String get business_lead_or => 'or';
+
+  @override
+  String get business_lead_contact_team => 'Contact our team';
+
+  @override
+  String business_lead_whatsapp_or_call(String phone) {
+    return 'WhatsApp or call $phone';
+  }
+
+  @override
+  String get business_lead_send_failed =>
+      'Your request was not sent. Try again, or contact our team.';
+
+  @override
+  String get business_lead_whatsapp_failed => 'WhatsApp could not be opened.';
+
+  @override
+  String get business_lead_done_title => 'Our team will contact you';
+
+  @override
+  String business_lead_done_body(String phone) {
+    return 'We received your request and will call you on $phone.';
+  }
+
+  @override
+  String get business_lead_back_home => 'Back to home';
+
+  @override
+  String get business_lead_error_title => 'Could not load the form';
+
+  @override
+  String get business_lead_unavailable =>
+      'Business loan requests are paused right now. Contact our team instead.';
+
+  @override
+  String get business_lead_msg_title => 'New business loan request';
+
+  @override
+  String get business_lead_msg_activity => 'Category';
+
+  @override
+  String get business_lead_msg_revenue => 'Revenues per year';
+
+  @override
+  String get business_lead_msg_mobile => 'Mobile';
+
+  @override
+  String get business_lead_msg_name => 'Name';
 }

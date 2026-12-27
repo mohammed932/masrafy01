@@ -64,9 +64,9 @@ class MasrafyDarkTheme extends MasrafyColorTheme {
   @override
   Color get white => const Color(0xFFFFFFFF);
 
-  // Midnight Navy (Dark) base; text on Ghost White.
+  // Fresh dark: the deep navy page; text on it near-white.
   @override
-  Color get bgBase => const Color(0xFF020F27);
+  Color get bgBase => const Color(0xFF0B1020);
 
   @override
   Color get textBase => const Color(0xFFFFFFFF);

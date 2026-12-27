@@ -4,6 +4,8 @@
  * Decimal is imported from the runtime library type only (not Prisma namespace).
  */
 
+import type { ProgramCondition } from './pipeline/program-conditions';
+import type { ProgramCase } from './pipeline/program-cases';
 import type { Decimal } from '@prisma/client/runtime/library';
 import type {
   RateBandValue,
@@ -90,6 +92,11 @@ export interface ApplicantProfile {
   priority: ApplicationPriority;
   nationalId?: string;
   employment: EmploymentProfile;
+  /**
+   * Which of the rules' inputs the customer actually ANSWERED (not defaulted). A rule whose
+   * answer is still to come is not held against them (`match-gate.ts`).
+   */
+  answered?: { monthsInJob?: boolean; salaryTransfer?: boolean };
   obligations: ObligationsProfile;
   assets: AssetsProfile;
   mortgageDetails?: MortgageDetails;
@@ -186,6 +193,11 @@ export interface PricingConfig {
    * before it existed, so the cascade is unchanged for all of them.
    */
   rateByFact?: FactGridConfig;
+  /**
+   * Interest-free years (v37.0.0), keyed like `rateByFact`: when the loan's term fits inside
+   * the years matched, the whole loan is priced at 0%. A longer term pays the matched rate.
+   */
+  interestFreeYearsByFact?: FactGridConfig;
   rateByDownPaymentPercent?: RateBandMap;
   rateByAssetValueBand?: RateBandMap;
   rateByLoanAmountBand?: RateBandMap;
@@ -224,11 +236,14 @@ export interface LoanLimitsConfig {
    */
   maxLoanAdjustments?: MaxLoanAdjustment[];
   /**
-   * The share of an asset's price this program finances — 40% against a 60% down payment.
+   * The share of an asset's price this program finances — 40% against a 60% down payment, or
+   * 80% of a unit's value.
    *
-   * Read by `pipeline/ltv-ceiling.ts` for a CAR only, because a car's price is a figure the
-   * applicant types exactly (`car_price`) while a mortgage's is still a bucket midpoint, and
-   * capping money by a midpoint is the defect FR-018 exists to prevent.
+   * Read by `pipeline/ltv-ceiling.ts` against the price of what the program finances: the car
+   * (`car_price`) on every program but a mortgage, the unit (`mortgage_unit_value`, v37.10.0)
+   * on a mortgage program. Both are figures the applicant types exactly; until v37.10.0 a
+   * mortgage's value was a bucket midpoint, and capping money by a midpoint is the defect
+   * FR-018 exists to prevent.
    */
   ltvCeilingPercent?: string;
   /**
@@ -290,6 +305,13 @@ export interface TenorConfig {
    * regardless of what term was asked for — there is no "too old, but only for 84 months".
    */
   maxVehicleAgeYearsByFact?: FactGridConfig;
+  /**
+   * The oldest the car may be when the LAST instalment is paid, in years (2026-11-20): "model
+   * year + term ≤ 14 years". Read in `quote.ts` as one more term ceiling — the term is cut to
+   * (N − the car's age) years, and only a car with no term left is refused. Keyed like every
+   * plan table: by the down payment first, then any answer (origin, dealer).
+   */
+  maxCarAgeAtEndYearsByFact?: FactGridConfig;
 }
 
 export interface EligibilityConfig {
@@ -340,6 +362,18 @@ export interface EligibilityConfig {
    * partial map narrows nothing.
    */
   dbrCapPercentByEmploymentType?: Record<string, string>;
+  /**
+   * v37.10.0 — the most THIS loan's instalment may take of the applicant's income, as a
+   * percentage, beside the debt-burden cap on every instalment together (`dbrCapPercent`).
+   *
+   * The mortgage sheets state both: "the mortgage instalment at most 40% of income, all
+   * instalments at most 50%". Generic, not mortgage-only (Principle II — a figure on the
+   * program, never a category branch): any program may state one. Absent = no such cap, and
+   * the debt-burden cap alone decides, exactly as before the field existed. Decimal string in
+   * (0, 100]; anything else is ignored by the engine rather than capping at a figure nobody
+   * wrote. Untouched by the catalog's debt-burden mirror (`dbr-mirror.ts` spreads it through).
+   */
+  installmentCapPercent?: string;
 }
 
 /**
@@ -825,6 +859,8 @@ export interface DeprecatedKeyWarning {
 export interface BankProgramSnapshot {
   id: string;
   programCode: string;
+  /** v37.1.0 — a car program finances `new`, `used` or `any`; null/absent off car. */
+  carCondition?: string | null;
   bankName: string;
   /** Phase-1 spec: partner bank flag. Used by ranking as a final tiebreaker
    *  so identical primary-sort-key offers from featured banks rank first. */
@@ -835,8 +871,20 @@ export interface BankProgramSnapshot {
   active: boolean;
   /** Islamic-finance program. Carried onto every offer so the badge cannot go stale. */
   isShariaCompliant: boolean;
+  /**
+   * The program's product's OWN groups (v36.1.0): value key → class key, for the values the
+   * product filed differently from the shared lists. Absent = the shared classes only.
+   * Merged by `groupsFor`.
+   */
+  productParentKeys?: Readonly<Record<string, string>>;
   version: number;
   requiredDocuments: string[];
+  /**
+   * v37.6.0 — documents the bank accepts but does not insist on. Optional so a snapshot
+   * built by hand (a draft check, the calculator's generic program) need not state it;
+   * absent = none.
+   */
+  optionalDocuments?: string[];
   createdAt: Date;
 
   tenor: TenorConfig;
@@ -863,6 +911,18 @@ export interface BankProgramSnapshot {
    * `pipeline/iscore.ts`.
    */
   iScoreTiers?: { readonly tiers: IScoreTiers; readonly source: IScoreTiersSource };
+
+  /**
+   * Feature 013 — the bank's eligibility conditions on the applicant's answers. Absent or
+   * empty = none. A failure is a stated refusal in `quoteProgram`, never a filter.
+   */
+  conditions?: readonly ProgramCondition[];
+
+  /**
+   * v36.4.0 — the bank's CASES: combinations of answers that replace a figure (or refuse).
+   * First match wins; absent or empty = none (`program-cases.ts`).
+   */
+  cases?: readonly ProgramCase[];
 
   /**
    * Set when the platform is withholding the calculation rather than the bank having
@@ -892,6 +952,12 @@ export interface CascadeTrace {
    * none applied — every offer written before the feature reads exactly as it did.
    */
   answerEffects?: AnswerEffect[];
+  /** The bank's case this quote was priced under (`program-cases.ts`). Absent = none. */
+  appliedCaseId?: string;
+  /** Its position in the bank's list, from 1, as the operator reads it. */
+  appliedCaseNumber?: number;
+  /** True when the term fit inside the program's interest-free years and was priced at 0%. */
+  interestFree?: boolean;
 }
 
 export interface FeesBreakdown {
@@ -948,6 +1014,8 @@ export interface Offer {
   effectiveTenorMonths: number;
   feesBreakdown: FeesBreakdown;
   requiredDocuments: string[];
+  /** v37.6.0 — the program's optional documents, frozen with the offer. */
+  optionalDocuments: string[];
   matchReasons: string[];
   cascadeTrace: CascadeTrace;
   qualitativeReviewBadge: boolean;
@@ -1011,6 +1079,23 @@ export interface Offer {
   bindingConstraint: BindingConstraint;
   /** The down payment this offer implies (car only), frozen for the same reason. */
   requiredDownPaymentEGP: Decimal | null;
+  /**
+   * v37.10.0 — the financed share applied, this loan's instalment as a share of income, and
+   * the program's cap on that share; frozen for the reason `dbrCapPercent` is (Principle I / A6).
+   * `null` when the quote carried none, and on every offer written before the columns.
+   */
+  ltvCeilingPercent: Decimal | null;
+  installmentPercent: Decimal | null;
+  installmentCapPercent: Decimal | null;
+  /**
+   * v37.10.1 — the price of what the program finances (the unit's value on a mortgage, the car's
+   * price otherwise), the income the two ratios above were measured on, and the instalments the
+   * applicant already pays that `dbrPercent` counted. Frozen so a mortgage offer can show the
+   * share of the unit it finances and the income left each month (Principle I / A6).
+   */
+  assetPriceEGP: Decimal | null;
+  recognisedIncomeEGP: Decimal | null;
+  existingObligationsEGP: Decimal | null;
   /**
    * The longest term this program would have written for THIS VEHICLE, before the applicant's
    * age or the program's own floor touched it.
@@ -1108,6 +1193,13 @@ export const BINDING_CONSTRAINTS = [
    * apply, whichever produced the FINAL term is the one reported — see `resolveTenor`.
    */
   'vehicle_tenor_cap',
+  /**
+   * v37.10.0 — the amount was cut so THIS loan's instalment stays within the program's
+   * `eligibility.installmentCapPercent` of income, which bound before the debt-burden cap on
+   * every instalment together did. Ranked with `dbr_affordability`: both are the income saying
+   * "no more", and the customer can act on either the same way — a longer term or a smaller ask.
+   */
+  'installment_cap',
 ] as const;
 
 export type BindingConstraint = (typeof BINDING_CONSTRAINTS)[number];
@@ -1272,6 +1364,28 @@ export interface Quote {
    * affordability. Absent when the program states no LTV or the applicant stated no car.
    */
   ltvCeilingEGP?: Decimal;
+  /**
+   * v37.10.0 — the share of the asset's price that produced `ltvCeilingEGP` (the scalar or the
+   * table row). Absent exactly when `ltvCeilingEGP` is. Frozen on the offer so a surface can say
+   * "at most 80% of the unit's value" without re-reading a program that may have changed.
+   */
+  ltvCeilingPercent?: Decimal;
+  /**
+   * v37.10.0 — this loan's instalment as a percentage of the recognised income, two decimals.
+   * The "this instalment" half of the pair `dbrPercent` is the "all instalments" half of.
+   * Absent when the income is not positive (no ratio exists).
+   */
+  installmentPercent?: Decimal;
+  /** v37.10.0 — the program's `eligibility.installmentCapPercent`, when it states one. */
+  installmentCapPercent?: Decimal;
+  /**
+   * v37.10.1 — the price of what this program finances, as the applicant stated it
+   * (`financedAssetPriceFor`: the unit's value on a mortgage, the car's price otherwise).
+   * Absent when none was stated.
+   */
+  assetPriceEGP?: Decimal;
+  /** v37.10.1 — the monthly instalments the applicant already pays, as the DBR counted them. */
+  existingObligationsEGP: Decimal;
   /**
    * What the customer has to put in: the car's price less the cash this offer pays out.
    *

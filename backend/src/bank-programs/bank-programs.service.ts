@@ -6,6 +6,7 @@ import { AuditEventType } from '../common/audit/audit-event-types';
 import { AuditEventRepository } from '../audit/audit-event.repository';
 import {
   PlatformEnumerationsRepository,
+  type DbrDefaults,
   type ProgramNameIncomeRuleRow,
   type ProgramUnderName,
 } from '../platform-enumerations/platform-enumerations.repository';
@@ -13,6 +14,7 @@ import { PlatformEnumerationsAdminService } from '../platform-enumerations/platf
 import {
   capShapeOf,
   exclusiveFactKeysOf,
+  isCapOnlyProduct,
   isCapOnlyProductKey,
 } from './blueprints/product-blueprints';
 import type { BlueprintCap } from './blueprints/product-blueprint.types';
@@ -24,11 +26,13 @@ import {
   SetSurrogateProductLoanAmountDefaultsDto,
   SetSurrogateProductRateDefaultsDto,
   SetSurrogateProductTenorDefaultsDto,
+  SetSurrogateProductDbrDefaultsDto,
   SetSurrogateProductIScoreDefaultsDto,
   SetSurrogateProductPlanDefaultsDto,
   SetSurrogateProductTemplateDto,
   type ProgramNameIncomeRuleResponseDto,
   type SurrogateProductDetailDto,
+  type SurrogateProductNotReadyReason,
   type SurrogateProductSummaryDto,
   type SurrogateProductTemplateResponseDto,
 } from './dto/program-name-income-rule.dto';
@@ -78,9 +82,10 @@ import {
   UnknownEnumerationKeyException,
   ProductTemplateInvalidException,
   ProductTemplateOrphansFiguresException,
+  ProductTemplateRedefinesFiguresException,
   ProductTemplateNotEditableException,
 } from '../common/errors/domain.exceptions';
-import { CreateBankProgramDto } from './dto/create-bank-program.dto';
+import { type CarCondition, CreateBankProgramDto } from './dto/create-bank-program.dto';
 import { UpdateBankProgramDto } from './dto/update-bank-program.dto';
 import {
   buildProgramCodeBase,
@@ -156,6 +161,15 @@ import type { TenorDefaults } from '@/matching/pipeline/tenor-inherit';
 import type { IScoreTiers } from '@/matching/pipeline/iscore';
 import { inheritsProductPlans, plansSourceOf } from '@/matching/pipeline/plan-inherit';
 import {
+  type CatalogDbr,
+  type DbrSource,
+  dbrSourceOf,
+  mirrorsCatalogDbr,
+  statesCatalogDbr,
+  withCatalogDbr,
+} from './dbr-mirror';
+import { casesFromWire, casesToWire } from './validation/program-cases.validator';
+import {
   compileTemplate,
   validateTemplate,
   waysOf,
@@ -167,6 +181,7 @@ import {
 } from '@/matching/pipeline/product-template-starters';
 import { paramKeysOf } from '@/matching/pipeline/product-rule';
 import { quoteProgram } from '@/matching/pipeline/quote';
+import { groupsFor } from '@/matching/pipeline/product-groups';
 import { resolveAssumedIncome } from '@/matching/pipeline/income-resolver';
 import { toBankProgramSnapshot } from './bank-program-snapshot.mapper';
 import {
@@ -183,6 +198,7 @@ import {
   type IncomeAssumptionConfig,
 } from '@/matching/types';
 import { ERROR_CODES } from '../common/errors/error-codes';
+import { DomainException } from '../common/errors/domain.exceptions';
 import { stableJson } from '../common/stable-json.util';
 
 /**
@@ -248,6 +264,9 @@ export class BankProgramsService {
     const catalogResolution = await this.catalogResolutionFor(dto.programNameKey);
     const catalogRule = catalogRuleOf(catalogResolution);
 
+    // The debt burden FIRST (v37.8.0), so every check below validates the caps as stored.
+    const dbrSource = await this.applyDbrSource(dto);
+
     // The rule AS IT WILL BE STORED, not as it arrived: `runCrossConfigChecks`
     // validates this exact object, so the save can never persist a shape nothing
     // checked (see `persistableIncomeAssumption`).
@@ -272,6 +291,7 @@ export class BankProgramsService {
         bankName: dto.bankName,
         productCategory: dto.productCategory,
         programNameKey: dto.programNameKey,
+        carCondition: carConditionFor(dto.productCategory, dto.carCondition),
       });
     }
 
@@ -321,9 +341,13 @@ export class BankProgramsService {
           // omitted field has to mean "this bank's own" — leave it untouched and a program
           // that once took the product's plans could never be given back its own.
           plansSource: dto.plansSource ?? null,
+          dbrSource,
+          carCondition: carConditionFor(dto.productCategory, dto.carCondition),
+          cases: casesFromWire(dto.cases) as unknown as JsonBlob | null,
           operatorNotes: dto.operatorNotes,
           operatorTips: dto.operatorTips,
           requiredDocuments: dto.requiredDocuments,
+          optionalDocuments: optionalDocumentsOf(dto),
           tenor: dto.tenor,
           loanLimits: dto.loanLimits,
           pricing: dto.pricing,
@@ -417,7 +441,14 @@ export class BankProgramsService {
       bankName: source.bankName,
       productCategory: source.productCategory,
       programNameKey,
+      carCondition: source.carCondition ?? null,
     });
+
+    // A copy keeps its source's debt-burden posture (v37.8.0). A follower filed under another
+    // name mirrors THAT name's caps; under a name whose catalog states none it keeps the
+    // source's figures as its own.
+    const copiedDbr =
+      dbrSourceOf(source.dbrSource) === 'catalog' ? await this.catalogDbrFor(programNameKey) : null;
 
     const program = await this.prisma.$transaction(async (tx) => {
       const created = await this.repo.create(
@@ -433,13 +464,19 @@ export class BankProgramsService {
           active: false,
           isShariaCompliant: source.isShariaCompliant,
           plansSource: source.plansSource,
+          dbrSource: copiedDbr === null ? (source.dbrSource === null ? null : 'own') : 'catalog',
+          carCondition: source.carCondition ?? null,
+          cases: (source.cases ?? null) as JsonBlob | null,
           operatorNotes: source.operatorNotes,
           operatorTips: source.operatorTips,
           requiredDocuments: source.requiredDocuments,
+          optionalDocuments: source.optionalDocuments,
           tenor: source.tenor as JsonBlob,
           loanLimits: source.loanLimits as JsonBlob,
           pricing: source.pricing as JsonBlob,
-          eligibility: source.eligibility as JsonBlob,
+          eligibility: (copiedDbr === null
+            ? source.eligibility
+            : withCatalogDbr(source.eligibility as object, copiedDbr)) as JsonBlob,
           performanceCriteria: (source.performanceCriteria as JsonBlob) ?? null,
           incomeAssumption: source.incomeAssumption as JsonBlob,
           fees: source.fees as JsonBlob,
@@ -703,7 +740,14 @@ export class BankProgramsService {
     // Feature 008 — 'none' transfer-type safety: an applicant with no salary
     // transfer is higher-risk. Allow only when explicitly priced (rate band
     // for 'none' present) OR backed by collateral.
-    if (dto.eligibility.acceptedTransferTypes?.includes('none')) {
+    //
+    // Payslip programs only: a no-payslip applicant is never asked about a transfer and
+    // match-gate.ts never applies the list there, so the admin form no longer shows it on
+    // one — refusing a save over it would name a field the operator cannot see.
+    if (
+      dto.programType !== 'income_surrogate' &&
+      dto.eligibility.acceptedTransferTypes?.includes('none')
+    ) {
       const hasNoneRate =
         dto.pricing.rateByTransferType != null &&
         Object.prototype.hasOwnProperty.call(dto.pricing.rateByTransferType, 'none');
@@ -724,9 +768,11 @@ export class BankProgramsService {
     const gridRegistry = await this.enums.surrogateFactRegistry();
     const grids = [
       [dto.pricing?.rateByFact, 'pricing.rateByFact', 'ratePercent'],
+      [dto.pricing?.interestFreeYearsByFact, 'pricing.interestFreeYearsByFact', 'years'],
       [dto.tenor?.maxMonthsByFact, 'tenor.maxMonthsByFact', 'months'],
       [dto.tenor?.minMonthsByFact, 'tenor.minMonthsByFact', 'months'],
       [dto.tenor?.maxVehicleAgeYearsByFact, 'tenor.maxVehicleAgeYearsByFact', 'years'],
+      [dto.tenor?.maxCarAgeAtEndYearsByFact, 'tenor.maxCarAgeAtEndYearsByFact', 'years'],
       [dto.loanLimits?.ltvCeilingByFact, 'loanLimits.ltvCeilingByFact', 'sharePercent'],
       [dto.loanLimits?.minAmountByFact, 'loanLimits.minAmountByFact', 'amountEGP'],
       // Comprehensive cover on the car, a percent of the car's PRICE per policy year.
@@ -792,9 +838,18 @@ export class BankProgramsService {
     bankName: string;
     productCategory: string;
     programNameKey: string;
+    /** v37.1.0 — a bank may keep a new-car and a used-car program under one name. */
+    carCondition: string | null;
     exceptProgramCode?: string;
   }): Promise<void> {
-    const taken = await this.repo.findSameNameAtBank(args);
+    const { carCondition, ...where } = args;
+    const others = await this.repo.findSameNameAtBank(where);
+    const coexists = (other: string | null): boolean =>
+      args.productCategory === 'car' &&
+      (carCondition === 'new' || carCondition === 'used') &&
+      (other === 'new' || other === 'used') &&
+      other !== carCondition;
+    const taken = others.find((o) => !coexists(o.carCondition ?? null)) ?? null;
     if (taken !== null) {
       throw new BankProgramNameTakenException({
         programNameKey: args.programNameKey,
@@ -1261,9 +1316,13 @@ export class BankProgramsService {
       // replacement and posts the value back, so an absent one reads as `'own'` and detaches
       // the program from the product's plans on a save that changed nothing else.
       plansSource: plansSourceOf(program.plansSource),
+      dbrSource: dbrSourceOf(program.dbrSource),
+      carCondition: (program.carCondition ?? null) as CarCondition | null,
+      cases: casesToWire(program.cases),
       operatorNotes: program.operatorNotes ?? null,
       operatorTips: program.operatorTips,
       requiredDocuments: program.requiredDocuments,
+      optionalDocuments: program.optionalDocuments,
       tenor: program.tenor as Record<string, unknown>,
       loanLimits: program.loanLimits as Record<string, unknown>,
       pricing: program.pricing as Record<string, unknown>,
@@ -1485,6 +1544,54 @@ export class BankProgramsService {
 
   // --- UPDATE (US3) --------------------------------------------------------
 
+  /**
+   * Feature 013 — every check `update()` runs before it writes, and nothing else: no write, no
+   * audit, no version bump. The Loan Engine's "try an answer" prices an UNSAVED draft, and a
+   * preview that priced a table the save would refuse would be advertising a figure that can
+   * never exist. One helper (`crossCheckUpdate`) feeds both, so the two cannot drift.
+   */
+  async validateDraft(programCode: string, dto: UpdateBankProgramDto): Promise<void> {
+    if (!(await this.enums.isAvailable())) {
+      throw new EnumerationRegistryUnavailableException();
+    }
+    const existing = await this.repo.findByProgramCode(programCode);
+    if (!existing) throw new BankProgramNotFoundException({ programCode });
+    await this.crossCheckUpdate(existing, dto);
+  }
+
+  /** The cross-config checks of an update, with the options `update()` has always passed. */
+  private async crossCheckUpdate(
+    existing: NonNullable<Awaited<ReturnType<BankProgramRepository['findByProgramCode']>>>,
+    dto: UpdateBankProgramDto,
+  ): Promise<{
+    catalogResolution: Awaited<ReturnType<BankProgramsService['catalogResolutionFor']>>;
+    persistedRule: ReturnType<BankProgramsService['persistableIncomeAssumption']>;
+  }> {
+    const catalogResolution = await this.catalogResolutionFor(
+      dto.programNameKey ?? existing.programNameKey,
+    );
+    const persistedRule = this.persistableIncomeAssumption(dto);
+    await this.runCrossConfigChecks(dto, {
+      skipProgramNameCategoryCheck:
+        dto.programNameKey === existing.programNameKey &&
+        dto.productCategory === existing.productCategory,
+      incomeAssumption: persistedRule,
+      catalogResolution,
+      // The proof this program already reads under this same name. Handed over only
+      // when the NAME is unchanged: moving a program to another name is exactly the
+      // case the proof check exists for, and a stored proof carried across that move
+      // would wave it through.
+      ...(dto.programNameKey === existing.programNameKey
+        ? {
+            storedIncomeProof: normalizeIncomeAssumption(
+              existing.incomeAssumption as unknown as IncomeAssumptionConfig,
+            ).strategy,
+          }
+        : {}),
+    });
+    return { catalogResolution, persistedRule };
+  }
+
   async update(
     programCode: string,
     dto: UpdateBankProgramDto,
@@ -1510,39 +1617,22 @@ export class BankProgramsService {
       !opts.allowSharedName &&
       (dto.programNameKey !== existing.programNameKey ||
         dto.productCategory !== existing.productCategory ||
-        bankId !== existing.bankId)
+        bankId !== existing.bankId ||
+        carConditionFor(dto.productCategory, dto.carCondition) !== (existing.carCondition ?? null))
     ) {
       await this.assertNameFreeAtBank({
         bankId,
         bankName: dto.bankName,
         productCategory: dto.productCategory,
         programNameKey: dto.programNameKey,
+        carCondition: carConditionFor(dto.productCategory, dto.carCondition),
         exceptProgramCode: existing.programCode,
       });
     }
-    const catalogResolution = await this.catalogResolutionFor(
-      dto.programNameKey ?? existing.programNameKey,
-    );
+    // The debt burden FIRST (v37.8.0), so the checks below validate the caps as stored.
+    const dbrSource = await this.applyDbrSource(dto);
+    const { catalogResolution, persistedRule } = await this.crossCheckUpdate(existing, dto);
     const catalogRule = catalogRuleOf(catalogResolution);
-    const persistedRule = this.persistableIncomeAssumption(dto);
-    await this.runCrossConfigChecks(dto, {
-      skipProgramNameCategoryCheck:
-        dto.programNameKey === existing.programNameKey &&
-        dto.productCategory === existing.productCategory,
-      incomeAssumption: persistedRule,
-      catalogResolution,
-      // The proof this program already reads under this same name. Handed over only
-      // when the NAME is unchanged: moving a program to another name is exactly the
-      // case the proof check exists for, and a stored proof carried across that move
-      // would wave it through.
-      ...(dto.programNameKey === existing.programNameKey
-        ? {
-            storedIncomeProof: normalizeIncomeAssumption(
-              existing.incomeAssumption as unknown as IncomeAssumptionConfig,
-            ).strategy,
-          }
-        : {}),
-    });
 
     const warnings = await this.incomeRuleWarnings({
       dto,
@@ -1633,9 +1723,15 @@ export class BankProgramsService {
           // field means "this bank's own". Writing nothing would leave a program that once
           // took the product's plans unable to be given its own back.
           plansSource: dto.plansSource ?? null,
+          dbrSource,
+          carCondition: carConditionFor(dto.productCategory, dto.carCondition),
+          // Full replacement, like the plans source: an absent list clears them.
+          cases: casesFromWire(dto.cases) as unknown as JsonBlob | null,
           operatorNotes: dto.operatorNotes ?? null,
           operatorTips: dto.operatorTips ?? [],
           requiredDocuments: dto.requiredDocuments ?? [],
+          // Full replacement like the required list: an absent list clears it.
+          optionalDocuments: optionalDocumentsOf(dto),
           tenor: dto.tenor,
           loanLimits: dto.loanLimits,
           pricing: dto.pricing,
@@ -1942,7 +2038,7 @@ export class BankProgramsService {
     // ONE repository call. It already carries the rule and the linked names, so there is
     // no per-row follow-up — this used to be 2N+1 round trips, serially.
     const products = await this.enums.listSurrogateProducts();
-    const capUsage = await this.capUsageByProduct();
+    const { capUsage, askCounts } = await this.productUsage();
     return products.map((p) => ({
       key: p.key,
       labelAr: p.labelAr,
@@ -1958,12 +2054,18 @@ export class BankProgramsService {
       readsFactKeys: wayFactKeysOf(p.templateSpec),
       usedBy: p.usedBy,
       capPrograms: capUsage.get(p.key) ?? [],
-      capOnly: isCapOnlyProductKey(p.key),
+      capOnly: isCapOnlyProduct(p),
+      loanCategory: p.productLoanCategory,
+      notReady: notReadyReasons(isCapOnlyProduct(p), p.incomeRule, askCounts.get(p.key) ?? 0),
+      askCount: askCounts.get(p.key) ?? 0,
+      ...(p.createdAt ? { createdAt: p.createdAt.toISOString() } : {}),
+      ...(p.updatedAt ? { updatedAt: p.updatedAt.toISOString() } : {}),
     }));
   }
 
   /**
-   * Product key → the programs capping their maximum by one of its answers.
+   * Product key → the programs capping their maximum by one of its answers, and how many
+   * answers it reads.
    *
    * Two reads and an intersection in memory, rather than a query per product: the ask table
    * and the program table are each one scan, and the board asks this for every product at
@@ -1971,21 +2073,44 @@ export class BankProgramsService {
    * derived — the answer is already stated twice (in the product's asks and in the bank's cap
    * table) and a third statement is the one that goes stale.
    */
-  private async capUsageByProduct(): Promise<Map<string, string[]>> {
+  private async productUsage(): Promise<{
+    capUsage: Map<string, string[]>;
+    askCounts: Map<string, number>;
+  }> {
     const [asksByProduct, capFacts] = await Promise.all([
       this.productAsks.asksByProduct(),
       this.repo.capFactsByProgram(),
     ]);
-    const out = new Map<string, string[]>();
+    const capUsage = new Map<string, string[]>();
+    const askCounts = new Map<string, number>();
+    // How many products ask each question: a bank capping by a question another product also
+    // asks is not held up by this one — deleting it leaves the question asked.
+    const askers = new Map<string, number>();
+    for (const asks of asksByProduct.values()) {
+      for (const k of new Set(asks.map((ask) => ask.factKey))) askers.set(k, (askers.get(k) ?? 0) + 1);
+    }
     for (const [productKey, asks] of asksByProduct) {
+      askCounts.set(productKey, asks.length);
       const asked = new Set(asks.map((ask) => ask.factKey));
       const codes = capFacts
-        .filter((program) => program.factKeys.some((key) => asked.has(key)))
+        .filter((program) =>
+          program.factKeys.some((key) => asked.has(key) && (askers.get(key) ?? 0) <= 1),
+        )
         .map((program) => program.programCode)
         .sort();
-      if (codes.length > 0) out.set(productKey, codes);
+      if (codes.length > 0) capUsage.set(productKey, codes);
     }
-    return out;
+    return { capUsage, askCounts };
+  }
+
+  /** What stops one product going live — the readiness `PUT …/active` enforces. */
+  async surrogateProductNotReady(key: string): Promise<SurrogateProductNotReadyReason[]> {
+    const [row, asks] = await Promise.all([
+      this.enums.findSurrogateProduct(key),
+      this.productAsks.asksFor(key),
+    ]);
+    if (!row) throw await this.surrogateProductNotFound(key);
+    return notReadyReasons(isCapOnlyProduct(row), row.incomeRule, asks.length);
   }
 
   /**
@@ -2010,9 +2135,10 @@ export class BankProgramsService {
     // the whole set rather than a second fan-out — the screen renders the name, and a slug
     // is not a name (the operator read the slug `doctors_in_practice` on a card labelled
     // "Doctors" and concluded the clinic-owner product had never been built).
-    const [perName, labels] = await Promise.all([
+    const [perName, labels, usage] = await Promise.all([
       Promise.all(nameKeys.map((n) => this.enums.programsUnderName(n))),
       this.enums.programNameLabels(nameKeys),
+      this.productUsage(),
     ]);
     const names = nameKeys.map((nameKey, i) => ({
       key: nameKey,
@@ -2048,14 +2174,23 @@ export class BankProgramsService {
       wayCount: wayCountOf(row.templateSpec),
       readsFactKeys: wayFactKeysOf(row.templateSpec),
       usedBy: nameKeys,
-      capPrograms: (await this.capUsageByProduct()).get(row.key) ?? [],
-      capOnly: isCapOnlyProductKey(row.key),
+      capPrograms: usage.capUsage.get(row.key) ?? [],
+      capOnly: isCapOnlyProduct(row),
+      loanCategory: row.productLoanCategory,
+      notReady: notReadyReasons(
+        isCapOnlyProduct(row),
+        row.incomeRule,
+        usage.askCounts.get(row.key) ?? 0,
+      ),
+      askCount: usage.askCounts.get(row.key) ?? 0,
       incomeRule: row.incomeRule === null ? null : normalizeIncomeAssumption(row.incomeRule),
       // The same two fields the catalog name's response carries, from the same resolver and
       // the same column — this is the screen that AUTHORS the amounts, so it has to be able
       // to render the grid they are filed under.
       cap: capShapeOf(row.key, row.templateSpec?.blueprintKey) ?? null,
       capDefaults: row.capDefaults,
+      // The debt-burden caps a NEW program starts from — copied, like the amounts above.
+      dbrDefaults: row.dbrDefaults,
       // The DURATION this product hands its programs. Beside `capDefaults` because the
       // screen renders the two on the same step, and deliberately NOT folded into it: one is
       // copied once at create and the other is read live, and a reader of this response has
@@ -2294,6 +2429,181 @@ export class BankProgramsService {
     });
 
     return this.getSurrogateProduct(saved.key);
+  }
+
+  /**
+   * Set a surrogate product's debt-burden caps: the flat cap (required) and one per kind of
+   * applicant (optional). Blank per-applicant entries are dropped, so "no cap of its own" has
+   * one spelling.
+   *
+   * MIRRORED (v37.8.0): every bank program under a name selling this product that follows the
+   * catalog (`dbrSource = 'catalog'`) is rewritten to these figures, so a change here moves
+   * their live quotes. A program on its own figures is never written.
+   */
+  async setSurrogateProductDbrDefaults(
+    key: string,
+    dto: SetSurrogateProductDbrDefaultsDto,
+    actor: { id: string; sourceIp: string | null },
+  ): Promise<SurrogateProductDetailDto> {
+    const row = await this.enums.findSurrogateProduct(key);
+    if (!row) throw await this.surrogateProductNotFound(key);
+
+    const stored = dbrDefaultsFromDto(dto);
+
+    const saved = await this.enums.setSurrogateProductDbrDefaults(key, stored, actor.id);
+    await this.mirrorDbrToFollowers(await this.enums.programNamesLinkedTo(key), stored, actor, {
+      type: 'surrogate_product',
+      key,
+    });
+    await this.audit.create({
+      actorId: actor.id,
+      // A FK to STAFF_ACCOUNT — "the staff member this was done to", never the row it was
+      // about. The product's id travels in the payload, as every other
+      // PLATFORM_ENUMERATION_UPDATED writer sends it.
+      targetId: null,
+      bankProgramId: null,
+      eventType: AuditEventType.PLATFORM_ENUMERATION_UPDATED,
+      sourceIp: actor.sourceIp,
+      payload: {
+        type: 'surrogate_product',
+        key,
+        id: row.id,
+        // Before and after in full: a handful of percentages, and the whole decision.
+        changes: { dbrDefaults: { before: row.dbrDefaults, after: stored } },
+      },
+    });
+
+    return this.getSurrogateProduct(saved.key);
+  }
+
+  /**
+   * Set a catalog PROGRAM NAME's own debt-burden caps (v37.8.0) — the program catalog's figure
+   * for a name that sells no surrogate product. Same body and bounds as the product's.
+   *
+   * REFUSED on a name that sells a product (`PROGRAM_NAME_RULE_LINKED`): there the product's
+   * caps are the catalog's, and a second figure on the name would be one nobody reads.
+   *
+   * MIRRORED into every bank program under the name that follows the catalog, as the product's
+   * are; a program on its own figures is never written.
+   */
+  async setProgramNameDbrDefaults(
+    programNameKey: string,
+    dto: SetSurrogateProductDbrDefaultsDto,
+    actor: { id: string; sourceIp: string | null },
+  ): Promise<ProgramNameIncomeRuleResponseDto> {
+    const name = await this.enums.findProgramName(programNameKey);
+    if (!name) {
+      const active = await this.enums.getActiveMembers('program_name');
+      throw new ProgramNameKeyUnknownException({
+        programNameKey,
+        activeKeys: active.map((m) => m.key),
+      });
+    }
+    if (name.surrogateProductKey) {
+      throw new ProgramNameRuleLinkedException({
+        programNameKey,
+        surrogateProductKey: name.surrogateProductKey,
+      });
+    }
+    const stored = dbrDefaultsFromDto(dto);
+    const saved = await this.enums.setProgramNameDbrDefaults(programNameKey, stored, actor.id);
+    await this.mirrorDbrToFollowers([programNameKey], stored, actor, {
+      type: 'program_name',
+      key: programNameKey,
+    });
+    await this.audit.create({
+      actorId: actor.id,
+      targetId: null,
+      bankProgramId: null,
+      eventType: AuditEventType.PLATFORM_ENUMERATION_UPDATED,
+      sourceIp: actor.sourceIp,
+      payload: {
+        type: 'program_name',
+        key: programNameKey,
+        id: name.id,
+        changes: { dbrDefaults: { before: name.dbrDefaults, after: stored } },
+      },
+    });
+    return this.toProgramNameIncomeRuleResponse(saved);
+  }
+
+  /**
+   * Rewrite every follower's caps under these names to the catalog's (v37.8.0), one audit
+   * event each, in ONE transaction — a catalog save never leaves half its followers on the
+   * old figures. A follower already holding them is not written (no version bump for nothing).
+   */
+  private async mirrorDbrToFollowers(
+    programNameKeys: readonly string[],
+    dbr: DbrDefaults,
+    actor: { id: string; sourceIp: string | null },
+    from: { type: 'surrogate_product' | 'program_name'; key: string },
+  ): Promise<void> {
+    if (!statesCatalogDbr(dbr) || programNameKeys.length === 0) return;
+    await this.prisma.$transaction(async (tx) => {
+      const followers = await this.repo.findDbrFollowers(programNameKeys, tx);
+      for (const follower of followers) {
+        if (mirrorsCatalogDbr(follower.eligibility, dbr)) continue;
+        const next = withCatalogDbr((follower.eligibility ?? {}) as object, dbr);
+        await this.repo.writeMirroredEligibility(follower.id, next as JsonBlob, actor.id, tx);
+        await this.audit.create(
+          {
+            actorId: actor.id,
+            targetId: null,
+            bankProgramId: follower.id,
+            eventType: AuditEventType.BANK_PROGRAM_UPDATED,
+            sourceIp: actor.sourceIp,
+            payload: {
+              programCode: follower.programCode,
+              dbrMirroredFrom: from,
+              changes: {
+                eligibility: {
+                  before: dbrPartOf(follower.eligibility),
+                  after: dbrPartOf(next),
+                },
+              },
+            },
+          },
+          tx,
+        );
+      }
+    });
+  }
+
+  /**
+   * The program catalog's debt-burden caps for one name (v37.8.0): the surrogate product's
+   * when the name sells one, the name's own otherwise. `null` when that states no flat cap.
+   */
+  private async catalogDbrFor(
+    programNameKey: string | null | undefined,
+  ): Promise<CatalogDbr | null> {
+    if (!programNameKey) return null;
+    const name = await this.enums.findProgramName(programNameKey);
+    if (!name) return null;
+    const linked = name.surrogateProductKey || null;
+    const dbr =
+      linked === null
+        ? name.dbrDefaults
+        : ((await this.enums.findSurrogateProduct(linked))?.dbrDefaults ?? null);
+    return statesCatalogDbr(dbr) ? dbr : null;
+  }
+
+  /**
+   * The `dbrSource` a program save stores, with the request's eligibility made to match
+   * (v37.8.0). `'catalog'` writes the catalog's caps over whatever the request carried — the
+   * server, not the form, decides what a follower holds — and falls back to own under a name
+   * whose catalog states none. Absent stays NULL (= own), so a client that never heard of the
+   * field changes nothing.
+   *
+   * MUTATES `dto.eligibility`, deliberately and before any check, so every validation below
+   * sees exactly the blob that is stored.
+   */
+  private async applyDbrSource(dto: CreateBankProgramDto): Promise<DbrSource | null> {
+    if (dto.dbrSource === undefined) return null;
+    if (dto.dbrSource === 'own') return 'own';
+    const dbr = await this.catalogDbrFor(dto.programNameKey);
+    if (dbr === null) return 'own';
+    dto.eligibility = withCatalogDbr(dto.eligibility, dbr);
+    return 'catalog';
   }
 
   /**
@@ -2704,6 +3014,9 @@ export class BankProgramsService {
         ['ltvCeilingByFact', 'sharePercent'],
         ['minAmountByFact', 'amountEGP'],
         ['carInsuranceRateByFact', 'sharePercent'],
+        ['maxCarAgeAtEndYearsByFact', 'years'],
+        ['interestFreeYearsByFact', 'years'],
+        ['maxVehicleAgeYearsByFact', 'years'],
       ] as const;
       const optionCodes: Record<string, readonly string[]> = {};
       for (const [slot] of slots) {
@@ -2797,6 +3110,41 @@ export class BankProgramsService {
           ? null
           : (this.compiledWithStoredFigures(template, row.incomeRule) as never),
       advanced: template === null && row.incomeRule !== null,
+    };
+  }
+
+  /**
+   * What a form WOULD compile to, written nowhere.
+   *
+   * The product page edits the calculation and its default figures on one screen, and a
+   * figure box only exists for a step the compile emits — so after every change to the form
+   * the screen needs the new step list before Save. This is that read: the same validation of
+   * the form, the same compile, the figures it was sent (or the stored ones) pruned to the
+   * ids the new shape still has. No orphan check and no rule validation: nothing is stored,
+   * and the save runs both.
+   */
+  async previewSurrogateProductTemplate(
+    key: string,
+    dto: SetSurrogateProductTemplateDto,
+  ): Promise<{ compiled: IncomeAssumptionConfig }> {
+    const row = await this.enums.findSurrogateProduct(key);
+    if (!row) throw await this.surrogateProductNotFound(key);
+    const template = dto.template as unknown as ProductTemplate;
+    const shapeProblem = validateTemplate(template);
+    if (shapeProblem) {
+      throw new ProductTemplateInvalidException({
+        reason: shapeProblem.reason,
+        ...(shapeProblem.detail !== undefined ? { detail: shapeProblem.detail } : {}),
+      });
+    }
+    const figures = (dto.stepParams ?? row.incomeRule?.stepParams ?? null) as
+      | IncomeAssumptionConfig['stepParams']
+      | null;
+    return {
+      compiled: this.compiledWithStoredFigures(template, {
+        ...(row.incomeRule ?? {}),
+        stepParams: figures ?? undefined,
+      } as IncomeAssumptionConfig),
     };
   }
 
@@ -2901,6 +3249,7 @@ export class BankProgramsService {
     if (violation) throw incomeRuleException(violation);
 
     await this.assertNoOrphanedFigures(key, compiled);
+    await this.assertNoRedefinedFigures(key, row.templateSpec, compiled);
 
     // Same two-hop proof-change refusal as the raw path: a bank's stored table is keyed by
     // the proof it was written against. A form always compiles to `steps`, so this only ever
@@ -3011,6 +3360,54 @@ export class BankProgramsService {
    * which new box a number belonged in, and guessing wrong here is a wrong quote frozen onto
    * an immutable offer (Principle I).
    */
+  /**
+   * Refuse a save that would read a bank's figures against a different calculation.
+   *
+   * The orphan check catches a box that disappears; this one catches a box that stays but
+   * changes meaning — a way removed from the middle (the next way inherits its slot), or a way
+   * re-pointed at another question or method. Compared step by step against what the STORED
+   * form compiles to, and only for boxes some bank program has actually filled.
+   */
+  private async assertNoRedefinedFigures(
+    key: string,
+    stored: ProductTemplate | null,
+    compiled: IncomeAssumptionConfig,
+  ): Promise<void> {
+    if (stored === null) return;
+    const meaning = (rule: unknown): Map<string, string> => {
+      const r = rule as { steps?: Array<Record<string, unknown>>; gates?: Array<Record<string, unknown>> };
+      const out = new Map<string, string>();
+      for (const item of [...(r.steps ?? []), ...(r.gates ?? [])]) {
+        const { id, reasonCode: _reason, ...rest } = item as { id: string; reasonCode?: unknown };
+        // Branch labels are names, not meaning: renaming a group keeps its figures right.
+        delete (rest as Record<string, unknown>).branchLabels;
+        delete (rest as Record<string, unknown>).rowLabels;
+        out.set(id, JSON.stringify(rest, Object.keys(rest).sort()));
+      }
+      return out;
+    };
+    const before = meaning(compileTemplate(stored));
+    const after = meaning(compiled);
+    const changed = new Set(
+      [...after.keys()].filter((id) => before.has(id) && before.get(id) !== after.get(id)),
+    );
+    if (changed.size === 0) return;
+    const perProgram = await this.enums.programFigureKeysUnderProduct(key);
+    const programCodes: string[] = [];
+    const keys = new Set<string>();
+    for (const program of perProgram) {
+      const hit = program.keys.filter((k) => changed.has(k));
+      if (hit.length === 0) continue;
+      programCodes.push(program.programCode);
+      for (const k of hit) keys.add(k);
+    }
+    if (programCodes.length === 0) return;
+    throw new ProductTemplateRedefinesFiguresException({
+      programCodes,
+      keys: [...keys].sort(),
+    });
+  }
+
   private async assertNoOrphanedFigures(
     key: string,
     compiled: IncomeAssumptionConfig,
@@ -3072,14 +3469,38 @@ export class BankProgramsService {
     const row = await this.enums.findSurrogateProduct(key);
     if (!row) throw await this.surrogateProductNotFound(key);
 
+    // Going live is refused while the product could not quote a figure: a product an
+    // operator creates starts OFF (v33.0.0), and this is what keeps a half-built one off.
+    // Switching OFF is never refused — it is how a product is stopped.
+    if (active) {
+      const notReady = await this.surrogateProductNotReady(key);
+      if (notReady.length > 0) {
+        throw new DomainException(ERROR_CODES.SURROGATE_PRODUCT_NOT_READY, {
+          key,
+          reasons: notReady,
+        });
+      }
+    }
+
     await this.enumsAdmin.update(
       row.id,
       { active },
       { staffId: actor.id, sourceIp: actor.sourceIp },
     );
 
-    const factsChanged = isCapOnlyProductKey(key)
-      ? await this.enumsAdmin.setFactsActive(exclusiveFactKeysOf(key), active, {
+    // A cap-only product's switch also stops its answer being read. A seeded one names its
+    // facts through its blueprint; one an operator created (v33.1.0) through its asks — only
+    // the facts no other product asks, so a shared answer is never taken from another product.
+    let capFacts: readonly string[] = [];
+    if (isCapOnlyProductKey(key)) {
+      capFacts = exclusiveFactKeysOf(key);
+    } else if (row.capOnly) {
+      const own = (await this.productAsks.asksFor(key)).map((ask) => ask.factKey);
+      const asking = await this.productAsks.asksForFacts(own);
+      capFacts = own.filter((factKey) => (asking.get(factKey) ?? []).every((p) => p === key));
+    }
+    const factsChanged = isCapOnlyProduct(row)
+      ? await this.enumsAdmin.setFactsActive(capFacts, active, {
           staffId: actor.id,
           sourceIp: actor.sourceIp,
         })
@@ -3119,10 +3540,23 @@ export class BankProgramsService {
       this.surrogateProductMeta(linked),
     ]);
 
+    // The debt burden (v37.8.0): the name's own caps, the catalog's as a program mirrors
+    // them, and every program under the name by whose caps it holds.
+    const catalogDbr = linked === null ? name.dbrDefaults : (product?.dbrDefaults ?? null);
+    const dbrRows = await this.repo.dbrSourcesUnderName(name.key);
+
     return {
       programNameKey: name.key,
       labelAr: name.labelAr,
       labelEn: name.labelEn,
+      dbrDefaults: name.dbrDefaults,
+      catalogDbr: statesCatalogDbr(catalogDbr) ? catalogDbr : null,
+      dbrPrograms: {
+        following: dbrRows
+          .filter((r) => dbrSourceOf(r.dbrSource) === 'catalog')
+          .map((r) => r.programCode),
+        own: dbrRows.filter((r) => dbrSourceOf(r.dbrSource) === 'own').map((r) => r.programCode),
+      },
       // Normalized on the way OUT, like a program's rule, so the screen's marker paths
       // address the same shape the engine reads.
       incomeRule: name.incomeRule === null ? null : normalizeIncomeAssumption(name.incomeRule),
@@ -3156,6 +3590,9 @@ export class BankProgramsService {
               // product an operator renamed — on a seeded row the key IS the blueprint key.
               cap: capShapeOf(product.key, product.templateSpec?.blueprintKey) ?? null,
               capDefaults: product.capDefaults,
+              // The product's DBR caps — the catalog's for this name (`catalogDbr` above),
+              // mirrored into every program under it that follows the catalog (v37.8.0).
+              dbrDefaults: product.dbrDefaults,
               // What a program under this name falls back to when it states no duration of
               // its own. The bank wizard renders it read-only in that state and offers to
               // copy it, exactly as it does the product's I-Score tiers.
@@ -3325,7 +3762,7 @@ export class BankProgramsService {
     // category). Read here so the panel reproduces exactly what a quote would do — the
     // panel is the operator's only way to see a `factParentTable` step resolve, and a panel
     // that skipped the map would report `no_matching_row` for a correctly configured rule.
-    const parentKeyByValue = await this.enums.enumerationParentKeys();
+    const parentKeyByValue = groupsFor(snapshot, await this.enums.enumerationParentKeys());
     const resolution = resolveAssumedIncome({
       profile,
       income: draft,
@@ -3742,6 +4179,26 @@ function toWarningPayload(warning: IncomeRuleWarning): {
   }
 }
 
+// --- Optional documents ----------------------------------------------------
+
+/**
+ * v37.6.0 — the optional list as stored: de-duplicated, in the operator's order, and never a
+ * key the required list already names (required wins — a paper cannot be both a condition of
+ * sending and skippable). Dropped quietly rather than refused: the form cannot produce an
+ * overlap, so one only arrives from a hand-written request, and "required" is the safe reading.
+ */
+function optionalDocumentsOf(dto: {
+  requiredDocuments?: readonly string[];
+  optionalDocuments?: readonly string[];
+}): string[] {
+  const required = new Set(dto.requiredDocuments ?? []);
+  const out: string[] = [];
+  for (const key of dto.optionalDocuments ?? []) {
+    if (!required.has(key) && !out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
 // --- Structural diff helper ------------------------------------------------
 
 interface StructuralDiffEntry {
@@ -3773,6 +4230,7 @@ function computeStructuralDiff(
   const jsonFields: Array<keyof typeof before> = [
     'operatorTips',
     'requiredDocuments',
+    'optionalDocuments',
     'tenor',
     'loanLimits',
     'pricing',
@@ -3818,6 +4276,23 @@ function wayFactKeysOf(template: ProductTemplate | null | undefined): string[] {
   return waysOf(template).flatMap((way) => ('fact' in way ? [way.fact] : []));
 }
 
+/**
+ * What stops a product going live (v33.0.0). A cap-only product works out nothing by design,
+ * so only its asks count; every other one needs a calculation too.
+ */
+function notReadyReasons(
+  capOnly: boolean,
+  incomeRule: unknown,
+  askCount: number,
+): SurrogateProductNotReadyReason[] {
+  const reasons: SurrogateProductNotReadyReason[] = [];
+  if (!capOnly && (incomeRule === null || incomeRule === undefined)) {
+    reasons.push('no_calculation');
+  }
+  if (askCount === 0) reasons.push('asks_nothing');
+  return reasons;
+}
+
 function outputKindOf(
   rule: { output?: { kind?: string } } | null,
 ): 'monthlyIncome' | 'maxAmount' | null {
@@ -3841,4 +4316,36 @@ function storedMaxLoanByFact(raw: unknown): MaxLoanByFactConfig | undefined {
   return Array.isArray((table as { rows?: unknown }).rows)
     ? (table as MaxLoanByFactConfig)
     : undefined;
+}
+
+/** v37.1.0 — what a car program finances; `any` when a car program states none, null off car. */
+function carConditionFor(productCategory: string, value: CarCondition | undefined): CarCondition | null {
+  if (productCategory !== 'car') return null;
+  return value ?? 'any';
+}
+
+/**
+ * The catalog caps as stored (v37.8.0): trimmed, a blank per-applicant entry dropped so "no cap
+ * of its own" has one spelling. One body for the product's caps and a name's own.
+ */
+function dbrDefaultsFromDto(dto: SetSurrogateProductDbrDefaultsDto): DbrDefaults {
+  const byType = Object.fromEntries(
+    Object.entries(dto.dbr.dbrCapPercentByEmploymentType ?? {}).filter(
+      ([, value]) => value.trim() !== '',
+    ),
+  );
+  return {
+    dbrCapPercent: dto.dbr.dbrCapPercent.trim(),
+    ...(Object.keys(byType).length > 0 ? { dbrCapPercentByEmploymentType: byType } : {}),
+  };
+}
+
+/** The debt-burden part of an eligibility blob, for an audit event's before and after. */
+function dbrPartOf(eligibility: unknown): Record<string, unknown> {
+  const e = (eligibility ?? {}) as Record<string, unknown>;
+  return {
+    dbrCapPercent: e['dbrCapPercent'] ?? null,
+    dbrCapPercentByEmploymentType: e['dbrCapPercentByEmploymentType'] ?? null,
+    dbrBands: e['dbrBands'] ?? null,
+  };
 }

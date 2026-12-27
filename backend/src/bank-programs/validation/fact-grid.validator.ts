@@ -18,7 +18,11 @@
  *     refusing to treat an empty row as "any";
  *   · a tenor grid keyed on the term is circular: the term is what it computes.
  */
-import { FACT_GRID_NO_MATCH_ACTIONS } from '../../matching/pipeline/fact-grid';
+import {
+  bandEdgesOf,
+  bandIsEmpty,
+  FACT_GRID_NO_MATCH_ACTIONS,
+} from '../../matching/pipeline/fact-grid';
 import type { FactGridConfig, FactGridKey } from '../../matching/pipeline/fact-grid';
 import { isGridOnlyFactKey, TENOR_MONTHS_FACT_KEY } from '../../matching/pipeline/car-details';
 import { isDerivedFactKey } from '../../matching/pipeline/surrogate-fact-registry';
@@ -52,7 +56,8 @@ export interface FactGridViolation {
   availableFacts?: string[];
 }
 
-const MAX_AXES = 4;
+// Five since v37.2.0: the car pricing card's deposit, model, brand, fuel and category.
+const MAX_AXES = 5;
 
 /** What the figure in a cell means, which is the only thing that differs between the grids. */
 export type FactGridValueKind = 'ratePercent' | 'months' | 'sharePercent' | 'amountEGP' | 'years';
@@ -61,19 +66,27 @@ function keyShapeValid(key: FactGridKey): boolean {
   if (key === null) return true;
   if (typeof key !== 'object') return false;
   if ('key' in key) return typeof key.key === 'string' && key.key !== '';
-  const from = (key as { fromInclusive?: unknown }).fromInclusive;
-  const to = (key as { toExclusive?: unknown }).toExclusive;
-  const hasFrom = typeof from === 'string' && from.trim() !== '';
-  const hasTo = typeof to === 'string' && to.trim() !== '';
-  // At least one edge, or it is the half-typed cell that matches nothing — which is a table
-  // an operator meant to fill, not a wildcard they meant to state.
-  return hasFrom || hasTo;
+  const band = key as Record<string, unknown>;
+  for (const edge of ['fromInclusive', 'fromExclusive', 'toInclusive'] as const) {
+    if (band[edge] !== undefined && typeof band[edge] !== 'string') return false;
+  }
+  if (band.toExclusive !== undefined && band.toExclusive !== null) {
+    if (typeof band.toExclusive !== 'string') return false;
+  }
+  const edges = bandEdgesOf(key);
+  // At least one edge, each stated once, and a band some number can fall in. The half-typed
+  // cell (no edge) is a table an operator meant to fill, not a wildcard they meant to state;
+  // an edge stated both inclusive and exclusive cannot be read without guessing (feature 013).
+  return edges !== 'invalid' && !bandIsEmpty(edges);
 }
 
 function valueValid(raw: unknown, kind: FactGridValueKind): boolean {
   if (typeof raw !== 'string' || raw.trim() === '') return false;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return false;
+  if (!Number.isFinite(n) || n < 0) return false;
+  // A 0% RATE is a price (v37.2.0) and the engine reads the rate table's 0 as one
+  // (`zeroIsAFigure`); every other kind at 0 is read as "not stated", so it is refused here.
+  if (n === 0) return kind === 'ratePercent';
   if (kind === 'ratePercent') return n <= 999.9999;
   // A SHARE of something, so at most all of it. Its own kind rather than `ratePercent`,
   // whose ceiling is 999.9999: a financed share typed as a rate would save cleanly, render
@@ -123,9 +136,12 @@ export function validateFactGrid(args: {
       return fail('axis_fact_unavailable', { availableFacts: registry.map((f) => f.key) });
     }
     // Two axes on one fact is a table an operator cannot read back: both would resolve to
-    // the same answer and the second would only ever narrow the first.
-    if (seen.has(factKey)) return fail('axis_duplicate', { factKey });
-    seen.add(factKey);
+    // the same answer and the second would only ever narrow the first. One read directly and
+    // one read through its parent (`via: 'parentClass'`, brand and its category) are two
+    // different keys, which is how the car pricing card ranks a brand above its category.
+    const axisId = `${factKey}|${axis.via === 'parentClass' ? 'parent' : ''}`;
+    if (seen.has(axisId)) return fail('axis_duplicate', { factKey });
+    seen.add(axisId);
 
     // A tenor ceiling keyed on the term computes the thing it is deciding.
     if (valueKind === 'months' && factKey === TENOR_MONTHS_FACT_KEY) {

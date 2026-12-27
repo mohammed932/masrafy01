@@ -65,7 +65,7 @@ import {
 import {
   blueprintKeysAsking,
   capShapeOf,
-  isCapOnlyProductKey,
+  isCapOnlyProduct,
 } from '../blueprints/product-blueprints';
 import type {
   AskPoolQuestionDto,
@@ -241,7 +241,7 @@ export class ProductAsksService {
       labelAr: product.labelAr,
       labelEn: product.labelEn,
       active: product.active,
-      capOnly: isCapOnlyProductKey(productKey),
+      capOnly: isCapOnlyProduct(product),
       served: await this.servedPreview(productKey),
       asks,
       pool: poolDtos,
@@ -513,6 +513,160 @@ export class ProductAsksService {
   }
 
   /**
+   * Every question a surrogate method may be built on (v37.0.0): the whole pool, with the fact
+   * already bound to each one, or `null` when picking it will bind one (`ensureFact`).
+   */
+  async methodQuestions(): Promise<
+    Array<{
+      code: string;
+      labelAr: string;
+      labelEn: string;
+      type: string;
+      factKey: string | null;
+      /** The Manage values list whose values ARE this question's answers, or null. */
+      listType: string | null;
+      /** Every list whose values cover all of its answers — what a method may read it from. */
+      listTypes: string[];
+    }>
+  > {
+    const [pool, factRows, boundQuestions, values] = await Promise.all([
+      this.repo.factCandidateQuestions(),
+      this.enums.listAll({ type: FACT_TYPE }),
+      this.repo.boundQuestions({ type: FACT_TYPE }),
+      this.enums.listAll(),
+    ]);
+    // The list a question draws on, by coverage: the one type whose active values cover ALL
+    // of its answer codes (the rule the fact registry uses). Two candidates or none = null.
+    const typesByKey = new Map<string, Set<string>>();
+    for (const v of values) {
+      if (!v.active || v.deprecatedAt !== null || v.type === FACT_TYPE) continue;
+      const set = typesByKey.get(v.key) ?? new Set<string>();
+      set.add(v.type);
+      typesByKey.set(v.key, set);
+    }
+    const listTypesOf = async (code: string): Promise<string[]> => {
+      const codes = await this.repo.questionOptionCodes(code);
+      if (codes.length === 0) return [];
+      let candidates: string[] | null = null;
+      for (const c of codes) {
+        const forCode = typesByKey.get(c);
+        if (!forCode) return [];
+        candidates =
+          candidates === null ? [...forCode] : candidates.filter((t: string) => forCode.has(t));
+        if (candidates.length === 0) return [];
+      }
+      return (candidates ?? []).sort();
+    };
+    const listTypes = new Map<string, string[]>();
+    await Promise.all(
+      pool
+        .filter((q) => q.type === 'SINGLE_SELECT')
+        .map(async (q) => listTypes.set(q.code, await listTypesOf(q.code))),
+    );
+    const factKeyByQuestion = new Map<string, string>();
+    for (const row of factRows) {
+      const bound = boundQuestions.get(row.id);
+      if (bound && !factKeyByQuestion.has(bound.code)) factKeyByQuestion.set(bound.code, row.key);
+    }
+    return pool
+      .filter((q) => isBindableQuestionType(q.type))
+      .map((q) => ({
+        code: q.code,
+        labelAr: q.labelAr,
+        labelEn: q.labelEn,
+        type: q.type,
+        factKey: factKeyByQuestion.get(q.code) ?? null,
+        listType: listTypes.get(q.code)?.length === 1 ? listTypes.get(q.code)![0]! : null,
+        listTypes: listTypes.get(q.code) ?? [],
+      }));
+  }
+
+  /**
+   * A list's own question (v37.0.0): the one that already shows its values as answers, or a
+   * new one created for it — its answers ARE the list's values and stay in step with it
+   * (`optionsFromEnumerationType`, remembered on the list). Answers the fact a method reads.
+   */
+  async ensureListQuestion(
+    listType: string,
+    actor: AskActor,
+  ): Promise<{ factKey: string; questionCode: string; created: boolean }> {
+    const def = (await this.repo.typeDefinitions()).get(listType);
+    if (!def) {
+      throw new DomainException(ERROR_CODES.VALIDATION_FAILED, {
+        field: 'listType',
+        reason: 'unknown_type',
+      });
+    }
+    let code: string | null = null;
+    let created = false;
+    if (def.mirrorQuestionId !== null) {
+      const pool = await this.repo.factCandidateQuestions();
+      code = pool.find((q) => q.id === def.mirrorQuestionId)?.code ?? null;
+    }
+    if (code === null) {
+      const question = await this.questionnaire.createQuestionWithOptions(
+        {
+          questionEn: def.labelEn,
+          questionAr: def.labelAr,
+          type: 'SINGLE_SELECT',
+          isRequired: false,
+          optionsFromEnumerationType: listType,
+        },
+        actor.id,
+      );
+      code = question.code;
+      created = true;
+    }
+    const { factKey } = await this.ensureFact(code, actor);
+    return { factKey, questionCode: code, created };
+  }
+
+  /**
+   * The fact a surrogate method reads a pool question by — the one already bound to it, or a
+   * new one created and bound now. The same plan a product's tick runs, without the tick: no
+   * product starts asking anything here, and nothing is filed under a product.
+   */
+  async ensureFact(questionCode: string, actor: AskActor): Promise<{ factKey: string }> {
+    const [pool, factRows, boundQuestions] = await Promise.all([
+      this.repo.factCandidateQuestions(),
+      this.enums.listAll({ type: FACT_TYPE }),
+      this.repo.boundQuestions({ type: FACT_TYPE }),
+    ]);
+    const question = pool.find((q) => q.code === questionCode);
+    const facts: AskFactInput[] = factRows.map((row) => ({
+      id: row.id,
+      key: row.key,
+      active: row.active,
+      systemOnly: row.systemOnly,
+      surrogateProductKey: row.surrogateProductKey,
+      boundQuestionCode: boundQuestions.get(row.id)?.code ?? null,
+    }));
+    const plan = planAttach({
+      productKey: '',
+      question,
+      facts,
+      askedFactKeys: [],
+      blueprintsAsking: question === undefined ? [] : blueprintKeysAsking(derivedFactKey(question)),
+    });
+    if (plan.kind === 'refuse') throw await this.refusalToException(plan.refusal, questionCode);
+    const changed = {
+      factKey: plan.factKey,
+      factCreated: false,
+      factBound: false,
+      askAdded: false,
+      askRemoved: false,
+      factDeleted: false,
+      published: false,
+    };
+    for (const step of plan.steps) {
+      if (step.op === 'addAsk') continue;
+      const own = step.op === 'createFact' ? { ...step, fileUnderProduct: false } : step;
+      await this.runAttachStep(own, '', changed, actor);
+    }
+    return { factKey: plan.factKey };
+  }
+
+  /**
    * Untick: this product stops reading the answer — and its programs stop asking it unless
    * something else there reads it or a program ticked it. The question itself is untouched.
    */
@@ -737,7 +891,9 @@ export class ProductAsksService {
         // A rate grid or a vehicle term ceiling. Same reasoning as the cap: take the answer
         // away and the grid misses, `onNoMatch: 'useFallback'` carries on down the cascade,
         // and the applicant is priced off a rate the bank never stated for them.
-        reader.source === 'bank_program_grid',
+        reader.source === 'bank_program_grid' ||
+        // A program's eligibility condition (feature 013): un-asking it refuses everyone.
+        reader.source === 'bank_program_condition',
     );
     if (bankReaders.length > 0) {
       return { ok: false, reason: 'fact_still_read', meta: { readBy: [...bankReaders] } };

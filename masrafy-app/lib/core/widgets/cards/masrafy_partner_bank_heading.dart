@@ -49,17 +49,19 @@ class MasrafyPartnerBankHeading extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 40.w,
-          height: 40.w,
+          width: 40.r,
+          height: 40.r,
           decoration: BoxDecoration(
-            color: onTintedCard ? colors.bg.container : colors.secondary.bg,
+            color: onTintedCard
+                ? colors.bg.container
+                : colors.primary.main.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(12.r),
           ),
           alignment: Alignment.center,
           child: Icon(
-            Icons.account_balance_rounded,
-            size: 20.sp,
-            color: colors.secondary.main,
+            Icons.account_balance_outlined,
+            size: 20.r,
+            color: colors.primary.main,
           ),
         ),
         Gap(12.w),
@@ -69,12 +71,19 @@ class MasrafyPartnerBankHeading extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: text.heading4.copyWith(color: colors.textBase),
+                style: text.heading5.extraBold().copyWith(
+                      fontSize: 19.sp,
+                      height: 1.25,
+                      color: colors.text.heading,
+                    ),
               ),
-              Gap(2.h),
+              Gap(3.h),
               Text(
                 subline,
-                style: text.bodySmall.copyWith(color: colors.text.secondary),
+                style: text.bodySmall.copyWith(
+                  fontSize: 13.sp,
+                  color: colors.text.secondary,
+                ),
               ),
             ],
           ),

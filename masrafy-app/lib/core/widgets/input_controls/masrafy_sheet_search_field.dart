@@ -58,15 +58,16 @@ class _MasrafySheetSearchFieldState extends State<MasrafySheetSearchField> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOut,
-      height: MasrafyFieldMetrics.height,
+      // Fresh sheet search: 48 tall, 14 radius, a navy wash with a faint edge.
+      height: 48.h,
       padding: EdgeInsetsDirectional.only(start: 14.w, end: 6.w),
       decoration: BoxDecoration(
-        color: focused ? colors.bg.container : colors.fill.tertiary,
+        color: focused ? colors.bg.container : colors.fill.secondary,
         border: Border.all(
-          color: focused ? colors.primary.main : Colors.transparent,
+          color: focused ? colors.primary.main : colors.fill.tertiary,
           width: MasrafyFieldMetrics.borderWidth,
         ),
-        borderRadius: BorderRadius.circular(MasrafyFieldMetrics.radius),
+        borderRadius: BorderRadius.circular(14.r),
         boxShadow: focused
             ? MasrafyFieldMetrics.shadowFor(colors, focused: true)
             : null,

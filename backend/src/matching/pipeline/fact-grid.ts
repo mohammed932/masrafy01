@@ -18,7 +18,8 @@
  * real money for versions. Everything load-bearing about it is kept verbatim here — the
  * half-open `[fromInclusive, toExclusive)` bands, the `parentClass` walk, first-match-wins
  * in declared order, more-specific-before-less-specific, a figure that is unreadable or
- * non-positive SKIPPED rather than read as zero, and an `onNoMatch` the bank must state.
+ * non-positive SKIPPED rather than read as zero (a rate table's 0% excepted, v37.2.0 —
+ * `zeroIsAFigure`), and an `onNoMatch` the bank must state.
  *
  * The two shared predicates (`keyMatchesAnswer`, `viaClass`) live HERE and are imported back
  * by `max-loan-by-fact.ts`, so there is one of each. A second copy is how a cap table and a
@@ -73,10 +74,76 @@ export interface FactGridAxis {
  * has to treat the empty one as a non-match to avoid pricing every applicant at whatever
  * figure sat beside it. Here the operator can say which they meant.
  */
-export type FactGridKey =
-  | { key: string }
-  | { fromInclusive?: string; toExclusive?: string | null }
-  | null;
+export type FactGridKey = { key: string } | FactGridBand | null;
+
+/**
+ * A numeric band. Each edge is stated at most ONCE, inclusive or exclusive (feature 013):
+ * `[fromInclusive, toExclusive)` is every table stored before it and stays the default
+ * reading; `fromExclusive` ("more than") and `toInclusive` ("at most") let the Loan Engine
+ * say the six operators an operator thinks in without inventing a boundary figure (an ε on a
+ * Decimal is a made-up number, Principle I). A stored row carries neither new edge, so every
+ * table written before 013 matches exactly as it did.
+ */
+export interface FactGridBand {
+  fromInclusive?: string;
+  fromExclusive?: string;
+  toExclusive?: string | null;
+  toInclusive?: string;
+}
+
+/** A band's edges, read once. `null` edge = open on that side. */
+export interface BandEdges {
+  from: Decimal | null;
+  fromInclusive: boolean;
+  to: Decimal | null;
+  toInclusive: boolean;
+}
+
+/**
+ * The edges a band states, or `'invalid'` when it states one edge twice (both the inclusive
+ * and the exclusive spelling) — a cell no reader can interpret without guessing which was
+ * meant. Unparseable edges read as absent, which is what `toGridDecimal` always did.
+ */
+export function bandEdgesOf(band: FactGridBand): BandEdges | 'invalid' {
+  const fromIncl = toGridDecimal(band.fromInclusive);
+  const fromExcl = toGridDecimal(band.fromExclusive);
+  const toExcl = toGridDecimal(band.toExclusive);
+  const toIncl = toGridDecimal(band.toInclusive);
+  if ((fromIncl !== null && fromExcl !== null) || (toExcl !== null && toIncl !== null)) {
+    return 'invalid';
+  }
+  return {
+    from: fromIncl ?? fromExcl,
+    fromInclusive: fromExcl === null,
+    to: toExcl ?? toIncl,
+    toInclusive: toIncl !== null,
+  };
+}
+
+/** Does a number fall inside these edges? A band with neither edge holds nothing. */
+export function bandHolds(edges: BandEdges, value: Decimal): boolean {
+  if (edges.from === null && edges.to === null) return false;
+  if (edges.from !== null) {
+    if (edges.fromInclusive ? value.lessThan(edges.from) : value.lessThanOrEqualTo(edges.from)) {
+      return false;
+    }
+  }
+  if (edges.to !== null) {
+    if (edges.toInclusive ? value.greaterThan(edges.to) : value.greaterThanOrEqualTo(edges.to)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Can ANY number fall inside these edges? (`from > to`, or a point whose edge is open.) */
+export function bandIsEmpty(edges: BandEdges): boolean {
+  if (edges.from === null && edges.to === null) return true;
+  if (edges.from === null || edges.to === null) return false;
+  if (edges.from.greaterThan(edges.to)) return true;
+  if (edges.from.equals(edges.to)) return !(edges.fromInclusive && edges.toInclusive);
+  return false;
+}
 
 /** One cell: its key per axis, positionally, and the figure it yields. */
 export interface FactGridCell {
@@ -140,13 +207,11 @@ export function keyMatchesAnswer(key: FactGridKey, answer: SurrogateFactValue): 
     return answer.kind !== 'numeric' && factAnswerHasKey(answer, key.key);
   }
   if (answer.kind !== 'numeric') return false;
-  const from = toGridDecimal(key.fromInclusive);
-  const to = toGridDecimal(key.toExclusive);
-  // Neither edge stated — a half-typed cell. Matches nothing; see `FactGridKey`.
-  if (from === null && to === null) return false;
-  if (from !== null && answer.value.lessThan(from)) return false;
-  if (to !== null && answer.value.greaterThanOrEqualTo(to)) return false;
-  return true;
+  const edges = bandEdgesOf(key);
+  // One edge stated twice can't be read without guessing which was meant: it matches nothing,
+  // like the half-typed cell with neither edge (see `FactGridKey`). Saves refuse both.
+  if (edges === 'invalid') return false;
+  return bandHolds(edges, answer.value);
 }
 
 /**
@@ -198,8 +263,15 @@ export function resolveFactGrid(args: {
   facts: Readonly<Record<string, SurrogateFactValue>>;
   /** The class each list value is filed under. Only read when an axis says `parentClass`. */
   parentKeyByValue?: Readonly<Record<string, string>>;
+  /**
+   * A cell stating exactly 0 is a FIGURE, not "not configured" (v37.2.0). Only the RATE grid
+   * passes it: a bank's card prints "80% down → 0%", and that is a price. A zero term, share,
+   * amount or age is still nothing a bank states, so every other grid keeps skipping it.
+   */
+  zeroIsAFigure?: boolean;
 }): FactGridResolution {
   const { config, facts, parentKeyByValue } = args;
+  const zeroIsAFigure = args.zeroIsAFigure === true;
   const axisCount = config.axes.length;
 
   // Resolve every axis once. An axis with no answer stays `undefined` and only a wildcard
@@ -233,11 +305,12 @@ export function resolveFactGrid(args: {
     if (!hit) continue;
 
     const value = toGridDecimal(cell.value);
-    // Unreadable or non-positive is NOT CONFIGURED rather than a figure of zero — a zero
-    // rate is not a price and a zero-month ceiling is not a term. Same posture as the cap
-    // table, and it means a half-filled grid falls to `onNoMatch` where the bank has said
-    // what to do.
-    if (value === null || value.lessThanOrEqualTo(0)) continue;
+    // Unreadable or non-positive is NOT CONFIGURED rather than a figure of zero — a zero-month
+    // ceiling is not a term. Same posture as the cap table, and it means a half-filled grid
+    // falls to `onNoMatch` where the bank has said what to do. The one exception is a 0% RATE
+    // (`zeroIsAFigure`), which the rate table's caller asks for: a bank does sell at 0%.
+    if (value === null || value.lessThan(0)) continue;
+    if (value.isZero() && !zeroIsAFigure) continue;
 
     const keys: Record<string, string> = {};
     for (let i = 0; i < axisCount; i += 1) {

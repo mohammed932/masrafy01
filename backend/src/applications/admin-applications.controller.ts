@@ -119,6 +119,10 @@ export class AdminApplicationsController {
       priority: row.priority,
       requestedAmountEGP: row.requestedAmountEGP.toFixed(2),
       loanPurpose: row.loanPurpose,
+      category: row.category ?? null,
+      // v37.10.0 — 'have' | 'need' on a mortgage lead that answered it, else null. Record only:
+      // it moved no figure; the list splits leads by it.
+      mortgageSituation: row.dynamicAnswers[0]?.selectedOptionCode ?? null,
       age: row.age,
       createdAt: row.createdAt.toISOString(),
       eligibleProgramsCount: row.eligibleProgramsCount,
@@ -203,6 +207,7 @@ export class AdminApplicationsController {
       // applicant was shown, by the priority they stated.
       rankIndex: o.rankIndex,
       requiredDocuments: o.requiredDocuments,
+      optionalDocuments: o.optionalDocuments,
       matchReasons: o.matchReasons,
       cascadeTrace: o.cascadeTrace,
       qualitativeReviewBadge: o.qualitativeReviewBadge,
@@ -211,6 +216,10 @@ export class AdminApplicationsController {
       // The DBR verdict frozen with the offer — why the amount is what it is.
       dbrPercent: o.dbrPercent?.toFixed(2) ?? null,
       dbrCapPercent: o.dbrCapPercent?.toFixed(4) ?? null,
+      // v37.10.0 — the financed share, and this instalment against the income with its cap.
+      ltvCeilingPercent: o.ltvCeilingPercent?.toFixed(4) ?? null,
+      installmentPercent: o.installmentPercent?.toFixed(2) ?? null,
+      installmentCapPercent: o.installmentCapPercent?.toFixed(4) ?? null,
       decision: o.decision
         ? { outcome: o.decision.outcome, recordedAt: o.decision.recordedAt.toISOString() }
         : null,

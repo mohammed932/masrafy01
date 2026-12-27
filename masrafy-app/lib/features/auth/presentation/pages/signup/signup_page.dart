@@ -1,8 +1,9 @@
 part of 'signup.imports.dart';
 
-/// Create-Account screen (Figma `91:322`). A gradient hero over a white sheet
-/// holding the full PHONE-signup form: profile photo, name, phone, email, date
-/// of birth, password (+ strength), National ID, and terms. Submitting fires
+/// Create-Account screen (Fresh canvas "Create account"). The flat Fresh header
+/// over the full PHONE-signup form, grouped into glass section cards: profile
+/// photo, ABOUT YOU (name, phone, email, date of birth), SECURITY (password +
+/// strength, confirm), NATIONAL ID (optional now), and terms. Submitting fires
 /// the SMS OTP and routes to [OtpPage]. Photo + National ID capture are UI-only
 /// for now (deferred). One route-level widget; private leaf helpers below
 /// (Principle XXXVI).
@@ -92,6 +93,7 @@ class _SignupViewState extends State<_SignupView> {
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
     final topInset = MediaQuery.viewPaddingOf(context).top;
     final collapsedHeight = topInset + kToolbarHeight + 14;
@@ -102,7 +104,7 @@ class _SignupViewState extends State<_SignupView> {
     );
 
     return Scaffold(
-      backgroundColor: colors.bg.container,
+      backgroundColor: colors.bg.layout,
       resizeToAvoidBottomInset: true,
       body: BlocConsumer<SignupCubit, SignupState>(
         listenWhen: (p, c) => p.status != c.status,
@@ -147,152 +149,189 @@ class _SignupViewState extends State<_SignupView> {
                 ),
               ),
               SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: Offset(0, -28.h),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.bg.container,
-                      borderRadius: BorderRadiusDirectional.only(
-                        topStart: Radius.circular(28.r),
-                        topEnd: Radius.circular(28.r),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    MasrafyFresh.screenEdge,
+                    4.h,
+                    MasrafyFresh.screenEdge,
+                    32.h,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      MasrafyStaggerIn(
+                        index: 0,
+                        child: Column(
+                          children: [
+                            MasrafyPhotoUpload(
+                              label: l.signup_photo_upload,
+                              onTap: () =>
+                                  MasrafyToast.info(ctx, l.common_coming_soon),
+                            ),
+                            Gap(8.h),
+                            Text(
+                              l.signup_photo_caption,
+                              textAlign: TextAlign.center,
+                              style: text.caption
+                                  .copyWith(color: colors.text.secondary),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    child: Padding(
-                      padding:
-                          EdgeInsetsDirectional.fromSTEB(24.w, 40.h, 24.w, 30.h),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          MasrafyPhotoUpload(
-                            label: l.signup_photo_upload,
-                            onTap: () =>
-                                MasrafyToast.info(ctx, l.common_coming_soon),
-                          ),
-                          Gap(20.h),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      Gap(22.h),
+                      MasrafyStaggerIn(
+                        index: 1,
+                        child: MasrafyFormSection(
+                          title: l.signup_section_about,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(
-                                child: MasrafyLabeledField(
-                                  label: l.signup_first_name_label,
-                                  controller: _firstName,
-                                  hint: l.signup_first_name_hint,
-                                  showStatusDot: true,
-                                  status: state.firstName.trim().isEmpty
-                                      ? MasrafyFieldStatus.neutral
-                                      : MasrafyFieldStatus.valid,
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (v) => cubit.updateField(
-                                      SignupField.firstName, v),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: MasrafyLabeledField(
+                                      label: l.signup_first_name_label,
+                                      controller: _firstName,
+                                      hint: l.signup_first_name_hint,
+                                      showStatusDot: true,
+                                      status: state.firstName.trim().isEmpty
+                                          ? MasrafyFieldStatus.neutral
+                                          : MasrafyFieldStatus.valid,
+                                      textInputAction: TextInputAction.next,
+                                      onChanged: (v) => cubit.updateField(
+                                          SignupField.firstName, v),
+                                    ),
+                                  ),
+                                  Gap(12.w),
+                                  Expanded(
+                                    child: MasrafyLabeledField(
+                                      label: l.signup_last_name_label,
+                                      controller: _lastName,
+                                      hint: l.signup_last_name_hint,
+                                      showStatusDot: true,
+                                      status: state.lastName.trim().isEmpty
+                                          ? MasrafyFieldStatus.neutral
+                                          : MasrafyFieldStatus.valid,
+                                      textInputAction: TextInputAction.next,
+                                      onChanged: (v) => cubit.updateField(
+                                          SignupField.lastName, v),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Gap(14.h),
+                              // One label over the row, as drawn: the dial
+                              // code and the number are one answer.
+                              MasrafyPhoneField(
+                                dialCode: state.dialCode,
+                                onDialCodeChanged: (c) =>
+                                    cubit.updateField(SignupField.dialCode, c),
+                                phoneNumber: state.phone,
+                                onPhoneNumberChanged: (p) =>
+                                    cubit.updateField(SignupField.phone, p),
+                                phoneCodeLabel: l.signup_phone_label,
+                                phoneNumberLabel: ' ',
+                                phoneNumberPlaceholder: l.signup_phone_hint,
+                                uppercaseLabels: true,
+                              ),
+                              Gap(14.h),
+                              MasrafyLabeledField(
+                                label: l.signup_email_label,
+                                controller: _email,
+                                hint: l.signup_email_hint,
+                                prefixIcon: Icons.mail_outline_rounded,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                showStatusDot: state.email.isNotEmpty,
+                                status: state.email.isEmpty
+                                    ? MasrafyFieldStatus.neutral
+                                    : (Validators.email(state.email) == null
+                                        ? MasrafyFieldStatus.valid
+                                        : MasrafyFieldStatus.error),
+                                onChanged: (v) =>
+                                    cubit.updateField(SignupField.email, v),
+                              ),
+                              Gap(14.h),
+                              MasrafyDobSelector(
+                                label: l.signup_dob_label,
+                                hint: l.signup_dob_hint,
+                                value: state.birthday,
+                                ageVerifiedText: state.age != null
+                                    ? l.signup_age_verified(state.age!)
+                                    : null,
+                                onTap: () =>
+                                    _pickBirthday(ctx, cubit, state.birthday),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Gap(22.h),
+                      MasrafyStaggerIn(
+                        index: 2,
+                        child: MasrafyFormSection(
+                          title: l.signup_section_security,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              MasrafyLabeledField(
+                                label: l.signup_password_label,
+                                controller: _password,
+                                hint: l.signup_password_hint,
+                                prefixIcon: Icons.lock_outline_rounded,
+                                obscure: state.obscure,
+                                showStatusDot: true,
+                                status: state.password.isEmpty
+                                    ? MasrafyFieldStatus.neutral
+                                    : (Validators.strongPassword(
+                                                state.password) ==
+                                            null
+                                        ? MasrafyFieldStatus.valid
+                                        : MasrafyFieldStatus.error),
+                                onChanged: (v) =>
+                                    cubit.updateField(SignupField.password, v),
+                                suffix: _ObscureToggle(
+                                  obscured: state.obscure,
+                                  onTap: cubit.toggleObscure,
                                 ),
                               ),
-                              Gap(12.w),
-                              Expanded(
-                                child: MasrafyLabeledField(
-                                  label: l.signup_last_name_label,
-                                  controller: _lastName,
-                                  hint: l.signup_last_name_hint,
-                                  showStatusDot: true,
-                                  status: state.lastName.trim().isEmpty
-                                      ? MasrafyFieldStatus.neutral
-                                      : MasrafyFieldStatus.valid,
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (v) => cubit.updateField(
-                                      SignupField.lastName, v),
+                              if (state.password.isNotEmpty) ...[
+                                Gap(8.h),
+                                MasrafyPasswordStrengthBar(
+                                    password: state.password),
+                              ],
+                              Gap(14.h),
+                              MasrafyLabeledField(
+                                label: l.signup_confirm_password_label,
+                                controller: _confirm,
+                                hint: l.signup_confirm_password_hint,
+                                prefixIcon: Icons.lock_outline_rounded,
+                                obscure: state.obscureConfirm,
+                                status: state.confirmPassword.isEmpty
+                                    ? MasrafyFieldStatus.neutral
+                                    : (state.confirmPassword == state.password
+                                        ? MasrafyFieldStatus.valid
+                                        : MasrafyFieldStatus.error),
+                                onChanged: (v) => cubit.updateField(
+                                    SignupField.confirmPassword, v),
+                                suffix: _ObscureToggle(
+                                  obscured: state.obscureConfirm,
+                                  onTap: cubit.toggleObscureConfirm,
                                 ),
                               ),
                             ],
                           ),
-                          Gap(16.h),
-                          MasrafyPhoneField(
-                            dialCode: state.dialCode,
-                            onDialCodeChanged: (c) =>
-                                cubit.updateField(SignupField.dialCode, c),
-                            phoneNumber: state.phone,
-                            onPhoneNumberChanged: (p) =>
-                                cubit.updateField(SignupField.phone, p),
-                            phoneCodeLabel: l.signup_phone_code_label,
-                            phoneNumberLabel: l.signup_phone_label,
-                            phoneNumberPlaceholder: l.signup_phone_hint,
-                            uppercaseLabels: true,
-                          ),
-                          Gap(16.h),
-                          MasrafyLabeledField(
-                            label: l.signup_email_label,
-                            controller: _email,
-                            hint: l.signup_email_hint,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            showStatusDot: state.email.isNotEmpty,
-                            status: state.email.isEmpty
-                                ? MasrafyFieldStatus.neutral
-                                : (Validators.email(state.email) == null
-                                    ? MasrafyFieldStatus.valid
-                                    : MasrafyFieldStatus.error),
-                            onChanged: (v) =>
-                                cubit.updateField(SignupField.email, v),
-                          ),
-                          Gap(16.h),
-                          MasrafyDobSelector(
-                            label: l.signup_dob_label,
-                            hint: l.signup_dob_hint,
-                            value: state.birthday,
-                            ageVerifiedText: state.age != null
-                                ? l.signup_age_verified(state.age!)
-                                : null,
-                            onTap: () =>
-                                _pickBirthday(ctx, cubit, state.birthday),
-                          ),
-                          Gap(16.h),
-                          MasrafyLabeledField(
-                            label: l.signup_password_label,
-                            controller: _password,
-                            hint: l.signup_password_hint,
-                            obscure: state.obscure,
-                            showStatusDot: true,
-                            status: state.password.isEmpty
-                                ? MasrafyFieldStatus.neutral
-                                : (Validators.strongPassword(state.password) ==
-                                        null
-                                    ? MasrafyFieldStatus.valid
-                                    : MasrafyFieldStatus.error),
-                            onChanged: (v) =>
-                                cubit.updateField(SignupField.password, v),
-                            suffix: _ObscureToggle(
-                              obscured: state.obscure,
-                              onTap: cubit.toggleObscure,
-                            ),
-                          ),
-                          if (state.password.isNotEmpty) ...[
-                            Gap(8.h),
-                            MasrafyPasswordStrengthBar(
-                                password: state.password),
-                          ],
-                          Gap(16.h),
-                          MasrafyLabeledField(
-                            label: l.signup_confirm_password_label,
-                            controller: _confirm,
-                            hint: l.signup_confirm_password_hint,
-                            obscure: state.obscureConfirm,
-                            status: state.confirmPassword.isEmpty
-                                ? MasrafyFieldStatus.neutral
-                                : (state.confirmPassword == state.password
-                                    ? MasrafyFieldStatus.valid
-                                    : MasrafyFieldStatus.error),
-                            onChanged: (v) => cubit.updateField(
-                                SignupField.confirmPassword, v),
-                            suffix: _ObscureToggle(
-                              obscured: state.obscureConfirm,
-                              onTap: cubit.toggleObscureConfirm,
-                            ),
-                          ),
-                          Gap(20.h),
-                          Divider(height: 1.h, color: colors.border.secondary),
-                          Gap(16.h),
-                          MasrafyNationalIdUploader(
-                            sectionLabel: l.signup_national_id_label,
-                            sectionHint: l.signup_national_id_hint,
+                        ),
+                      ),
+                      Gap(22.h),
+                      MasrafyStaggerIn(
+                        index: 3,
+                        child: MasrafyFormSection(
+                          title: l.signup_national_id_label,
+                          hint: l.signup_national_id_note,
+                          padding: EdgeInsets.all(14.r),
+                          child: MasrafyNationalIdUploader(
                             frontLabel: l.signup_id_front,
                             backLabel: l.signup_id_back,
                             frontSubtitle: state.idFront != null
@@ -315,49 +354,62 @@ class _SignupViewState extends State<_SignupView> {
                             onTapBack: () =>
                                 _captureId(ctx, cubit, front: false),
                           ),
-                          Gap(8.h),
-                          MasrafyCheckboxTile(
-                            label: l.signup_terms,
-                            value: state.agreedToTerms,
-                            showDivider: false,
-                            onChanged: (v) =>
-                                cubit.updateField(SignupField.terms, v),
-                          ),
-                          Gap(16.h),
-                          MasrafyGradientButton(
-                            label: l.signup_cta,
-                            isLoading: state.isBusy,
-                            onPressed: state.canSubmit
-                                ? () => cubit.submit(
-                                    Localizations.localeOf(ctx).languageCode)
-                                : null,
-                          ),
-                          Gap(16.h),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                l.signup_have_account,
-                                style: MasrafyTextTheme.of(ctx).bodySmall.copyWith(
-                                      color: colors.text.placeholder,
-                                    ),
-                              ),
-                              Gap(6.w),
-                              GestureDetector(
-                                onTap: () => ctx.router.maybePop(),
-                                child: Text(
-                                  l.signup_sign_in,
-                                  style: MasrafyTextTheme.of(ctx)
-                                      .bodySmall
-                                      .bold()
-                                      .copyWith(color: colors.secondary.main),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      Gap(14.h),
+                      MasrafyStaggerIn(
+                        index: 4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            MasrafyCheckboxTile(
+                              label: l.signup_terms,
+                              value: state.agreedToTerms,
+                              showDivider: false,
+                              onChanged: (v) =>
+                                  cubit.updateField(SignupField.terms, v),
+                            ),
+                            Gap(14.h),
+                            MasrafyGradientButton(
+                              label: l.signup_cta,
+                              isLoading: state.isBusy,
+                              onPressed: state.canSubmit
+                                  ? () => cubit.submit(
+                                      Localizations.localeOf(ctx).languageCode)
+                                  : null,
+                            ),
+                            Gap(16.h),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6.w,
+                              children: [
+                                Text(
+                                  l.signup_have_account,
+                                  style: text.bodySmall.copyWith(
+                                    color: colors.text.secondary,
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => ctx.router.maybePop(),
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Padding(
+                                    padding:
+                                        EdgeInsets.symmetric(vertical: 8.h),
+                                    child: Text(
+                                      l.signup_sign_in,
+                                      style: text.bodySmall.bold().copyWith(
+                                            color: colors.primary.main,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

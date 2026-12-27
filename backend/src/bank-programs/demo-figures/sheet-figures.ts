@@ -52,6 +52,8 @@
  * belongs to this decision rather than to the tables.
  */
 
+import { SCB_CARD } from './car-card-grids';
+import { CAR_BUYERS_PRODUCT_CARD } from './car-buyers-cards';
 import { LoanCategory } from '@prisma/client';
 
 /** A path into a program's or a product's config that is an estimate, not a published figure. */
@@ -118,6 +120,14 @@ export interface CatalogFigureSet {
    * protect. Idempotent — it writes only when the stored pair differs.
    */
   loanAmountDefaults?: { minAmountEGP: string; maxAmountEGP: string };
+  /**
+   * The BASE INTEREST RATE every bank program under this product falls back to when it states
+   * none (v37.2.1), and the rate a new car bank program's box starts from.
+   *
+   * Written only while the product states NO rate: unlike the duration and the size, a rate is
+   * a figure an operator types on "Bank defaults", so a re-run never rewrites one. Idempotent.
+   */
+  rateDefaults?: { baseRatePercent: string };
   /**
    * Rooted at `incomeRule.`, exactly as the catalog write expects them. (An I-Score tier path
    * would be rooted at `iScoreDefaults.`, the column it is about — none is seeded since
@@ -225,7 +235,9 @@ export function dpBand(
 }
 
 /**
- * Suez Canal Bank's auto card, as the plan tables the one merged programme reads.
+ * Suez Canal Bank's auto card, as plan tables. Since 2026-11-20 a bank program states its own
+ * plans (the product carries none); the Car Buyers programmes seeded in
+ * `car-buyers-programs.ts` each hold a copy of this card.
  *
  * The DEPOSIT is the axis every one of them keys on, which is what makes them one card
  * rather than four unrelated tables: a row says "put this much down and here is the rate, the
@@ -250,29 +262,18 @@ export function dpBand(
  * — including an applicant who skipped the optional origin or fuel question. Without it those
  * applicants would fall to `onNoMatch` and be refused for not answering something optional.
  */
-const SCB_AUTO_PLANS: Record<string, unknown> = {
-  rateByFact: {
-    axes: [
-      { factKey: 'car_down_payment_percent' },
-      { factKey: 'car_origin' },
-      { factKey: 'car_fuel_type' },
-    ],
-    cells: [
-      [dpBand('20', '30'), '10', '12', '9'],
-      [dpBand('30', '40'), '9', '11', '8'],
-      [dpBand('40', '50'), '8', '10', '7'],
-      [dpBand('50', '60'), '7', '9', '6'],
-      [dpBand('60', null), '6', '8', '5'],
-    ].flatMap(([band, base, china, green]) => [
-      { keys: [band, null, null], value: base },
-      { keys: [band, { key: 'china' }, null], value: china },
-      { keys: [band, null, { key: 'electric' }], value: green },
-      { keys: [band, null, { key: 'hybrid' }], value: green },
-    ]),
-    // A deposit below the lowest tier is a loan this bank does not write, and a rate is the
-    // one figure there is no safe fallback for.
-    onNoMatch: 'reject',
-  },
+export const SCB_AUTO_PLANS: Readonly<
+  Record<
+    | 'rateByFact'
+    | 'ltvCeilingByFact'
+    | 'maxMonthsByFact'
+    | 'minAmountByFact'
+    | 'carInsuranceRateByFact',
+    unknown
+  >
+> = {
+  // The car pricing card's axes (v37.0.0): rows by deposit, Chinese and electric as exceptions.
+  rateByFact: SCB_CARD.rateByFact,
 
   /**
    * The share financed, and the ONE place the 20% tier's home-ownership rule now lives.
@@ -297,17 +298,7 @@ const SCB_AUTO_PLANS: Record<string, unknown> = {
   },
 
   /** App. §4.2 — 6–84 months across the card; the shortest tier is held to less. */
-  maxMonthsByFact: {
-    axes: [{ factKey: 'car_down_payment_percent' }],
-    cells: [
-      { keys: [dpBand('20', '30')], value: '60' },
-      { keys: [dpBand('30', '40')], value: '72' },
-      { keys: [dpBand('40', null)], value: '84' },
-    ],
-    // A term CEILING has a safe fallback and a rate does not: the programme's own 6–84 still
-    // applies, which is what every programme without a table does.
-    onNoMatch: 'useFallback',
-  },
+  maxMonthsByFact: SCB_CARD.maxMonthsByFact,
 
   /**
    * App. §4.2 — the 20% tier alone starts at a million; the rest start at 100,000.
@@ -341,18 +332,7 @@ const SCB_AUTO_PLANS: Record<string, unknown> = {
    * and both cells are in `estimated` below, exactly as all twenty rate cells are. The band
    * EDGES are the sheet's own and are not marked.
    */
-  carInsuranceRateByFact: {
-    axes: [{ factKey: 'car_down_payment_percent' }],
-    cells: [
-      { keys: [dpBand('20', '30')], value: '1' },
-      { keys: [dpBand('30', '40')], value: '1' },
-    ],
-    // Stated because the shape demands one, and never read: `car-insurance.ts` treats every
-    // miss as "no cover required". `useFallback` is the honest spelling of that — a `reject`
-    // here would mean a table of COSTS refusing an applicant the rate and share tables have
-    // already priced.
-    onNoMatch: 'useFallback',
-  },
+  carInsuranceRateByFact: SCB_CARD.carInsuranceRateByFact,
 
   // `minMonthsByFact` is deliberately ABSENT. Every tier on this card starts at 6 months,
   // which is already the product's own `tenorDefaults.minMonths` — a table stating 6 five
@@ -632,7 +612,6 @@ export const CATALOG_FIGURES: readonly CatalogFigureSet[] = [
     // The loan size the programmes selling this product fall back to — the operator's figures
     // (2026-09-23), so a seeded database quotes the same range the admin screens were set to.
     loanAmountDefaults: { minAmountEGP: '300000', maxAmountEGP: '2500000' },
-    planDefaults: SCB_AUTO_PLANS,
     // The illustrative tiers, the same three rows on every product (§10.10), every
     // figure marked an estimate. A COLUMN since v30.3.0, not a rule slot.
     stepParams: {
@@ -648,49 +627,15 @@ export const CATALOG_FIGURES: readonly CatalogFigureSet[] = [
       alt: divisor('6'),
       alt__cash_buyer: divisor('10'),
     },
-    // THE PLAN FIGURES THIS TEAM INVENTED, marked as such — and only those.
-    //
-    // Twenty rates because no Suez Canal slide publishes a profit rate at all, and three term
-    // ceilings because App. §4.2 prints 6–84 months for EVERY tier: shortening the shortest
-    // deposits to 60 and 72 is this team's illustration, not the bank's policy.
-    //
-    // Deliberately NOT marked: the five financed shares (§4.2 prints 60% down → 40% financed
-    // and its four siblings), the 1,000,000 floor on the 20% tier (§4.2 again), and every band
-    // EDGE — all published, and marking a stated figure as a guess is the same defect as the
-    // reverse. The edges ARE markable paths (`fromInclusive` / `toExclusive` are numeric
-    // leaves), which is why they are excluded by being listed out rather than by a wildcard.
-    //
-    // Addressed by cell INDEX, because a grid cell has no key to be addressed by. Inserting a
-    // cell shifts what each of these describes, so the list is generated from the tables above
-    // rather than typed by hand.
-    estimated: [
-      'planDefaults.rateByFact.cells.0.value',
-      'planDefaults.rateByFact.cells.1.value',
-      'planDefaults.rateByFact.cells.2.value',
-      'planDefaults.rateByFact.cells.3.value',
-      'planDefaults.rateByFact.cells.4.value',
-      'planDefaults.rateByFact.cells.5.value',
-      'planDefaults.rateByFact.cells.6.value',
-      'planDefaults.rateByFact.cells.7.value',
-      'planDefaults.rateByFact.cells.8.value',
-      'planDefaults.rateByFact.cells.9.value',
-      'planDefaults.rateByFact.cells.10.value',
-      'planDefaults.rateByFact.cells.11.value',
-      'planDefaults.rateByFact.cells.12.value',
-      'planDefaults.rateByFact.cells.13.value',
-      'planDefaults.rateByFact.cells.14.value',
-      'planDefaults.rateByFact.cells.15.value',
-      'planDefaults.rateByFact.cells.16.value',
-      'planDefaults.rateByFact.cells.17.value',
-      'planDefaults.rateByFact.cells.18.value',
-      'planDefaults.rateByFact.cells.19.value',
-      'planDefaults.maxMonthsByFact.cells.0.value',
-      'planDefaults.maxMonthsByFact.cells.1.value',
-      'planDefaults.maxMonthsByFact.cells.2.value',
-      // NOT the cover percentage: the sheets never state what cover costs, but the operator
-      // typed both figures on the product screen (2026-09-23), which clears the estimate mark,
-      // and the seed states what the database holds.
-    ],
+    // The plan tables moved onto each bank program (2026-11-20), and their estimate marks
+    // with them (`car-buyers-programs.ts`).
+    estimated: [],
+    // "Bank defaults" (v37.2.1): the card and base rate a NEW bank program selling this product
+    // starts from (a copy it then changes — v36.3.0). The four banks' programs keep their own
+    // cards (`plansSource: 'own'`), so nothing they quote reads these. The card is generated
+    // with theirs (`scripts/gen-car-buyers-cards.ts`); 13% is its first band's rate.
+    planDefaults: CAR_BUYERS_PRODUCT_CARD as unknown as Record<string, unknown>,
+    rateDefaults: { baseRatePercent: '13' },
   },
 
   {

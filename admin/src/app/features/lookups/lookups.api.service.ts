@@ -21,6 +21,8 @@ export interface ProgramNameQuestionScope {
    * type). Absent on an older server: read as none.
    */
   addedByCategory?: Partial<Record<LoanCategory, string[]>>;
+  /** Question ids in the name's own order, per loan type; empty = the pool's order. */
+  orderByCategory?: Partial<Record<LoanCategory, string[]>>;
   /**
    * Question CODES it may not tick or untick, with the reason. A `base` or `program` lock names
    * the loan types it holds in (`categories`); an `engine` lock holds in all of them. Read per
@@ -122,6 +124,32 @@ export interface EnumerationRow {
   incomePercent?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Why the server would refuse a delete — the error code it would answer, as data. */
+export interface DeleteBlocker {
+  code: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface NestedDeleteImpact {
+  id: string;
+  type: string;
+  key: string;
+  labelAr: string;
+  labelEn: string;
+  /** What is filed under it, per list, at every depth. */
+  nested: { type: string; count: number }[];
+  blocker: DeleteBlocker | null;
+}
+
+export interface LevelDeleteImpact {
+  key: string;
+  /** The list and every list filed under it, nearest first, with their value counts. */
+  levels: { key: string; labelAr: string; labelEn: string; values: number }[];
+  /** The live questions whose answers those lists are — switched off with them. */
+  questions: { code: string; labelAr: string; labelEn: string }[];
+  blocker: DeleteBlocker | null;
 }
 
 export interface EnumerationTypeSummary {
@@ -269,6 +297,8 @@ export const ENUMERATION_BULK_MAX = 500;
 
 /** One pasted row on the wire. No `key` and no `sortOrder` — the server owns both. */
 export interface BulkCreateEnumerationValueRow {
+  /** Stated by a caller whose keys mean something (the car list's models); else slugged. */
+  key?: string;
   labelEn: string;
   labelAr: string;
   /** Required when the list has a class axis; the server refuses a blank one per row. */
@@ -390,6 +420,48 @@ export class LookupsApiService {
   }
 
   /**
+   * What deleting a value WITH everything filed under it would remove, and the first reason
+   * the server would refuse (`blocker`, as data) — read before the car list's dialog confirms.
+   */
+  async nestedDeleteImpact(id: string): Promise<NestedDeleteImpact> {
+    const res = await firstValueFrom(
+      this.http.get<SuccessEnvelope<NestedDeleteImpact>>(`${this.base}/${id}/delete-impact`),
+    );
+    return res.data;
+  }
+
+  /** Delete a value and every value filed under it, at any depth (a brand with its models). */
+  async removeWithNested(id: string): Promise<{ removed: number }> {
+    const res = await firstValueFrom(
+      this.http.delete<SuccessEnvelope<{ removed: number }>>(`${this.base}/${id}/with-nested`),
+    );
+    return res.data;
+  }
+
+  /** What deleting a list with every list filed under it would remove, and the refusal. */
+  async levelDeleteImpact(key: string): Promise<LevelDeleteImpact> {
+    const res = await firstValueFrom(
+      this.http.get<SuccessEnvelope<LevelDeleteImpact>>(
+        `${this.base}/types/${encodeURIComponent(key)}/delete-impact`,
+      ),
+    );
+    return res.data;
+  }
+
+  /**
+   * Delete a list, every list filed under it, their values, and switch off the questions
+   * they are the answers of — the car list's "Delete level".
+   */
+  async removeLevel(key: string): Promise<{ levels: number; values: number }> {
+    const res = await firstValueFrom(
+      this.http.delete<SuccessEnvelope<{ levels: number; values: number }>>(
+        `${this.base}/types/${encodeURIComponent(key)}/with-nested`,
+      ),
+    );
+    return res.data;
+  }
+
+  /**
    * Replace one name's loan-category set. The array IS the new set, not a
    * delta; an empty array parks the name (pickable nowhere).
    *
@@ -476,6 +548,34 @@ export class LookupsApiService {
    * missing one: `''` and an absent field are both refused, because a stored empty string looks
    * filed to the engine's `parentKey IS NOT NULL` filter and then prices nothing anyway.
    */
+  /**
+   * A no-payslip product's OWN classes for one value list (v36.1.0, groups per product): the
+   * values it filed differently from the shared list, value key → class key.
+   */
+  async productGroups(productKey: string, valueType: string): Promise<Record<string, string>> {
+    const res = await firstValueFrom(
+      this.http.get<SuccessEnvelope<{ own: Record<string, string> }>>(
+        `${environment.apiBaseUrl}/bank-programs/surrogate-products/${encodeURIComponent(productKey)}/groups`,
+        { params: { valueType } },
+      ),
+    );
+    return res.data.own;
+  }
+
+  /** File values in a class for ONE product; `parentKey: null` = back to the shared class. */
+  async setProductGroups(
+    productKey: string,
+    assignments: readonly { valueId: string; parentKey: string | null }[],
+  ): Promise<{ moved: number }> {
+    const res = await firstValueFrom(
+      this.http.put<SuccessEnvelope<{ moved: number }>>(
+        `${environment.apiBaseUrl}/bank-programs/surrogate-products/${encodeURIComponent(productKey)}/groups`,
+        { assignments },
+      ),
+    );
+    return res.data;
+  }
+
   async setParentKeysBulk(
     assignments: readonly { id: string; parentKey: string | null }[],
   ): Promise<{ moved: number }> {

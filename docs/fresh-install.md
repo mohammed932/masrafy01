@@ -59,9 +59,9 @@ What each step leaves behind, measured on the empty database:
 | 1 | `prisma migrate deploy` | Every table, plus the reference lists: governorates, employment and transfer types, required documents, the 21 catalog program names, the I-Score classes with their ranges and income percentages — no score given 85% · 300–520 (Defaulted, High Risk) 60% · 521–625 (Unsatisfactory) 90% · 626+ (Satisfactory, Very Good, Excellent) 100% — the shared I-Score table. No questions, banks, programs or products yet. |
 | 2 | `prisma db seed` | The super_admin (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). The first login forces a password change. |
 | 3 | `seed:banks` | 14 banks. |
-| 4 | `seed:questionnaire` | 4 groups, 44 questions, each assigned to its loan types, and a published questionnaire version — 22 of them FIXED (the client's income-proof questions and the 5 car questions), inserted with their marks as first-run defaults (v31.0.0). Auto Loan asks the I-Score question. |
+| 4 | `seed:questionnaire` | The car list first (v37.0.0): 5 categories and 150 brands (`prisma/data/car-list.data.ts`), category → brand, each list the answers of its question (`car_category`, `what_brand_is_the_car`); it only adds what is missing. Then 4 groups, 45 questions, each assigned to its loan types, and a published questionnaire version — 22 of them FIXED (the client's income-proof questions and the 5 car questions), inserted with their marks as first-run defaults (v31.0.0). Auto Loan asks the I-Score question. |
 | 5 | `seed:catalog` | Which loan types each catalog name is offered under, and its income basis (payslip / no payslip). `--dry` prints the plan first. |
-| 6 | `seed:programs` | 47 catalog bank programs — 35 payslip, 12 business/professional no-payslip ones read on a declared income. None states an I-Score table; they read the shared one. |
+| 6 | `seed:programs` | Also the demo car program **Car pricing demo** (Bank NXT · Car Loan · new cars · `NXT-CAR-NEW_CAR`, v37.0.0): priced on the car pricing card — 10–20 / 20–50 / 50%+ at 20 / 18 / 15%, BMW 9%, electric up to 5 years, European up to 7, 2 interest-free years on the top band — other figures copied from `NXT-CAR-USED_CAR`, created once. Then 47 catalog bank programs — 35 payslip, 12 business/professional no-payslip ones read on a declared income. None states an I-Score table; they read the shared one. |
 | 7 | `npm run build` | `dist/` — required: steps 8 and 9 run the compiled commands, and a stale build seeds stale data. |
 | 8 | `seed:blueprints` | The 10 no-payslip products (armed forces grades, academic rank, doctors, card limit share, car-loan cross-sell, pledged collateral, compound owner, school stage, car buyers down payment …), the questions each one asks, and a questionnaire publish per product. |
 | 9 | `seed:sheet-figures` | Each product's figures (tables, amounts, durations, plan tables), the no-payslip catalog names linked to them, and 24 surrogate bank programs. No product or program is given an I-Score table: all of them read the shared one. |
@@ -113,6 +113,10 @@ Every seed is idempotent. A second run of steps 3–9 on the same database repor
   (`doctors_in_practice`, "0 slots"); both are no-ops in effect.
 
 Both `dist/` seeds take `--dry` to report without writing.
+
+**A product an operator deleted is not seeded back (v33.0.0).** `seed:blueprints` reads the
+delete's audit event and reports `skip … deleted by an operator — not seeded back`. Products
+an operator creates (Program catalog → Surrogate → New product) are not in any seed.
 
 **Do not re-run `seed:questionnaire` after step 8.** It deactivates the questions the
 blueprints created, and the served questionnaire goes stale. If it was run by mistake,

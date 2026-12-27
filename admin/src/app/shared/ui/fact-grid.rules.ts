@@ -39,10 +39,19 @@ export interface FactGridAxis {
  * and an object stating neither a key nor an edge is a half-typed cell that matches nothing.
  * The two are different on purpose; see the backend's `FactGridKey`.
  */
-export type FactGridKey =
-  | { key: string }
-  | { fromInclusive?: string; toExclusive?: string | null }
-  | null;
+export type FactGridKey = { key: string } | FactGridBand | null;
+
+/**
+ * A numeric band. `[fromInclusive, toExclusive)` is every table this editor writes; the Loan
+ * Engine (feature 013) may also state `fromExclusive` ("more than") or `toInclusive` ("at
+ * most"). Each edge is stated at most once. This editor shows and preserves those edges.
+ */
+export interface FactGridBand {
+  fromInclusive?: string;
+  fromExclusive?: string;
+  toExclusive?: string | null;
+  toInclusive?: string;
+}
 
 export interface FactGridCell {
   keys: FactGridKey[];
@@ -56,7 +65,7 @@ export interface FactGridConfig {
 }
 
 /** What the figure in a cell means — the only thing that differs between the grids. */
-export type FactGridValueKind = 'ratePercent' | 'months' | 'sharePercent' | 'amountEGP';
+export type FactGridValueKind = 'ratePercent' | 'months' | 'sharePercent' | 'amountEGP' | 'years';
 
 /** The subset of the backend's reasons this editor can see before a save. */
 export type FactGridError =
@@ -69,7 +78,8 @@ export type FactGridError =
   | 'CELL_KEY_INVALID'
   | 'CELL_VALUE_INVALID';
 
-export const MAX_GRID_AXES = 4;
+// Mirrors the server: five since v37.2.0 (the car pricing card's model column).
+export const MAX_GRID_AXES = 5;
 
 /** An empty grid in the shape the editor starts from: one axis, one cell, falling back to the program's own figure for an answer no row covers. */
 export function emptyFactGrid(): FactGridConfig {
@@ -79,10 +89,8 @@ export function emptyFactGrid(): FactGridConfig {
 function keyIsStated(key: FactGridKey): boolean {
   if (key === null) return false;
   if ('key' in key) return typeof key.key === 'string' && key.key !== '';
-  const from = key.fromInclusive;
-  const to = key.toExclusive;
-  return (
-    (typeof from === 'string' && from.trim() !== '') || (typeof to === 'string' && to.trim() !== '')
+  return [key.fromInclusive, key.fromExclusive, key.toExclusive, key.toInclusive].some(
+    (edge) => typeof edge === 'string' && edge.trim() !== '',
   );
 }
 
@@ -95,13 +103,17 @@ function keyShapeValid(key: FactGridKey): boolean {
 function valueValid(raw: string, kind: FactGridValueKind): boolean {
   if (typeof raw !== 'string' || raw.trim() === '') return false;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return false;
+  if (!Number.isFinite(n) || n < 0) return false;
+  // Mirrors the server: a 0% rate is a price (v37.2.0); any other figure at 0 is "not stated".
+  if (n === 0) return kind === 'ratePercent';
   if (kind === 'ratePercent') return n <= 999.9999;
   // Mirrors the server's own bound exactly. A share above 100 is not a share, and the
   // engine's ceiling reader answers `null` above it — so the refusal has to be here, where
   // the operator can still see the box they typed it in.
   if (kind === 'sharePercent') return n <= 100;
   if (kind === 'amountEGP') return n <= 99999999999.99;
+  // Mirrors the server: a car's age in whole years.
+  if (kind === 'years') return Number.isInteger(n) && n <= 60;
   return Number.isInteger(n) && n <= 480;
 }
 

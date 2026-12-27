@@ -29,7 +29,7 @@ class MasrafyPrimaryButton extends MasrafyButtonBase {
         disabledForegroundColor: colors.white.withValues(alpha: 0.6),
         elevation: 0,
         padding: EdgeInsets.symmetric(horizontal: 16.w),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15.r)),
       ),
       child: child,
     );

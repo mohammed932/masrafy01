@@ -138,6 +138,34 @@ export class AdminPlatformEnumerationsController {
     return { success: true, data: { key } };
   }
 
+  /**
+   * What deleting a list WITH every list filed under it would remove, and the first reason
+   * it would be refused (`blocker`, an error code as data) — read by the car list's dialog.
+   */
+  @Get('types/:key/delete-impact')
+  @ApiOperation({ summary: 'What deleting a list and every list filed under it would remove' })
+  @ApiResponse({ status: 404, description: 'ENUMERATION_TYPE_NOT_FOUND' })
+  async levelDeleteImpact(@Param('key') key: string) {
+    return { success: true, data: await this.service.levelDeleteImpact(key) };
+  }
+
+  /**
+   * Delete a list, every list filed under it, all their values, and switch off the questions
+   * they are the answers of (v37.7.0). The car list's "Delete level".
+   */
+  @Delete('types/:key/with-nested')
+  @ApiOperation({ summary: 'Delete a list with every list filed under it and their values' })
+  @ApiResponse({ status: 404, description: 'ENUMERATION_TYPE_NOT_FOUND' })
+  @ApiResponse({ status: 409, description: 'ENUMERATION_IN_USE / QUESTION_IN_USE' })
+  @ApiResponse({
+    status: 422,
+    description: 'ENUMERATION_DELETE_NOT_SUPPORTED / ENUMERATION_TYPE_SYSTEM_ONLY',
+  })
+  async deleteLevel(@Param('key') key: string, @CurrentUser() user: JwtPayload, @Ip() ip: string) {
+    const data = await this.service.deleteLevel(key, { staffId: user.sub, sourceIp: ip ?? null });
+    return { success: true, data };
+  }
+
   @Get()
   @ApiOperation({ summary: 'List enumeration members (optionally filtered by type)' })
   async list(@Query('type') type?: string): Promise<{ success: true; data: EnumerationRowDto[] }> {
@@ -394,6 +422,31 @@ export class AdminPlatformEnumerationsController {
    * envelope is the platform's contract (Principle XIV) and a bodiless success
    * would be the one response the admin client cannot read through it.
    */
+  /** What deleting a value with everything filed under it would remove, and the refusal. */
+  @Get(':id/delete-impact')
+  @ApiOperation({ summary: 'What deleting a value and everything filed under it would remove' })
+  async nestedDeleteImpact(@Param('id') id: string) {
+    return { success: true, data: await this.service.nestedDeleteImpact(id) };
+  }
+
+  /**
+   * Delete a value and every value filed under it, at any depth (v37.7.0) — a brand with its
+   * models. Same guards as the plain delete, judged on the tree as a whole.
+   */
+  @Delete(':id/with-nested')
+  @ApiOperation({ summary: 'Delete a value with everything filed under it' })
+  async removeWithNested(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+    @Ip() ip: string,
+  ): Promise<{ success: true; data: { removed: number } }> {
+    const data = await this.service.removeWithNested(id, {
+      staffId: user.sub,
+      sourceIp: ip ?? null,
+    });
+    return { success: true, data };
+  }
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete an enumeration entry (refuses if anything still uses it)' })
   async remove(

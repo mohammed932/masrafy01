@@ -6,7 +6,7 @@ import 'package:gap/gap.dart';
 import 'package:app/core/utils/masrafy_assets.dart';
 import 'package:app/core/widgets/cards/masrafy_choice_card.dart';
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/cubit/loan_setup/loan_setup_cubit.dart';
-import 'package:app/features/loan_setup/presentation/pages/loan_setup/widgets/loan_setup_stagger.dart';
+import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/widgets/loan_setup_step_scaffold.dart';
 import 'package:app/features/questionnaire/domain/enums/loan_category.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
@@ -36,16 +36,15 @@ class LoanSetupCategoryStep extends StatelessWidget {
     ];
 
     return LoanSetupStepScaffold(
-      title: l.loan_setup_step_category_title,
-      subtitle: l.loan_setup_step_category_subtitle,
+      title: l.loan_setup_step_category_heading,
+      subtitle: '',
       stepIndex: state.stepIndex,
       totalSteps: state.totalSteps,
       onBack: () => Navigator.of(context).maybePop(),
-      heading: l.loan_setup_step_category_heading,
       // Said here rather than on a full-screen message: a category no bank
       // currently sells must stay a choice the customer can change, not a wall
       // whose only exit is back to Home. Next stays dead until they pick another.
-      helper: state.options != null && !state.hasAnyProgram
+      note: state.options != null && !state.hasAnyProgram
           ? l.loan_setup_no_options
           : null,
       child: Column(
@@ -53,7 +52,7 @@ class LoanSetupCategoryStep extends StatelessWidget {
         children: [
           for (var i = 0; i < options.length; i++) ...[
             if (i > 0) Gap(12.h),
-            LoanSetupStagger(
+            MasrafyStaggerIn(
               index: i,
               child: MasrafyChoiceCard(
                 title: options[i].$3,

@@ -16,11 +16,19 @@ import {
   I_SCORE_BAND_QUESTION_CODE,
   OTHER_INCOME_FACT_KEY,
   OTHER_INCOME_QUESTION_CODE,
+  PRIORITY_ANSWERS,
   RESIDENCE_GOVERNORATE_CODES,
   TRANSFER_ANSWERS,
 } from '../src/matching/pipeline/base-question-set';
 import { Prisma, PrismaClient, type QuestionType } from '@prisma/client';
+import { CAR_BRANDS, CAR_CATEGORIES, CAR_MODELS } from './data/car-list.data';
 import { CAR_QUESTION_CODES } from '../src/questionnaire/car-questions';
+import {
+  MORTGAGE_QUESTION_CODES,
+  MORTGAGE_SITUATION_QUESTION_CODE,
+  MORTGAGE_UNIT_TYPE_QUESTION_CODE,
+  MORTGAGE_UNIT_VALUE_QUESTION_CODE,
+} from '../src/questionnaire/mortgage-questions';
 import { bankSlug } from '../src/matching/pipeline/bank-relationship';
 import {
   DEBT_TYPES_QUESTION_CODE,
@@ -30,6 +38,7 @@ import {
   MONEY_FIELD_BINDING_KEYS,
   OBLIGATION_ITEM_QUESTION_BY_DEBT_TYPE,
   OBLIGATION_ITEM_QUESTION_CODES,
+  PRIORITY_QUESTION_CODE,
 } from '../src/matching/pipeline/money-field-bindings';
 /** The four retail loan categories, as this seed's configs key them. */
 type SeedCategory = 'personal' | 'mortgage' | 'car' | 'business';
@@ -271,6 +280,18 @@ const BASE_WORDING: Readonly<Record<string, BaseWording>> = {
       above_625: { en: 'Above 625', ar: 'أكبر من 625' },
     },
   },
+  [PRIORITY_QUESTION_CODE]: {
+    en: 'What matters most to you in a loan?',
+    ar: 'ما أهم شيء لك في التمويل؟',
+    helperEn: 'Your offers are listed in this order.',
+    helperAr: 'نرتب لك العروض حسب اختيارك.',
+    options: {
+      lowest_monthly_installment: { en: 'The smallest payment each month', ar: 'أقل قسط شهري' },
+      lowest_interest_rate: { en: 'The lowest interest', ar: 'أقل سعر فائدة' },
+      fastest_approval: { en: 'The fastest answer', ar: 'أسرع موافقة' },
+      least_documentation_required: { en: 'The fewest papers', ar: 'أقل أوراق مطلوبة' },
+    },
+  },
 };
 
 /** The registry's governorate keys get their labels from the `governorate` list. */
@@ -319,6 +340,11 @@ const FIXED_FIRST_RUN_SHAPES: Readonly<Record<string, FixedFirstRunShape>> = {
     options: I_SCORE_BANDS.map((b) => b.code),
     gate: null,
   },
+  [PRIORITY_QUESTION_CODE]: {
+    type: 'SINGLE_SELECT',
+    options: PRIORITY_ANSWERS.map((a) => a.code),
+    gate: null,
+  },
 };
 
 /**
@@ -331,15 +357,20 @@ const FIXED_FIRST_RUN_SERVED_ON: Readonly<Record<string, 'every_name' | 'income_
   // A text answer: asked and saved for the record, and changes no offer (v31.3.0).
   residence_area: 'every_name',
   [I_SCORE_BAND_QUESTION_CODE]: 'every_name',
+  // Orders the offers on every program (2026-11-01), so asked on every name.
+  [PRIORITY_QUESTION_CODE]: 'every_name',
   [MONEY_FIELD_BINDINGS.tenor_months]: 'every_name',
   [DEBT_TYPES_QUESTION_CODE]: 'every_name',
   ...Object.fromEntries(
     Object.values(OBLIGATION_ITEM_QUESTION_BY_DEBT_TYPE).map((code) => [code, 'every_name' as const]),
   ),
+  // Asked on every name since 2026-12-22 (operator: the mark is the only rule). Every quote needs
+  // the amount, and "Do you have other income?" opens incomes a no-payslip product reads (the
+  // doctors'); migration `20261222090000_amount_and_other_income_on_both`.
+  [MONEY_FIELD_BINDINGS.requested_amount]: 'every_name',
+  [ADDITIONAL_INCOME_QUESTION_CODE]: 'every_name',
   can_transfer_salary: 'income_proof',
-  [MONEY_FIELD_BINDINGS.requested_amount]: 'income_proof',
   [MONEY_FIELD_BINDINGS.monthly_income]: 'income_proof',
-  [ADDITIONAL_INCOME_QUESTION_CODE]: 'income_proof',
   [OTHER_INCOME_QUESTION_CODE]: 'income_proof',
   has_bank_statement: 'income_proof',
 };
@@ -352,6 +383,19 @@ const FIXED_FIRST_RUN_SERVED_ON: Readonly<Record<string, 'every_name' | 'income_
  * INSERTS one, on a database that has none, and never rewrites, sweeps or revives it.
  */
 const ADMIN_OWNED_CAR_QUESTIONS: ReadonlySet<string> = new Set(CAR_QUESTION_CODES);
+
+/**
+ * The three mortgage questions (v37.10.0): ticked on every mortgage program, owned by the admin
+ * the way the car questions are — inserted on a database that has none, never rewritten, swept
+ * or revived. Migration `20261224110000_mortgage_questions` writes them on an existing one.
+ */
+const ADMIN_OWNED_MORTGAGE_QUESTIONS: ReadonlySet<string> = new Set(MORTGAGE_QUESTION_CODES);
+
+/** Every ticked-per-loan-type question this seed only inserts, with the loan type it is ticked on. */
+const ADMIN_OWNED_TICKED_QUESTIONS: ReadonlyMap<string, 'car' | 'mortgage'> = new Map([
+  ...[...ADMIN_OWNED_CAR_QUESTIONS].map((code) => [code, 'car'] as const),
+  ...[...ADMIN_OWNED_MORTGAGE_QUESTIONS].map((code) => [code, 'mortgage'] as const),
+]);
 
 /** A first-run fixed question as this seed authors it: its shape and its words from above. */
 function baseSeedQuestion(code: string): SeedQuestion {
@@ -483,75 +527,6 @@ const CAR_DOWN_PAYMENT_Q: SeedQuestion = {
 };
 
 /**
- * The car itself: where it was built, what year it is, and whether it will be insured.
- *
- * ─── Why the platform asks the COUNTRY and not the bank's grouping ────────────
- *
- * ADIB's used-car card groups "German / Japanese / American" on one row and "Korean / French
- * / Czech / Spanish / Italian" on another; the next bank will group differently, and the doc
- * already prints two ADIB sheets that disagree with each other. So the platform asks the one
- * thing that is a fact about the car — where it was built — and each bank states which
- * countries share a row in its own table (Principle II / A1). Exactly the governorate
- * precedent: 27 of them, and every bank tiers them its own way.
- *
- * Codes are stated rather than slugged from the label, for the reason `GREEN_BUYER_TYPE_Q`
- * states: they are the keys a bank's grid is written against, and a reworded label must not
- * move a row.
- *
- * ─── Why OPTIONAL, having first made them required ────────────────────────────
- *
- * They shipped REQUIRED, on the reasoning that a grid reading an unanswered axis refuses at
- * the END of the flow, so asking up front is one tap instead of a wasted application. That
- * reasoning is sound and the decision was still wrong, because of what `car` contains.
- *
- * The `car` loan type is not only cars. Both Suez Canal GREEN FINANCE programmes are sold
- * under it — a solar installation for a flat, and an e-bike — and a required question cannot
- * be narrowed away from them. `question-scope.ts`'s `isCore` keeps any question whose fact no
- * live `surrogate_product_ask` row points at (clause 4), which is true of all three, so the
- * per-programme narrowing does not drop them however the catalog name is picked. A solar
- * applicant was being made to state the model year, country of origin and insurance status of
- * a car they are not buying, and could not submit without inventing all three.
- *
- * There is no gate available either: `enabledWhen` names exactly ONE option code of ONE other
- * question, and no question asks what is being bought — the catalog NAME carries that, and the
- * name is not a question.
- *
- * So: optional, and the cost moves rather than disappearing. A programme that states a vehicle
- * table and meets an unanswered axis answers `VEHICLE_NOT_ELIGIBLE` carrying `missingFactKeys`,
- * which the mobile card already renders as the list of questions to go back and answer. That
- * is a worse first experience for a car buyer than being asked up front — and it is the only
- * option that does not refuse a solar applicant outright for a question about a car.
- *
- * Insurance still cannot be DEFAULTED in either direction, and optional is not a default: on
- * ADIB's card the no-insurance column sits 0.65–0.80pp ABOVE the insured one in every cell, so
- * assuming "insured" under-quotes and assuming "uninsured" over-quotes. Unanswered stays
- * unanswered, and a programme that needs it says so.
- */
-const CAR_ORIGIN_Q: SeedQuestion = {
-  code: 'car_origin',
-  // REQUIRED since 2026-10-13 (v30.10.0): Crédit Agricole's three car caps are keyed by it with
-  // `onNoMatch: reject`, so an applicant who skipped it got no offer from any of the three.
-  isRequired: true,
-  questionEn: 'Where was the car built?',
-  questionAr: 'أين صُنعت السيارة؟',
-  helperTextEn: 'Some banks finance a car for longer, or at a better rate, depending on where it was made.',
-  helperTextAr: 'بعض البنوك تموّل السيارة لمدة أطول أو بسعر أفضل حسب بلد الصنع.',
-  options: [
-    { code: 'germany', labelEn: 'Germany', labelAr: 'ألمانيا' },
-    { code: 'japan', labelEn: 'Japan', labelAr: 'اليابان' },
-    { code: 'usa', labelEn: 'United States', labelAr: 'الولايات المتحدة' },
-    { code: 'korea', labelEn: 'South Korea', labelAr: 'كوريا الجنوبية' },
-    { code: 'france', labelEn: 'France', labelAr: 'فرنسا' },
-    { code: 'italy', labelEn: 'Italy', labelAr: 'إيطاليا' },
-    { code: 'spain', labelEn: 'Spain', labelAr: 'إسبانيا' },
-    { code: 'czechia', labelEn: 'Czech Republic', labelAr: 'التشيك' },
-    { code: 'china', labelEn: 'China', labelAr: 'الصين' },
-    { code: 'egypt', labelEn: 'Assembled in Egypt', labelAr: 'مجمّعة في مصر' },
-    { code: 'other_origin', labelEn: 'Somewhere else', labelAr: 'بلد آخر' },
-  ],
-};
-
-/**
  * What the car runs on.
  *
  * Its OWN question and not an option on `car_origin` above: that one asks where the car was
@@ -568,59 +543,77 @@ const CAR_ORIGIN_Q: SeedQuestion = {
  * Option codes are STATED, not slugged from the labels: they are the keys a bank's grid is
  * written against, and a reworded label must never move a column.
  */
+/** "Is the car new or used?" (v37.1.0) — every car loan; a used car is also asked its model year. */
+const CAR_CONDITION_Q: SeedQuestion = {
+  code: 'car_condition',
+  isRequired: true,
+  questionEn: 'Is the car new or used?',
+  questionAr: 'هل السيارة جديدة أم مستعملة؟',
+  helperTextEn: 'A used car is also asked its model year.',
+  helperTextAr: 'السيارة المستعملة يُسأل أيضًا عن سنة الموديل.',
+  options: [
+    { code: 'new', labelEn: 'New', labelAr: 'جديدة' },
+    { code: 'used', labelEn: 'Used', labelAr: 'مستعملة' },
+  ],
+};
+
 const CAR_FUEL_TYPE_Q: SeedQuestion = {
   code: 'car_fuel_type',
+  // Every car, new or used (v37.2.0 — v37.1.0 asked it of a new car only).
   // Required since v31.0.0: a fixed question for car loans (operator decision), asked of every
   // car applicant. Only the first run writes it — the admin owns a fixed question after.
   isRequired: true,
   questionEn: 'What does the car run on?',
   questionAr: 'ما نوع وقود السيارة؟',
-  helperTextEn: 'Some banks price an electric or hybrid car differently.',
-  helperTextAr: 'بعض البنوك تسعّر السيارات الكهربائية أو الهجينة بشكل مختلف.',
+  helperTextEn: 'Some banks price an electric car differently.',
+  helperTextAr: 'بعض البنوك تسعّر السيارات الكهربائية بشكل مختلف.',
   options: [
-    { code: 'petrol_diesel', labelEn: 'Petrol or diesel', labelAr: 'بنزين أو ديزل' },
-    { code: 'hybrid', labelEn: 'Hybrid', labelAr: 'هجينة' },
-    { code: 'electric', labelEn: 'Fully electric', labelAr: 'كهربائية بالكامل' },
+    { code: 'petrol_diesel', labelEn: 'Petrol / diesel', labelAr: 'بنزين / ديزل' },
+    { code: 'electric', labelEn: 'Electric', labelAr: 'كهربائية' },
   ],
 };
 
 /**
- * Who is selling the car.
- *
- * Its own question, and it exists for ONE published rule: every page of the Credit Agricole
- * auto guide carries the same General Condition — "Finance all Chinese cars for 60 months
- * except for Chinese cars sold by Ghabbour & Mansour Company tenor to reach 84 Months". The
- * term a Chinese car is financed over therefore depends on the DEALER, and `car_origin`
- * cannot answer that: it says where the car was built, not who is selling it.
- *
- * NOT an option on `car_origin`, for the reason that question's own docblock gives about fuel:
- * a list mixing eleven countries with a dealership is one question answering two things, and
- * an applicant buying a Chinese car from Ghabbour could only pick one of the two facts a
- * bank's grid reads.
- *
- * OPTIONAL, like the four car questions around it. The `car` loan type also sells the two
- * Green Finance programmes and the deposit-secured pair, and a required dealer question would
- * refuse a solar applicant over a showroom. Safe because a grid states a wildcard row beside
- * its named ones — an applicant who skips this is still priced, just not given the Ghabbour
- * extension they never claimed.
- *
- * Option codes are STATED, not slugged: they are the keys a bank's grid is written against,
- * and a reworded label must never move a column.
+ * The rest of a car loan's usual questions (2026-11-22) — ordinary questions like the three
+ * above, asked only where a bank program reads them (the plans table's exceptions, a Loan
+ * Engine rule or condition). With these, a car product can price on anything a car loan form
+ * commonly asks; colour is left out on purpose — no bank sheet prices on it, and the operator
+ * can add it on the Questions screen if one ever does. Codes are the slugs of the wording.
  */
-const CAR_DEALER_Q: SeedQuestion = {
-  code: 'car_dealer',
-  // Required since v31.0.0: a fixed question for car loans (operator decision), asked of every
-  // car applicant. Only the first run writes it — the admin owns a fixed question after.
+/** What kind of car it is — the car list's categories (v37.0.0); the brands follow it. */
+const CAR_CATEGORY_Q: SeedQuestion = {
+  code: 'car_category',
   isRequired: true,
-  questionEn: 'Who are you buying the car from?',
-  questionAr: 'من أين تشتري السيارة؟',
-  helperTextEn: 'Some banks finance a car for longer when it is bought through certain dealers.',
-  helperTextAr: 'بعض البنوك تموّل السيارة لمدة أطول عند شرائها من وكلاء معيّنين.',
-  options: [
-    { code: 'ghabbour_mansour', labelEn: 'Ghabbour or Mansour', labelAr: 'غبور أو منصور' },
-    { code: 'other_authorized', labelEn: 'Another authorised dealer', labelAr: 'وكيل معتمد آخر' },
-    { code: 'individual_seller', labelEn: 'A private seller', labelAr: 'بائع فرد' },
-  ],
+  questionEn: 'What kind of car is it?',
+  questionAr: 'ما فئة السيارة؟',
+  optionsFromEnum: 'car_category',
+  options: [],
+};
+
+const CAR_BRAND_Q: SeedQuestion = {
+  code: 'what_brand_is_the_car',
+  // Required (v37.0.0): the car pricing card prices by the brand and its category.
+  isRequired: true,
+  questionEn: 'What brand is the car?',
+  questionAr: 'ما ماركة السيارة؟',
+  // The car list's brands, each filed under its category (v37.0.0).
+  optionsFromEnum: 'car_brand',
+  options: [],
+};
+
+/**
+ * The car's model (v37.2.0), its answers the car list's models, each filed under its brand — the
+ * app shows only the picked brand's models. Optional: a brand may have no models listed, and a
+ * bank that prices no model reads nothing here; a program that does makes it required where it
+ * is quoted (a served question the program reads is required).
+ */
+const CAR_MODEL_Q: SeedQuestion = {
+  code: 'what_model_is_the_car',
+  isRequired: false,
+  questionEn: 'What model is the car?',
+  questionAr: 'ما موديل السيارة؟',
+  optionsFromEnum: 'car_model',
+  options: [],
 };
 
 /**
@@ -636,6 +629,8 @@ const CAR_DEALER_Q: SeedQuestion = {
  */
 const CAR_MODEL_YEAR_Q: SeedQuestion = {
   code: 'car_model_year',
+  // A used car only (v37.1.0).
+  enabledWhen: { questionCode: 'car_condition', operator: 'equals', optionCode: 'used' },
   // Required since v31.0.0: a fixed question for car loans (operator decision), asked of every
   // car applicant. Only the first run writes it — the admin owns a fixed question after.
   isRequired: true,
@@ -1105,6 +1100,17 @@ const I_SCORE_QUESTION: { groupCode: string; question: SeedQuestion } = {
 };
 
 /**
+ * "What matters most to you in a loan?" — the ORDER of the offers (`rankOffers`), back on
+ * 2026-11-01 after v31.0.0 retired it. Fixed on every name, and OPTIONAL: unanswered, offers
+ * are ordered partner bank first, then fewest documents (the engine's default). Its answers'
+ * meanings are `PRIORITY_ANSWERS` in `base-question-set.ts`.
+ */
+const PRIORITY_QUESTION: { groupCode: string; question: SeedQuestion } = {
+  groupCode: 'financing_info',
+  question: { ...baseSeedQuestion(PRIORITY_QUESTION_CODE), isRequired: false },
+};
+
+/**
  * The sources of income a bank may count BESIDE the basic figure, each as its own amount.
  *
  * Four questions and not one, because the bank weighs them differently: one live sheet counts
@@ -1519,12 +1525,64 @@ const PERSONAL: CategoryConfig = {
   ],
 };
 
+/**
+ * The mortgage questions (v37.10.0) — the calculator the client handed over (`masrafy-mortgage`):
+ * which situation, the unit's value, its type. Asked FIRST on a mortgage program, ahead of the
+ * amount and the years (they are re-seated to the front of the pool below).
+ *
+ *  - The situation is RECORD-ONLY (operator's call, 2026-12-24): it moves no figure and hides no
+ *    program; the admin splits the leads by it.
+ *  - The unit's value is a fact (`mortgage_unit_value`): it is what a bank's financed share
+ *    ("up to 80% of the unit") is a share of, and the down payment is value − amount.
+ *  - The type is stored for the bank; nothing prices it.
+ */
+const MORTGAGE_SITUATION_Q: SeedQuestion = {
+  code: MORTGAGE_SITUATION_QUESTION_CODE,
+  questionEn: 'What best describes your situation?',
+  questionAr: 'ما الذي يصف وضعك؟',
+  helperTextEn:
+    'I have a unit: you own one and want finance against it. I need a unit: you want finance to buy one.',
+  helperTextAr: 'أمتلك وحدة: تملك وحدة وتريد تمويلًا بضمانها. أحتاج إلى وحدة: تريد تمويلًا لشراء وحدة.',
+  options: [
+    { code: 'have', labelEn: 'I have a unit', labelAr: 'أمتلك وحدة' },
+    { code: 'need', labelEn: 'I need a unit', labelAr: 'أحتاج إلى وحدة' },
+  ],
+};
+
+const MORTGAGE_UNIT_VALUE_Q: SeedQuestion = {
+  code: MORTGAGE_UNIT_VALUE_QUESTION_CODE,
+  type: 'NUMERIC',
+  questionEn: "What is the unit's value?",
+  questionAr: 'ما قيمة الوحدة؟',
+  helperTextEn: "The price of the unit you want to buy, or today's value of the unit you own, in pounds.",
+  helperTextAr: 'سعر الوحدة التي تريد شراءها، أو القيمة الحالية للوحدة التي تمتلكها، بالجنيه.',
+  numeric: { minValue: '100000', maxValue: '200000000', unitEn: 'EGP', unitAr: 'جنيه' },
+  options: [],
+};
+
+const MORTGAGE_UNIT_TYPE_Q: SeedQuestion = {
+  code: MORTGAGE_UNIT_TYPE_QUESTION_CODE,
+  questionEn: 'What type of unit is it?',
+  questionAr: 'ما نوع الوحدة؟',
+  options: [
+    { code: 'residential', labelEn: 'Residential', labelAr: 'سكنية' },
+    { code: 'commercial', labelEn: 'Commercial', labelAr: 'تجارية' },
+    { code: 'north_coast', labelEn: 'North Coast / touristic', labelAr: 'ساحل شمالي / سياحية' },
+  ],
+};
+
 // ── MORTGAGE ──────────────────────────────────────────────────────────────
 const MORTGAGE: CategoryConfig = {
   category: 'mortgage',
   groups: [
     // The home questions (governorate, type, value, down payment) were retired in v31.0.0:
     // nothing priced them (no mortgage programme states an LTV), and the app sends its defaults.
+    // v37.10.0 — three are back, because a mortgage programme now states its financed share:
+    // the situation, the unit's value and its type, first on the page (re-seated below).
+    {
+      code: 'financing_info', titleEn: 'About the financing', titleAr: 'معلومات التمويل',
+      questions: [MORTGAGE_SITUATION_Q, MORTGAGE_UNIT_VALUE_Q, MORTGAGE_UNIT_TYPE_Q],
+    },
     // Shared groups are referenced by CODE, never re-declared with a new code:
     // an `income_employment` of its own held only questions that dedupe into
     // PERSONAL's `employment_income`, so it published as an empty step and sat in
@@ -1567,10 +1625,13 @@ const CAR: CategoryConfig = {
         // seed deactivates every question outside its own pool. The buckets were a clock in
         // disguise — they mean a different year every January — so they could never key a
         // bank's table, which prints "from model 2015". Nothing read it.
+        // v37.1.0 — new or used first; it opens the fuel (new) or the model year (used).
+        CAR_CONDITION_Q,
+        CAR_CATEGORY_Q,
+        CAR_BRAND_Q,
+        CAR_MODEL_Q,
         CAR_MODEL_YEAR_Q,
-        CAR_ORIGIN_Q,
         CAR_FUEL_TYPE_Q,
-        CAR_DEALER_Q,
         CAR_PRICE_Q,
         // Right after the price it is a share of (the client's order, 2026-10-13) — it used to
         // open the financing step, three steps before the price.
@@ -1833,15 +1894,25 @@ export async function mergeSeedPool(client: PrismaClient = prisma): Promise<Seed
     questionOrder.unshift(question.code);
   }
 
+  // ---- 1b-i. The mortgage questions, first of all (v37.10.0) ------------------
+  // Ahead of the amount and the years: what the applicant has or needs, and what the unit is
+  // worth, frame the amount they ask for. Only a mortgage program ticks them, so no other
+  // program's page moves.
+  for (const code of MORTGAGE_QUESTION_CODES) {
+    const at = questionOrder.indexOf(code);
+    if (at === -1) throw new Error(`seed-questionnaire: mortgage question '${code}' missing from the pool`);
+    questionOrder.splice(at, 1);
+  }
+  questionOrder.unshift(...MORTGAGE_QUESTION_CODES);
+
   // ---- 1b-ii. The bureau score --------------------------------------------
   // Registered the same way and for the same reason as 1b — a question the engine reads
   // through a fact — but NOT `unshift`ed: it is the least important thing in its group and
   // belongs at the end of it, not in front of what the customer came to answer.
-  {
-    const { groupCode, question } = I_SCORE_QUESTION;
+  for (const { groupCode, question } of [I_SCORE_QUESTION, PRIORITY_QUESTION]) {
     if (!groupByCode.has(groupCode)) {
       throw new Error(
-        `seed-questionnaire: I-Score question targets unknown group '${groupCode}'`,
+        `seed-questionnaire: '${question.code}' targets unknown group '${groupCode}'`,
       );
     }
     questionByCode.set(question.code, {
@@ -1953,6 +2024,8 @@ export async function mergeSeedPool(client: PrismaClient = prisma): Promise<Seed
 }
 
 export async function seedQuestionnaire(): Promise<void> {
+  // The car list first: the country, brand and model questions take their answers from it.
+  await seedCarList();
   const pool = await mergeSeedPool(prisma);
   const { groupOrder, groupByCode, questionOrder, questionByCode } = pool;
 
@@ -1977,7 +2050,7 @@ export async function seedQuestionnaire(): Promise<void> {
     // a first-run default, and never rewrites its wording, answers or place — `qOrder` still
     // advances so every other question keeps its position. The car questions likewise.
     const owned = await prisma.question.findUnique({ where: { code }, select: { fixedServedOn: true } });
-    if (owned !== null && (owned.fixedServedOn !== null || ADMIN_OWNED_CAR_QUESTIONS.has(code))) {
+    if (owned !== null && (owned.fixedServedOn !== null || ADMIN_OWNED_TICKED_QUESTIONS.has(code))) {
       continue;
     }
     // Per-type rule columns: only the owning type keeps them, so a bucket
@@ -2018,18 +2091,20 @@ export async function seedQuestionnaire(): Promise<void> {
         ...helperColumns, ...typeColumns, ...branchColumn,
       },
     });
-    // A car question created on THIS run (a fresh database) is ticked on every name already
-    // offered under car — the ticks the v32.0.0 migration gave every car name on an existing
-    // database. Never on a later run: the ticks are the admin's from then on.
-    if (owned === null && ADMIN_OWNED_CAR_QUESTIONS.has(code)) {
-      const carNames = await prisma.platformEnumerationLoanCategory.findMany({
-        where: { category: 'car', enumeration: { type: 'program_name' } },
+    // A car or mortgage question created on THIS run (a fresh database) is ticked on every name
+    // already offered under its loan type — the ticks the v32.0.0 (car) and v37.10.0 (mortgage)
+    // migrations gave every such name on an existing database. Never on a later run: the ticks
+    // are the admin's from then on.
+    const tickedOn = ADMIN_OWNED_TICKED_QUESTIONS.get(code);
+    if (owned === null && tickedOn !== undefined) {
+      const names = await prisma.platformEnumerationLoanCategory.findMany({
+        where: { category: tickedOn, enumeration: { type: 'program_name' } },
         select: { enumerationId: true },
       });
       await prisma.programNameQuestionAddition.createMany({
-        data: carNames.map((n) => ({
+        data: names.map((n) => ({
           enumerationId: n.enumerationId,
-          category: 'car' as const,
+          category: tickedOn,
           questionId: question.id,
         })),
         skipDuplicates: true,
@@ -2055,7 +2130,7 @@ export async function seedQuestionnaire(): Promise<void> {
   // one: the admin owns it, and only their confirmed delete switches one off.
   await prisma.question.updateMany({
     where: {
-      code: { notIn: [...questionOrder, ...ADMIN_OWNED_CAR_QUESTIONS] },
+      code: { notIn: [...questionOrder, ...ADMIN_OWNED_TICKED_QUESTIONS.keys()] },
       fixedServedOn: null,
     },
     data: { isActive: false },
@@ -2111,9 +2186,11 @@ export async function seedQuestionnaire(): Promise<void> {
   await upsertAdditionalIncomeFacts();
   await upsertCarFacts();
   await bindSystemFacts();
+  await linkCarListQuestions();
 
   // ---- 3. Publish ONE global snapshot ---------------------------------------
   await publishVersion();
+  await tickCarFlowQuestions();
 
   // ---- 4. Per-program weight sets ------------------------------------------
   console.log(
@@ -2273,6 +2350,146 @@ async function upsertBaseFacts(): Promise<void> {
  * Idempotent like its neighbours: re-running re-points the binding at the question's current
  * id, which is what makes it survive a question being recreated.
  */
+// ---- The car list (v36.7.0) -------------------------------------------------
+//
+// Two lists: category → brand (v37.0.0; was country → brand → model). Each IS the answers of
+// its question (`mirrorQuestionId`), so the Car list page edits the answers, and the served
+// questionnaire shows a level's answers filed under the pick one level up. The seed only ADDS
+// what is missing — a value, a kind or a link the operator changed is left as it is.
+
+const CAR_LIST_LEVELS = [
+  { key: 'car_category', labelEn: 'Category', labelAr: 'الفئة', parent: null, question: 'car_category', rows: CAR_CATEGORIES },
+  { key: 'car_brand', labelEn: 'Brand', labelAr: 'الماركة', parent: 'car_category', question: 'what_brand_is_the_car', rows: CAR_BRANDS },
+  // v37.2.0 — models are back, each under its brand.
+  { key: 'car_model', labelEn: 'Model', labelAr: 'الموديل', parent: 'car_brand', question: 'what_model_is_the_car', rows: CAR_MODELS },
+] as const;
+
+/**
+ * Every name offered under car asks the category and the brand (v37.0.0). Migration
+ * `20261128100000_car_flow_questions` ticks them too, but on a database where the category
+ * question did not exist yet it can only tick the brand — this, run after the question is
+ * written, closes that gap. Insert-only: an operator's own untick of another question is not
+ * touched, and a re-run adds nothing.
+ */
+async function tickCarFlowQuestions(): Promise<void> {
+  const questions = await prisma.question.findMany({
+    where: {
+      code: { in: ['car_condition', 'car_category', 'what_brand_is_the_car', 'what_model_is_the_car', 'car_fuel_type', 'car_model_year'] },
+      isActive: true,
+    },
+    select: { id: true },
+  });
+  const names = await prisma.platformEnumerationLoanCategory.findMany({
+    where: { category: 'car' },
+    select: { enumerationId: true },
+  });
+  const added = await prisma.programNameQuestionAddition.createMany({
+    data: names.flatMap((n) =>
+      questions.map((q) => ({ enumerationId: n.enumerationId, category: 'car' as const, questionId: q.id })),
+    ),
+    skipDuplicates: true,
+  });
+  if (added.count > 0) console.log(`seed-questionnaire: ${added.count} car-flow tick(s) added.`);
+}
+
+async function seedCarList(): Promise<void> {
+  let added = 0;
+  for (const level of CAR_LIST_LEVELS) {
+    await prisma.enumerationTypeDef.upsert({
+      where: { key: level.key },
+      update: {},
+      create: {
+        key: level.key,
+        labelEn: level.labelEn,
+        labelAr: level.labelAr,
+        parentTypeKey: level.parent,
+        // A category or a brand may be removed on the Car list page (refused while anything
+        // is filed under it or a bank table names it).
+        deletable: true,
+        // The Car list page is its screen.
+        onValuesRail: false,
+      },
+    });
+    const have = new Set(
+      (await prisma.platformEnumeration.findMany({ where: { type: level.key }, select: { key: true } })).map(
+        (r) => r.key,
+      ),
+    );
+    const missing = level.rows
+      .map((row, i) => ({ row, sortOrder: i + 1 }))
+      .filter(({ row }) => !have.has(row.key));
+    if (missing.length > 0) {
+      await prisma.platformEnumeration.createMany({
+        data: missing.map(({ row, sortOrder }) => ({
+          type: level.key,
+          key: row.key,
+          labelEn: row.labelEn,
+          labelAr: row.labelAr,
+          sortOrder,
+          ...(row.parentKey !== undefined ? { parentKey: row.parentKey } : {}),
+          createdBy: SEED_ACTOR,
+          updatedBy: SEED_ACTOR,
+        })),
+        skipDuplicates: true,
+      });
+      added += missing.length;
+    }
+  }
+  if (added > 0) console.log(`seed-questionnaire: car list — ${added} value(s) added.`);
+}
+
+/**
+ * Point each car-list level at its question and bring the question's answers in step with the
+ * list — what `QuestionnaireService.syncMirroredOptions` does after an edit on the Car list page.
+ * Runs on every seed, so values this seed added reach a question an earlier run created.
+ */
+async function linkCarListQuestions(): Promise<void> {
+  for (const level of CAR_LIST_LEVELS) {
+    const question = await prisma.question.findUnique({
+      where: { code: level.question },
+      select: { id: true },
+    });
+    if (!question) continue;
+    const def = await prisma.enumerationTypeDef.findUnique({
+      where: { key: level.key },
+      select: { mirrorQuestionId: true },
+    });
+    if (def !== null && def.mirrorQuestionId === null) {
+      await prisma.enumerationTypeDef.update({
+        where: { key: level.key },
+        data: { mirrorQuestionId: question.id },
+      });
+    }
+    const members = await prisma.platformEnumeration.findMany({
+      where: { type: level.key, active: true },
+      orderBy: [{ sortOrder: 'asc' }, { key: 'asc' }],
+      select: { key: true, labelEn: true, labelAr: true },
+    });
+    const options = await prisma.questionOption.findMany({
+      where: { questionId: question.id },
+      select: { code: true, labelEn: true, labelAr: true, displayOrder: true, isActive: true },
+    });
+    const byCode = new Map(options.map((o) => [o.code, o]));
+    const create: Prisma.QuestionOptionCreateManyInput[] = [];
+    for (const [i, m] of members.entries()) {
+      const o = byCode.get(m.key);
+      if (o === undefined) {
+        create.push({ questionId: question.id, code: m.key, labelEn: m.labelEn, labelAr: m.labelAr, displayOrder: i + 1 });
+      } else if (o.labelEn !== m.labelEn || o.labelAr !== m.labelAr || o.displayOrder !== i + 1 || !o.isActive) {
+        await prisma.questionOption.update({
+          where: { uniq_question_option_question_code: { questionId: question.id, code: m.key } },
+          data: { labelEn: m.labelEn, labelAr: m.labelAr, displayOrder: i + 1, isActive: true },
+        });
+      }
+    }
+    if (create.length > 0) await prisma.questionOption.createMany({ data: create, skipDuplicates: true });
+    await prisma.questionOption.updateMany({
+      where: { questionId: question.id, code: { notIn: members.map((m) => m.key) }, isActive: true },
+      data: { isActive: false },
+    });
+  }
+}
+
 async function upsertCarFacts(): Promise<void> {
   const facts = [
     { key: 'car_price', labelEn: 'Car price', labelAr: 'سعر السيارة', sortOrder: 120 },
@@ -2291,7 +2508,9 @@ async function upsertCarFacts(): Promise<void> {
     // `fact key === question code` throughout, which is what lets this loop find the question
     // by the fact's own key.
     { key: 'car_model_year', labelEn: 'Car model year', labelAr: 'سنة موديل السيارة', sortOrder: 122 },
-    { key: 'car_origin', labelEn: 'Where the car was built', labelAr: 'بلد صنع السيارة', sortOrder: 123 },
+    // Origin, dealer, insurance, class, model, assembly, engine size, use, kilometres, job on
+    // the ID and guarantor left on 2026-11-28 with their questions (v37.0.0): the car is priced
+    // by its category, brand and fuel now.
     // `car_insurance` (124) and `vehicle_condition` (125) left on 2026-09-24 with their
     // questions: no car programme's grid read either. A bank that prices on one again brings
     // the question back first — `check:question-scope` refuses a grid on an unasked fact.
@@ -2301,15 +2520,29 @@ async function upsertCarFacts(): Promise<void> {
       labelAr: 'نوع وقود السيارة',
       sortOrder: 126,
     },
-    // Read by the term grids only: Credit Agricole finances a Chinese car over 60 months
-    // unless Ghabbour or Mansour is selling it, and that is a fact about the SALE rather
-    // than about the car, so no other axis can carry it.
     {
-      key: 'car_dealer',
-      labelEn: 'Who is selling the car',
-      labelAr: 'جهة بيع السيارة',
-      sortOrder: 127,
+      key: 'car_condition',
+      labelEn: 'New or used',
+      labelAr: 'جديدة أم مستعملة',
+      sortOrder: 140,
     },
+    {
+      key: 'car_category',
+      labelEn: 'Car category',
+      labelAr: 'فئة السيارة',
+      sortOrder: 139,
+    },
+    {
+      key: 'what_brand_is_the_car',
+      labelEn: 'Car brand',
+      labelAr: 'ماركة السيارة',
+      sortOrder: 132,
+    },
+    // v37.2.0 — a bank may price one model on the car pricing card.
+    { key: 'what_model_is_the_car', labelEn: 'Car model', labelAr: 'موديل السيارة', sortOrder: 133 },
+    // v37.10.0 — what a mortgage programme's financed share is a share of. Platform-owned like
+    // the car's price, and for the same reason. (125 was `vehicle_condition`'s, retired.)
+    { key: MORTGAGE_UNIT_VALUE_QUESTION_CODE, labelEn: 'Unit value', labelAr: 'قيمة الوحدة', sortOrder: 125 },
   ] as const;
 
   for (const fact of facts) {

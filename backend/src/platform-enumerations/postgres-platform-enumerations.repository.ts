@@ -1,4 +1,8 @@
+import { CAR_QUESTION_CODES } from '@/questionnaire/car-questions';
+import { MORTGAGE_QUESTION_CODES } from '@/questionnaire/mortgage-questions';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { asProgramConditions, factsReadByConditions } from '@/matching/pipeline/program-conditions';
+import { asProgramCases, factsReadByCases } from '@/matching/pipeline/program-cases';
 import { BankProgramType, Prisma } from '@prisma/client';
 import type { ProductTemplate } from '@/matching/pipeline/product-template';
 import type { MaxLoanByFactRow } from '@/matching/pipeline/max-loan-by-fact';
@@ -16,7 +20,7 @@ import type {
   CatalogRuleResolution,
   LinkedProduct,
 } from '@/matching/pipeline/income-rule-inherit';
-import { asLoanCategory, sortCategories } from '@/common/loan-category.util';
+import { ALL_LOAN_CATEGORIES, asLoanCategory, sortCategories } from '@/common/loan-category.util';
 import { basesOfFlags, flagsOfBases, type IncomeBasis } from '@/common/income-basis.util';
 import {
   factKeyOf,
@@ -31,6 +35,10 @@ import {
   factReaders,
   factsReadByIncomeRule,
   factsReadByFees,
+  factsRefusingWhenUnanswered,
+  factSurfacesOfProgram,
+  type FactSurfaceRead,
+  type FactReaderProgramRow,
   factsReadByLoanLimits,
   factsReadByPricing,
   factsReadByTenor,
@@ -38,12 +46,7 @@ import {
 } from '@/matching/pipeline/fact-readers';
 import { isReservedFactKey } from '@/matching/pipeline/fact-question-eligibility';
 import { BANK_AXES, bankAxisByFactKey } from '@/matching/pipeline/bank-relationship';
-import {
-  CAR_DOWN_PAYMENT_FACT_KEY,
-  CAR_MODEL_YEAR_FACT_KEY,
-  CAR_PRICE_FACT_KEY,
-} from '@/matching/pipeline/car-details';
-import { MONEY_FIELD_BINDINGS } from '@/matching/pipeline/money-field-bindings';
+import { CAR_MODEL_YEAR_FACT_KEY } from '@/matching/pipeline/car-details';
 import type { NarrowingScope, QuestionLockScope } from '@/questionnaire/validation/question-scope';
 import { enabledWhenGate } from '@/questionnaire/validation/question-visibility';
 import { PrismaService } from '@/infra/prisma/prisma.service';
@@ -57,6 +60,7 @@ import {
   isDeletableType,
   type BindableQuestionType,
   type BoundQuestion,
+  type DbrDefaults,
   type IncomeBasesByCategory,
   type ParentKeyMove,
   type ProgramNameIncomeRuleRow,
@@ -160,6 +164,48 @@ export interface EnumerationCategoryAssignment {
  * because a product that starts asking a REQUIRED question makes every applicant of its programs
  * answer it.
  */
+/** Feature 012 — see `questionUsageInputs`. */
+export interface QuestionUsageInputs {
+  questions: {
+    id: string;
+    code: string;
+    labelAr: string;
+    labelEn: string;
+    type: QuestionType;
+    isRequired: boolean;
+    enabledWhen: unknown;
+    optionCodes: string[];
+    /** The loan types that ask it of everyone (opt-in rows excluded). */
+    categories: LoanCategory[];
+  }[];
+  facts: {
+    id: string;
+    key: string;
+    labelAr: string;
+    labelEn: string;
+    active: boolean;
+    systemOnly: boolean;
+    surrogateProductKey: string | null;
+    boundQuestionCode: string | null;
+    askedByProducts: string[];
+  }[];
+  programs: {
+    programCode: string;
+    bankName: string;
+    friendlyName: string;
+    category: string;
+    programNameKey: string | null;
+    productKey: string | null;
+    /** The grids are the product's plan tables, not the programme's own. */
+    plansFromProduct: boolean;
+    /** The EFFECTIVE tables (plan merge applied) — what the quote reads. */
+    tables: FactReaderProgramRow;
+    surfaces: Map<string, FactSurfaceRead[]>;
+  }[];
+  rules: { type: string; key: string; incomeRule: unknown; factKeys: string[] }[];
+  platformIScoreMovesIncome: boolean;
+}
+
 export interface FactCandidateQuestionRow {
   id: string;
   code: string;
@@ -758,6 +804,7 @@ export class PostgresPlatformEnumerationsRepository
         },
         select: {
           programCode: true,
+          productCategory: true,
           programNameKey: true,
           plansSource: true,
           incomeAssumption: true,
@@ -765,6 +812,8 @@ export class PostgresPlatformEnumerationsRepository
           pricing: true,
           tenor: true,
           fees: true,
+          conditions: true,
+          cases: true,
         },
       }),
       this.prisma.platformEnumeration.findMany({
@@ -823,9 +872,178 @@ export class PostgresPlatformEnumerationsRepository
         // The COST surface, resolved on the same terms: a programme inheriting the product's
         // plans stores no cover table either, and an unresolved one reports no reader.
         fees: effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans),
+        // Program policy, never inherited from a product (feature 013).
+        conditions: program.conditions,
+        // What a financed share is a share OF (v37.10.0): the unit on a mortgage program.
+        productCategory: program.productCategory,
       };
     });
     return factReaders(key, { programs: resolved, rules });
+  }
+
+  /**
+   * Feature 012 — everything the question screen's "Used by" readout is built from, in one
+   * read: every pool question, every fact and what it is bound to, every ACTIVE programme
+   * with WHERE it reads each fact (`factSurfacesOfProgram` on its EFFECTIVE tables — the same
+   * plan merge `surrogateFactReaders` and `narrowingScopeFor` do), and every stored rule.
+   *
+   * Uncached: it backs refusals as well as a readout, and a reader added an hour ago must
+   * show here before an operator unlinks the question it reads.
+   */
+  async questionUsageInputs(): Promise<QuestionUsageInputs> {
+    const [questions, facts, programs, rules, planRows, platformTiers] = await Promise.all([
+      this.prisma.question.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          code: true,
+          questionAr: true,
+          questionEn: true,
+          type: true,
+          isRequired: true,
+          enabledWhen: true,
+          options: { where: { isActive: true }, select: { code: true } },
+        },
+        orderBy: [{ displayOrder: 'asc' }, { code: 'asc' }],
+      }),
+      this.prisma.platformEnumeration.findMany({
+        where: { type: FACT_TYPE },
+        select: {
+          id: true,
+          key: true,
+          labelAr: true,
+          labelEn: true,
+          active: true,
+          systemOnly: true,
+          surrogateProductKey: true,
+          boundQuestion: { select: { code: true } },
+          askedByProducts: {
+            where: { detachedAt: null },
+            select: { product: { select: { key: true } } },
+          },
+        },
+        orderBy: { key: 'asc' },
+      }),
+      this.prisma.bankProgram.findMany({
+        where: { active: true },
+        select: {
+          programCode: true,
+          bankName: true,
+          friendlyName: true,
+          productCategory: true,
+          programNameKey: true,
+          plansSource: true,
+          incomeAssumption: true,
+          loanLimits: true,
+          pricing: true,
+          tenor: true,
+          fees: true,
+          conditions: true,
+          cases: true,
+        },
+        orderBy: { programCode: 'asc' },
+      }),
+      this.prisma.platformEnumeration.findMany({
+        where: {
+          type: { in: ['program_name', 'surrogate_product'] },
+          NOT: { incomeRule: { equals: Prisma.DbNull } },
+        },
+        select: { type: true, key: true, incomeRule: true },
+      }),
+      this.prisma.platformEnumeration.findMany({
+        where: { type: { in: ['program_name', 'surrogate_product'] } },
+        select: { type: true, key: true, surrogateProductKey: true, planDefaults: true },
+      }),
+      this.platformIScoreTiers(),
+    ]);
+
+    const plansByProduct = new Map<string, PlanDefaults | undefined>();
+    for (const row of planRows) {
+      if (row.type === 'surrogate_product')
+        plansByProduct.set(row.key, asPlanDefaults(row.planDefaults));
+    }
+    const plansByName = new Map<string, PlanDefaults | undefined>();
+    const productByName = new Map<string, string>();
+    for (const row of planRows) {
+      if (row.type !== 'program_name' || row.surrogateProductKey === null) continue;
+      plansByName.set(row.key, plansByProduct.get(row.surrogateProductKey));
+      productByName.set(row.key, row.surrogateProductKey);
+    }
+
+    return {
+      questions: questions.map((q) => ({
+        id: q.id,
+        code: q.code,
+        labelAr: q.questionAr,
+        labelEn: q.questionEn,
+        type: q.type,
+        isRequired: q.isRequired,
+        enabledWhen: q.enabledWhen,
+        optionCodes: q.options.map((o) => o.code),
+        // v35.0.0: a question carries no loan type — any program of any loan type may read it.
+        categories: sortCategories([...ALL_LOAN_CATEGORIES]),
+      })),
+      facts: facts.map((f) => ({
+        id: f.id,
+        key: f.key,
+        labelAr: f.labelAr,
+        labelEn: f.labelEn,
+        active: f.active,
+        systemOnly: f.systemOnly,
+        surrogateProductKey: f.surrogateProductKey,
+        boundQuestionCode: f.boundQuestion?.code ?? null,
+        askedByProducts: f.askedByProducts.map((a) => a.product.key),
+      })),
+      programs: programs.map((program) => {
+        const plans =
+          program.programNameKey === null ? undefined : plansByName.get(program.programNameKey);
+        const src = program.plansSource;
+        const inherited = src === 'product' && plans !== undefined;
+        const tables = {
+          programCode: program.programCode,
+          incomeAssumption: program.incomeAssumption,
+          loanLimits: effectivePlanLoanLimits(
+            (program.loanLimits ?? {}) as unknown as LoanLimitsConfig,
+            src,
+            plans,
+          ),
+          pricing: effectivePlanPricing(
+            (program.pricing ?? {}) as unknown as PricingConfig,
+            src,
+            plans,
+          ),
+          tenor: effectivePlanTenor((program.tenor ?? {}) as unknown as TenorConfig, src, plans),
+          fees: effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans),
+          conditions: program.conditions,
+          productCategory: program.productCategory,
+        };
+        return {
+          programCode: program.programCode,
+          bankName: program.bankName,
+          friendlyName: program.friendlyName,
+          category: program.productCategory,
+          programNameKey: program.programNameKey,
+          productKey:
+            program.programNameKey === null
+              ? null
+              : (productByName.get(program.programNameKey) ?? null),
+          plansFromProduct: inherited,
+          tables,
+          surfaces: factSurfacesOfProgram(tables),
+        };
+      }),
+      rules: rules.map((r) => ({
+        type: r.type,
+        key: r.key,
+        incomeRule: r.incomeRule,
+        factKeys: [...factsReadByIncomeRule(r.incomeRule)],
+      })),
+      // The shared bureau table moves every programme's income when any class is not 100%.
+      platformIScoreMovesIncome:
+        (platformTiers?.bands ?? []).some((band) => !new Decimal(band.incomeEGP).equals(100)) ||
+        (platformTiers?.noScorePercent !== undefined &&
+          !new Decimal(platformTiers.noScorePercent).equals(100)),
+    };
   }
 
   /**
@@ -890,6 +1108,8 @@ export class PostgresPlatformEnumerationsRepository
           pricing: true,
           tenor: true,
           fees: true,
+          conditions: true,
+          cases: true,
           plansSource: true,
         },
       }),
@@ -979,27 +1199,50 @@ export class PostgresPlatformEnumerationsRepository
       // guard and the ask-untick guard AT ONCE — so the merge happens here, exactly as
       // `effectiveIncomeRule` above merges the income rule, and for the same reason.
       const src = program.plansSource;
-      for (const key of factsReadByLoanLimits(
-        effectivePlanLoanLimits(
-          (program.loanLimits ?? {}) as unknown as LoanLimitsConfig,
-          src,
-          plans,
-        ),
-      )) {
-        reads.add(key);
-      }
-      for (const key of factsReadByPricing(
-        effectivePlanPricing((program.pricing ?? {}) as unknown as PricingConfig, src, plans),
-      )) {
-        reads.add(key);
-      }
+      const loanLimits = effectivePlanLoanLimits(
+        (program.loanLimits ?? {}) as unknown as LoanLimitsConfig,
+        src,
+        plans,
+      );
+      for (const key of factsReadByLoanLimits(loanLimits, program.productCategory)) reads.add(key);
+      const pricing = effectivePlanPricing(
+        (program.pricing ?? {}) as unknown as PricingConfig,
+        src,
+        plans,
+      );
+      for (const key of factsReadByPricing(pricing)) reads.add(key);
       const tenor = effectivePlanTenor((program.tenor ?? {}) as unknown as TenorConfig, src, plans);
       for (const key of factsReadByTenor(tenor)) reads.add(key);
-      if (tenor.maxVehicleAgeYearsByFact !== undefined) mustAnswer.add(CAR_MODEL_YEAR_FACT_KEY);
-      for (const key of factsReadByFees(
-        effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans),
-      )) {
+      if (
+        tenor.maxVehicleAgeYearsByFact !== undefined ||
+        tenor.maxCarAgeAtEndYearsByFact !== undefined
+      ) {
+        mustAnswer.add(CAR_MODEL_YEAR_FACT_KEY);
+      }
+      const fees = effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans);
+      for (const key of factsReadByFees(fees)) reads.add(key);
+      // Feature 013 — the program's own eligibility conditions read these answers.
+      for (const key of factsReadByConditions(asProgramConditions(program.conditions))) {
         reads.add(key);
+      }
+      // v36.4.0 — the program's cases read these answers (asked, never required).
+      for (const key of factsReadByCases(asProgramCases(program.cases))) reads.add(key);
+      // Feature 012 (audit gap G4) — a table the bank set to REFUSE on no match refuses an
+      // applicant who left its question blank: `fact_not_answered` is a miss, and the miss is
+      // the refusal. So the question is required wherever this programme is quoted, whatever
+      // its own requiredness (`car_origin` and friends are platform facts, optional by design).
+      // A derived bank axis is never in here: an unanswered one reads the new-to-bank column.
+      for (const key of factsRefusingWhenUnanswered({
+        programCode: '',
+        incomeAssumption: program.incomeAssumption,
+        loanLimits,
+        pricing,
+        tenor,
+        fees,
+        conditions: program.conditions,
+        productCategory: program.productCategory,
+      })) {
+        if (bankAxisByFactKey(key) === undefined) mustAnswer.add(key);
       }
       // THE I-SCORE TABLE is a reader too (v30.4.0): the factor it picks scales the income
       // before the debt-burden cap. Resolved exactly as the snapshot mapper resolves it — the
@@ -1066,20 +1309,10 @@ export class PostgresPlatformEnumerationsRepository
       productRow !== null &&
       programs.length > 0 &&
       programs.every((p) => p.programType === 'income_surrogate');
-    // The one money figure a product-only name cannot go without: the principal. The app
-    // derives it as price minus down payment when BOTH car figures are served
-    // (`apply_mapping.dart`), and has nothing to derive it from otherwise — it would refuse
-    // to submit. So unless both are served here, the amount question is served too.
-    if (productOnly) {
-      const codeOf = (key: string): string | undefined =>
-        factRows.find((f) => f.key === key)?.boundQuestion?.code;
-      const neededSet = new Set(neededQuestionCodes);
-      const price = codeOf(CAR_PRICE_FACT_KEY);
-      const down = codeOf(CAR_DOWN_PAYMENT_FACT_KEY);
-      const derivable =
-        price !== undefined && down !== undefined && neededSet.has(price) && neededSet.has(down);
-      if (!derivable) neededQuestionCodes.push(MONEY_FIELD_BINDINGS.requested_amount);
-    }
+    // No rule of its own for the requested amount any more (operator, 2026-12-22: the fixed
+    // mark is the only rule). It is asked wherever its mark says — `every_name` since migration
+    // `20261222090000_amount_and_other_income_on_both` — car included, where the app used to
+    // work it out as price minus down payment.
 
     const mustAnswerQuestionCodes = factRows.flatMap((f) =>
       mustAnswer.has(f.key) && f.boundQuestion !== null ? [f.boundQuestion.code] : [],
@@ -1346,7 +1579,88 @@ export class PostgresPlatformEnumerationsRepository
     // The shared I-Score table rides on the map, so every program that states none — and
     // whose product states none — quotes against it (`toBankProgramSnapshot`).
     const platformIScoreTiers = await this.platformIScoreTiers();
-    return Object.assign(resolved, platformIScoreTiers ? { platformIScoreTiers } : {});
+    // Each product's OWN groups (v36.1.0), handed to every name sold from it.
+    const ownByProduct = await this.productParentKeyMaps();
+    const productParentKeysByName = new Map<string, Readonly<Record<string, string>>>();
+    for (const row of rows) {
+      if (row.type !== 'program_name' || row.surrogateProductKey === null) continue;
+      const own = ownByProduct.get(row.surrogateProductKey);
+      if (own !== undefined) productParentKeysByName.set(row.key, own);
+    }
+    return Object.assign(
+      resolved,
+      platformIScoreTiers ? { platformIScoreTiers } : {},
+      productParentKeysByName.size > 0 ? { productParentKeysByName } : {},
+    );
+  }
+
+  /** Every product's own groups: product key → (value key → class key). */
+  async productParentKeyMaps(): Promise<Map<string, Record<string, string>>> {
+    const rows = await this.prisma.surrogateProductParentKey.findMany({
+      select: {
+        parentKey: true,
+        product: { select: { key: true } },
+        value: { select: { key: true } },
+      },
+    });
+    const out = new Map<string, Record<string, string>>();
+    for (const row of rows) {
+      const map = out.get(row.product.key) ?? {};
+      map[row.value.key] = row.parentKey;
+      out.set(row.product.key, map);
+    }
+    return out;
+  }
+
+  /** One product's own groups for one value list: value key → class key. */
+  async productParentKeys(productKey: string, valueType: string): Promise<Record<string, string>> {
+    const rows = await this.prisma.surrogateProductParentKey.findMany({
+      where: {
+        product: { type: 'surrogate_product', key: productKey },
+        value: { type: valueType },
+      },
+      select: { parentKey: true, value: { select: { key: true } } },
+    });
+    return Object.fromEntries(rows.map((r) => [r.value.key, r.parentKey]));
+  }
+
+  /** Every value one product files under a class of its own — what a copy carries across. */
+  async productParentKeyRows(productId: string): Promise<{ valueId: string; parentKey: string }[]> {
+    return this.prisma.surrogateProductParentKey.findMany({
+      where: { productId },
+      select: { valueId: true, parentKey: true },
+    });
+  }
+
+  /**
+   * File values in a class FOR ONE PRODUCT. `parentKey: null` drops the product's own row, so
+   * the value goes back to its shared class. One transaction; returns how many rows moved.
+   */
+  async setProductParentKeys(
+    productId: string,
+    assignments: readonly { valueId: string; parentKey: string | null }[],
+    actorId: string | null,
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      let moved = 0;
+      for (const a of assignments) {
+        if (a.parentKey === null) {
+          moved += (
+            await tx.surrogateProductParentKey.deleteMany({
+              where: { productId, valueId: a.valueId },
+            })
+          ).count;
+          continue;
+        }
+        await tx.surrogateProductParentKey.upsert({
+          where: { pk_surrogate_product_parent_key: { productId, valueId: a.valueId } },
+          create: { productId, valueId: a.valueId, parentKey: a.parentKey, updatedBy: actorId },
+          update: { parentKey: a.parentKey, updatedBy: actorId },
+        });
+        moved += 1;
+      }
+      return moved;
+    });
   }
 
   /**
@@ -1427,6 +1741,8 @@ export class PostgresPlatformEnumerationsRepository
     // Read with the rule and not on a follow-up query: every screen that renders a product's
     // grid renders the amounts in it, and the two are one answer to one question.
     capDefaults: true,
+    // The starting debt-burden caps, copied into a new bank program's form like the amounts.
+    dbrDefaults: true,
     // Read with the rule for the same reason: a product's screen renders the duration it
     // hands its programs on the same step as the figures, and one read answers both.
     tenorDefaults: true,
@@ -1442,6 +1758,8 @@ export class PostgresPlatformEnumerationsRepository
     iScoreDefaults: true,
     valueSources: true,
     surrogateProductKey: true,
+    capOnly: true,
+    productLoanCategory: true,
   } as const;
 
   async findProgramName(key: string): Promise<ProgramNameIncomeRuleRow | null> {
@@ -1455,6 +1773,22 @@ export class PostgresPlatformEnumerationsRepository
    */
   async findSurrogateProduct(key: string): Promise<ProgramNameIncomeRuleRow | null> {
     return this.findRuleRow('surrogate_product', key);
+  }
+
+  /** A product's loan type (v36.5.0) — picked when it is made, changed on its Name step. */
+  async setSurrogateProductLoanCategory(key: string, category: LoanCategory | null): Promise<void> {
+    await this.prisma.platformEnumeration.update({
+      where: { idx_platform_enumeration_type_key: { type: 'surrogate_product', key } },
+      data: { productLoanCategory: category },
+    });
+  }
+
+  /** Mark a product cap-only (v33.1.0) — written once, by the lifecycle's cap start. */
+  async setSurrogateProductCapOnly(key: string, capOnly: boolean): Promise<void> {
+    await this.prisma.platformEnumeration.update({
+      where: { idx_platform_enumeration_type_key: { type: 'surrogate_product', key } },
+      data: { capOnly },
+    });
   }
 
   private async findRuleRow(
@@ -1506,6 +1840,46 @@ export class PostgresPlatformEnumerationsRepository
       where: { idx_platform_enumeration_type_key: { type: 'surrogate_product', key } },
       data: {
         capDefaults: rows === null ? Prisma.DbNull : ({ rows } as unknown as Prisma.InputJsonValue),
+        updatedBy,
+      },
+      select: PostgresPlatformEnumerationsRepository.RULE_ROW_SELECT,
+    });
+    return toProgramNameIncomeRuleRow(row);
+  }
+
+  /**
+   * A surrogate product's starting debt-burden caps. `Prisma.DbNull` for the cleared state,
+   * for the reason the cap defaults above give: `JsonNull` would read back as a present-but-
+   * empty statement.
+   */
+  async setSurrogateProductDbrDefaults(
+    key: string,
+    dbr: DbrDefaults | null,
+    updatedBy: string,
+  ): Promise<ProgramNameIncomeRuleRow> {
+    const row = await this.prisma.platformEnumeration.update({
+      where: { idx_platform_enumeration_type_key: { type: 'surrogate_product', key } },
+      data: {
+        dbrDefaults:
+          dbr === null ? Prisma.DbNull : ({ ...dbr } as unknown as Prisma.InputJsonValue),
+        updatedBy,
+      },
+      select: PostgresPlatformEnumerationsRepository.RULE_ROW_SELECT,
+    });
+    return toProgramNameIncomeRuleRow(row);
+  }
+
+  /** A program name's own debt-burden caps (v37.8.0); `Prisma.DbNull` clears, as above. */
+  async setProgramNameDbrDefaults(
+    key: string,
+    dbr: DbrDefaults | null,
+    updatedBy: string,
+  ): Promise<ProgramNameIncomeRuleRow> {
+    const row = await this.prisma.platformEnumeration.update({
+      where: { idx_platform_enumeration_type_key: { type: 'program_name', key } },
+      data: {
+        dbrDefaults:
+          dbr === null ? Prisma.DbNull : ({ ...dbr } as unknown as Prisma.InputJsonValue),
         updatedBy,
       },
       select: PostgresPlatformEnumerationsRepository.RULE_ROW_SELECT,
@@ -1810,6 +2184,10 @@ export class PostgresPlatformEnumerationsRepository
           sortOrder: true,
           incomeRule: true,
           templateSpec: true,
+          capOnly: true,
+          productLoanCategory: true,
+          createdAt: true,
+          updatedAt: true,
         },
       }),
       this.prisma.platformEnumeration.findMany({
@@ -1836,6 +2214,10 @@ export class PostgresPlatformEnumerationsRepository
       incomeRule: asIncomeRule(r.incomeRule) ?? null,
       templateSpec: asProductTemplate(r.templateSpec),
       usedBy: usedBy.get(r.key) ?? [],
+      capOnly: r.capOnly,
+      productLoanCategory: r.productLoanCategory ?? null,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
     }));
   }
 
@@ -2337,6 +2719,8 @@ export class PostgresPlatformEnumerationsRepository
           : undefined,
       },
     });
+    for (const category of input.categories ?? [])
+      await tickLoanTypeQuestions(this.prisma, [row.id], category);
     return toEnumerationRow(row);
   }
 
@@ -2544,6 +2928,9 @@ export class PostgresPlatformEnumerationsRepository
           ...bornBasisFlags(kept, category, linked),
         })),
       });
+      for (const category of categories) {
+        if (!kept.has(category)) await tickLoanTypeQuestions(tx, [enumerationId], category);
+      }
     });
   }
 
@@ -2628,6 +3015,9 @@ export class PostgresPlatformEnumerationsRepository
             ...bornBasisFlags(kept, category, linked.has(a.enumerationId)),
           })),
         });
+        for (const category of a.categories) {
+          if (!kept.has(category)) await tickLoanTypeQuestions(tx, [a.enumerationId], category);
+        }
       }
     });
   }
@@ -2846,7 +3236,12 @@ export class PostgresPlatformEnumerationsRepository
         // an uploaded document IS one. Deleting under either leaves a string
         // nothing can render a label for.
         const [programs, documents] = await Promise.all([
-          this.prisma.bankProgram.count({ where: { requiredDocuments: { has: key } } }),
+          // Required or optional (v37.6.0): either way the program names the key.
+          this.prisma.bankProgram.count({
+            where: {
+              OR: [{ requiredDocuments: { has: key } }, { optionalDocuments: { has: key } }],
+            },
+          }),
           this.prisma.document.count({ where: { documentType: key } }),
         ]);
         return [
@@ -2929,6 +3324,43 @@ export class PostgresPlatformEnumerationsRepository
   async deleteById(id: string): Promise<void> {
     await this.prisma.platformEnumeration.delete({ where: { id } });
   }
+
+  // ---- Nested lists (v37.7.0) -----------------------------------------------
+
+  /** The values of `types` filed under any of `parentKeys` — deprecated ones included. */
+  async findFiledUnder(
+    types: readonly string[],
+    parentKeys: readonly string[],
+  ): Promise<EnumerationRow[]> {
+    if (types.length === 0 || parentKeys.length === 0) return [];
+    const rows = await this.prisma.platformEnumeration.findMany({
+      where: { type: { in: [...types] }, parentKey: { in: [...parentKeys] } },
+    });
+    return rows.map(toEnumerationRow);
+  }
+
+  /** Many values in one statement: all go, or none does. */
+  async deleteByIds(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.prisma.platformEnumeration.deleteMany({ where: { id: { in: [...ids] } } });
+    this.cache.clear();
+  }
+
+  /**
+   * Whole lists, their values with them, in one transaction. `types` deepest LAST, so the
+   * kinds are dropped deepest first and no definition ever names a parent that is gone.
+   */
+  async deleteLevels(types: readonly string[]): Promise<void> {
+    if (types.length === 0) return;
+    await this.prisma.$transaction([
+      this.prisma.platformEnumeration.deleteMany({ where: { type: { in: [...types] } } }),
+      ...[...types]
+        .reverse()
+        .map((key) => this.prisma.enumerationTypeDef.delete({ where: { key } })),
+    ]);
+    this.cache.clear();
+    this.invalidateTypeDefinitions();
+  }
 }
 
 /**
@@ -3001,6 +3433,7 @@ function toProgramNameIncomeRuleRow(row: {
   incomeRule: unknown;
   templateSpec?: unknown;
   capDefaults?: unknown;
+  dbrDefaults?: unknown;
   tenorDefaults?: unknown;
   loanAmountDefaults?: unknown;
   rateDefaults?: unknown;
@@ -3008,6 +3441,8 @@ function toProgramNameIncomeRuleRow(row: {
   iScoreDefaults?: unknown;
   valueSources: unknown;
   surrogateProductKey?: string | null;
+  capOnly?: boolean;
+  productLoanCategory?: LoanCategory | null;
 }): ProgramNameIncomeRuleRow {
   return {
     id: row.id,
@@ -3020,6 +3455,7 @@ function toProgramNameIncomeRuleRow(row: {
         : (row.incomeRule as IncomeAssumptionConfig),
     templateSpec: asProductTemplate(row.templateSpec),
     capDefaults: asCapDefaultRows(row.capDefaults),
+    dbrDefaults: asDbrDefaults(row.dbrDefaults),
     // Through the SAME reader the quote path uses, so the product screen and the engine
     // cannot disagree about whether a half-written blob counts as a stated duration.
     tenorDefaults: asTenorDefaults(row.tenorDefaults) ?? null,
@@ -3038,6 +3474,8 @@ function toProgramNameIncomeRuleRow(row: {
     iScoreDefaults: asIScoreTiers(row.iScoreDefaults) ?? null,
     valueSources: (row.valueSources ?? {}) as Record<string, 'team_estimated'>,
     surrogateProductKey: row.surrogateProductKey ?? null,
+    capOnly: row.capOnly ?? false,
+    productLoanCategory: row.productLoanCategory ?? null,
   };
 }
 
@@ -3054,6 +3492,31 @@ function asCapDefaultRows(value: unknown): MaxLoanByFactRow[] | null {
   if (value === null || value === undefined || typeof value !== 'object') return null;
   const rows = (value as { rows?: unknown }).rows;
   return Array.isArray(rows) ? (rows as MaxLoanByFactRow[]) : null;
+}
+
+/**
+ * A stored `dbrDefaults` column as the caps it holds, or null when it states none.
+ *
+ * Lenient on the cap defaults' terms: it only pre-fills a form, so a half-written blob keeps
+ * the parts that are strings and drops the rest rather than taking the product page down.
+ */
+function asDbrDefaults(value: unknown): DbrDefaults | null {
+  if (value === null || value === undefined || typeof value !== 'object') return null;
+  const raw = value as { dbrCapPercent?: unknown; dbrCapPercentByEmploymentType?: unknown };
+  const out: DbrDefaults = {};
+  if (typeof raw.dbrCapPercent === 'string' && raw.dbrCapPercent !== '') {
+    out.dbrCapPercent = raw.dbrCapPercent;
+  }
+  const byType = raw.dbrCapPercentByEmploymentType;
+  if (byType !== null && typeof byType === 'object') {
+    const kept = Object.fromEntries(
+      Object.entries(byType as Record<string, unknown>).filter(
+        (e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '',
+      ),
+    );
+    if (Object.keys(kept).length > 0) out.dbrCapPercentByEmploymentType = kept;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** A stored `templateSpec` column as the form it holds, or null when there is no form. */
@@ -3167,4 +3630,36 @@ function incomeBasesOfRows(
     out[row.category] = basesOfFlags({ payslip: row.payslip, noPayslip: row.noPayslip });
   }
   return out;
+}
+
+/**
+ * The questions a name asks, as ticks, the moment it is offered under a loan type — whichever
+ * screen gave it the loan type:
+ *  - car (v37.1.0): "new or used?" and what it opens, the category, brand, price and down payment;
+ *  - mortgage (v37.10.0): the situation, the unit's value and its type.
+ * The other loan types tick nothing. Insert-only: an operator's own later untick is theirs.
+ */
+const TICKED_WHEN_OFFERED: Readonly<Partial<Record<LoanCategory, readonly string[]>>> = {
+  car: CAR_QUESTION_CODES,
+  mortgage: MORTGAGE_QUESTION_CODES,
+};
+
+async function tickLoanTypeQuestions(
+  db: Pick<Prisma.TransactionClient, 'question' | 'programNameQuestionAddition'>,
+  enumerationIds: readonly string[],
+  category: LoanCategory,
+): Promise<void> {
+  const codes = TICKED_WHEN_OFFERED[category];
+  if (codes === undefined) return;
+  const questions = await db.question.findMany({
+    where: { code: { in: [...codes] }, isActive: true },
+    select: { id: true },
+  });
+  if (questions.length === 0) return;
+  await db.programNameQuestionAddition.createMany({
+    data: enumerationIds.flatMap((enumerationId) =>
+      questions.map((q) => ({ enumerationId, category, questionId: q.id })),
+    ),
+    skipDuplicates: true,
+  });
 }

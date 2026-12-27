@@ -554,6 +554,7 @@ interface FlowLine {
                               [secondRows]="slot.secondId ? tableFor(slot.secondId) : null"
                               (secondRowsChange)="setSecondTable(slot.secondId, $event)"
                               [secondLabel]="slot.secondLabel"
+                              [blanksAllowed]="blanksAllowed()"
                             ></app-income-key-table>
                           }
                           @case ('bands') {
@@ -591,6 +592,7 @@ interface FlowLine {
                               [columnLabel]="slot.bandColumns[0]?.label ?? null"
                               [moreColumns]="moreBandColumnsFor(slot.id)"
                               (moreColumnChange)="setMoreBands(slot, $event)"
+                              [blanksAllowed]="blanksAllowed()"
                             ></app-income-bands-editor>
                           }
                           @case ('scalar') {
@@ -1527,6 +1529,16 @@ export class ProductRuleEditorComponent {
   readonly onlyKeyedBy = input<string | null>(null);
 
   /**
+   * Render only these slots (step and gate ids), or every one when `null`. The product page's
+   * Amount step mounts one editor per WAY, each showing that way's own boxes beside the
+   * choices that made them. Wins over `onlyKeyedBy`.
+   */
+  readonly onlySlots = input<ReadonlySet<string> | null>(null);
+
+  /** Blank boxes are defaults left for each bank; the host drops them before it saves. */
+  readonly blanksAllowed = input(false);
+
+  /**
    * `inline` drops the frame — the rail, the group hints, the lede, the list of answers the
    * rule reads and the read-only flow — and keeps the figures.
    *
@@ -1547,6 +1559,8 @@ export class ProductRuleEditorComponent {
    * product page's per-list mounts, so their behaviour is unchanged by construction.
    */
   private readonly shownSlotIds = computed<ReadonlySet<string> | null>(() => {
+    const slots = this.onlySlots();
+    if (slots !== null) return slots;
     const type = this.onlyKeyedBy();
     if (type === null) return null;
     const ids = new Set<string>();
@@ -3106,6 +3120,9 @@ export class ProductRuleEditorComponent {
     // figures into. The class list is already on the fact (`parentOptions`, derived
     // server-side by coverage), which is where the words are.
     if (step.branchOn === 'parentClass') {
+      // The product's OWN groups carry their names on the step.
+      const own = step.branchLabels?.[code];
+      if (own) return this.isAr ? own.labelAr : own.labelEn;
       const parent = this.factByKey()
         .get(step.fact ?? '')
         ?.question?.parentOptions.find((o) => o.code === code);
@@ -3133,8 +3150,32 @@ export class ProductRuleEditorComponent {
     // carries it (`boundQuestion.parentOptions`), derived by walking `parentKey` server-side.
     // Absent means the walk found no parent list, and the table says so — an empty key list
     // used to render a seed button that could only ever produce zero rows.
+    if (step.op === 'factParentTable' && step.rowLabels) return this.ownRowsFor(step.rowLabels);
     if (step.op === 'factParentTable' && step.fact) return this.parentOptionsFor(step.fact);
     return null;
+  }
+
+  /**
+   * A product's OWN groups (v37.0.0) are the rows of its per-group table, named on the step.
+   * Cached by the labels object so a child gets the same array on every keystroke.
+   */
+  private readonly ownRows = new WeakMap<
+    object,
+    readonly { key: string; labelEn: string; labelAr: string }[]
+  >();
+  private ownRowsFor(
+    labels: Readonly<Record<string, { labelEn: string; labelAr: string }>>,
+  ): readonly { key: string; labelEn: string; labelAr: string }[] {
+    let rows = this.ownRows.get(labels);
+    if (rows === undefined) {
+      rows = Object.entries(labels).map(([key, l]) => ({
+        key,
+        labelEn: l.labelEn,
+        labelAr: l.labelAr,
+      }));
+      this.ownRows.set(labels, rows);
+    }
+    return rows;
   }
 
   private parentOptionsFor(

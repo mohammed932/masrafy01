@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_helper.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_metrics.dart';
@@ -67,15 +68,6 @@ class MasrafyMultiSelectField<T> extends StatelessWidget {
   final bool showSearch;
   final bool isEnabled;
 
-  /// Comma-joined labels of the currently selected options (in [options] order).
-  String? get _selectedLabel {
-    final picked = <String>[
-      for (final option in options)
-        if (values.contains(option.value)) option.label,
-    ];
-    return picked.isEmpty ? null : picked.join(', ');
-  }
-
   Future<void> _open(BuildContext context) async {
     // Drop any text field's keyboard BEFORE the sheet builds — see the note in
     // MasrafySelectField._open (stale viewInsets pad = double-motion on entry).
@@ -99,16 +91,20 @@ class MasrafyMultiSelectField<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
-    final selectedLabel = _selectedLabel;
+    final picked = <String>[
+      for (final option in options)
+        if (values.contains(option.value)) option.label,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label.toUpperCase(),
-          style: text.caption.semiBold().copyWith(
-                color: colors.text.secondary,
-                letterSpacing: 0.5,
+          label,
+          style: text.bodySmall.bold().copyWith(
+                fontSize: 13.sp,
+                color: colors.text.label,
+                height: 1.35,
               ),
         ),
         MasrafyFieldHelper(helper),
@@ -118,12 +114,14 @@ class MasrafyMultiSelectField<T> extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           child: Container(
             // Starts at the shared single-line height so an empty multi-select
-            // sits level with the selects and inputs around it, and grows only
-            // when the selection wraps to a second line.
+            // sits level with the selects and inputs around it, and grows as
+            // the picked chips wrap.
             constraints: BoxConstraints(minHeight: MasrafyFieldMetrics.height),
-            padding: EdgeInsetsDirectional.symmetric(
-              horizontal: MasrafyFieldMetrics.horizontalPadding,
-              vertical: 8.h,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              picked.isEmpty ? MasrafyFieldMetrics.horizontalPadding : 8.w,
+              8.h,
+              MasrafyFieldMetrics.horizontalPadding,
+              8.h,
             ),
             // Same expression as the single-select sibling — the two sit in
             // the same forms and must not read as different controls.
@@ -132,28 +130,93 @@ class MasrafyMultiSelectField<T> extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    selectedLabel ?? hint ?? '',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.body.copyWith(
-                      color: selectedLabel != null
-                          ? colors.text.heading
-                          : colors.text.placeholder,
-                    ),
+                  // The picks show as the Fresh "selected" chips (blue edge,
+                  // tinted plate, tick) — the same look the design gives a
+                  // picked answer — while the choosing itself stays in the
+                  // shared sheet (A36).
+                  child: AnimatedSize(
+                    duration: MasrafyFresh.medium,
+                    curve: MasrafyFresh.ease,
+                    alignment: AlignmentDirectional.topStart,
+                    child: picked.isEmpty
+                        ? Text(
+                            hint ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyLarge.copyWith(
+                              color: colors.text.placeholder,
+                            ),
+                          )
+                        : Wrap(
+                            spacing: 8.w,
+                            runSpacing: 8.h,
+                            children: [
+                              for (final label in picked)
+                                _PickedChip(key: ValueKey(label), label: label),
+                            ],
+                          ),
                   ),
                 ),
                 Gap(8.w),
                 Icon(
                   Icons.keyboard_arrow_down_rounded,
                   size: 22.r,
-                  color: colors.icon.main,
+                  color: colors.text.secondary,
                 ),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One picked answer: blue edge, tinted plate, a tick — it pops in when added.
+class _PickedChip extends StatelessWidget {
+  const _PickedChip({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.7, end: 1),
+      duration: MasrafyFresh.medium,
+      curve: MasrafyFresh.emphasized,
+      builder: (_, s, child) => Transform.scale(
+        scale: s,
+        child: Opacity(opacity: ((s - 0.7) / 0.3).clamp(0.0, 1.0), child: child),
+      ),
+      child: Container(
+        height: 36.h,
+        padding: EdgeInsetsDirectional.symmetric(horizontal: 12.w),
+        decoration: BoxDecoration(
+          color: colors.primary.bg,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: colors.primary.main),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_rounded, size: 15.r, color: colors.primary.main),
+            Gap(6.w),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.body.semiBold().copyWith(
+                      fontSize: 14.sp,
+                      color: colors.text.heading,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

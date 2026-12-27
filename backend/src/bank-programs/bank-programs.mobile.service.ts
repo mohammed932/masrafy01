@@ -132,6 +132,7 @@ export class BankProgramsMobileService {
       displayMinMonths: tenor?.minMonths ?? 0,
       displayMaxMonths: tenor?.maxMonths ?? 0,
       requiredDocuments: program.requiredDocuments,
+      optionalDocuments: program.optionalDocuments,
       adminFeeDisplay: fees.adminFeeDisplay ?? `${new Decimal(fees.adminFeePercent).toString()}%`,
       lifeInsuranceMandatory: fees.lifeInsuranceMandatory,
       stampDutyDisplay: `${new Decimal(fees.stampDutyPercent).toString()}%`,

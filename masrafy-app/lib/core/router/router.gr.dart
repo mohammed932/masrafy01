@@ -38,12 +38,16 @@ import 'package:app/features/auth/presentation/pages/phone_verification/phone_ve
     as _i18;
 import 'package:app/features/auth/presentation/pages/signup/signup.imports.dart'
     as _i23;
+import 'package:app/features/business_lead/presentation/pages/business_lead/business_lead.imports.dart'
+    as _i3;
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/loan_setup.imports.dart'
     as _i9;
 import 'package:app/features/offers/presentation/models/match_results_args.dart'
     as _i30;
 import 'package:app/features/offers/presentation/pages/offer_details/offer_details.imports.dart'
     as _i14;
+import 'package:app/features/offers/presentation/pages/offer_documents/offer_documents.imports.dart'
+    as _i34;
 import 'package:app/features/offers/presentation/pages/results/results.imports.dart'
     as _i12;
 import 'package:app/features/onboarding/presentation/pages/onboarding/onboarding.imports.dart'
@@ -52,8 +56,6 @@ import 'package:app/features/profile/presentation/models/profile_data.dart'
     as _i33;
 import 'package:app/features/profile/presentation/pages/profile/profile.imports.dart'
     as _i20;
-import 'package:app/features/questionnaire/presentation/pages/business/business_questionnaire_page.dart'
-    as _i3;
 import 'package:app/features/questionnaire/presentation/pages/car/car_questionnaire_page.dart'
     as _i4;
 import 'package:app/features/questionnaire/presentation/pages/mortgage/mortgage_questionnaire_page.dart'
@@ -103,58 +105,19 @@ class BiometricLockRoute extends _i25.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i3.BusinessQuestionnairePage]
-class BusinessQuestionnaireRoute
-    extends _i25.PageRouteInfo<BusinessQuestionnaireRouteArgs> {
-  BusinessQuestionnaireRoute({
-    _i26.Key? key,
-    String? programNameKey,
-    String? incomeType,
-    List<_i25.PageRouteInfo>? children,
-  }) : super(
-         BusinessQuestionnaireRoute.name,
-         args: BusinessQuestionnaireRouteArgs(
-           key: key,
-           programNameKey: programNameKey,
-           incomeType: incomeType,
-         ),
-         initialChildren: children,
-       );
+/// [_i3.BusinessLeadPage]
+class BusinessLeadRoute extends _i25.PageRouteInfo<void> {
+  const BusinessLeadRoute({List<_i25.PageRouteInfo>? children})
+    : super(BusinessLeadRoute.name, initialChildren: children);
 
-  static const String name = 'BusinessQuestionnaireRoute';
+  static const String name = 'BusinessLeadRoute';
 
   static _i25.PageInfo page = _i25.PageInfo(
     name,
     builder: (data) {
-      final args = data.argsAs<BusinessQuestionnaireRouteArgs>(
-        orElse: () => const BusinessQuestionnaireRouteArgs(),
-      );
-      return _i3.BusinessQuestionnairePage(
-        key: args.key,
-        programNameKey: args.programNameKey,
-        incomeType: args.incomeType,
-      );
+      return const _i3.BusinessLeadPage();
     },
   );
-}
-
-class BusinessQuestionnaireRouteArgs {
-  const BusinessQuestionnaireRouteArgs({
-    this.key,
-    this.programNameKey,
-    this.incomeType,
-  });
-
-  final _i26.Key? key;
-
-  final String? programNameKey;
-
-  final String? incomeType;
-
-  @override
-  String toString() {
-    return 'BusinessQuestionnaireRouteArgs{key: $key, programNameKey: $programNameKey, incomeType: $incomeType}';
-  }
 }
 
 /// generated route for
@@ -461,6 +424,7 @@ class MortgageQuestionnaireRoute
     _i26.Key? key,
     String? programNameKey,
     String? incomeType,
+    String? situation,
     List<_i25.PageRouteInfo>? children,
   }) : super(
          MortgageQuestionnaireRoute.name,
@@ -468,6 +432,7 @@ class MortgageQuestionnaireRoute
            key: key,
            programNameKey: programNameKey,
            incomeType: incomeType,
+           situation: situation,
          ),
          initialChildren: children,
        );
@@ -484,6 +449,7 @@ class MortgageQuestionnaireRoute
         key: args.key,
         programNameKey: args.programNameKey,
         incomeType: args.incomeType,
+        situation: args.situation,
       );
     },
   );
@@ -494,6 +460,7 @@ class MortgageQuestionnaireRouteArgs {
     this.key,
     this.programNameKey,
     this.incomeType,
+    this.situation,
   });
 
   final _i26.Key? key;
@@ -502,9 +469,11 @@ class MortgageQuestionnaireRouteArgs {
 
   final String? incomeType;
 
+  final String? situation;
+
   @override
   String toString() {
-    return 'MortgageQuestionnaireRouteArgs{key: $key, programNameKey: $programNameKey, incomeType: $incomeType}';
+    return 'MortgageQuestionnaireRouteArgs{key: $key, programNameKey: $programNameKey, incomeType: $incomeType, situation: $situation}';
   }
 }
 
@@ -565,6 +534,70 @@ class OfferDetailsRouteArgs {
   @override
   String toString() {
     return 'OfferDetailsRouteArgs{key: $key, applicationId: $applicationId, offer: $offer, summary: $summary}';
+  }
+}
+
+/// generated route for
+/// [_i34.OfferDocumentsPage]
+class OfferDocumentsRoute extends _i25.PageRouteInfo<OfferDocumentsRouteArgs> {
+  OfferDocumentsRoute({
+    _i26.Key? key,
+    required String applicationId,
+    required String bankLabel,
+    required List<String> requiredDocuments,
+    List<String> optionalDocuments = const [],
+    List<_i25.PageRouteInfo>? children,
+  }) : super(
+         OfferDocumentsRoute.name,
+         args: OfferDocumentsRouteArgs(
+           key: key,
+           applicationId: applicationId,
+           bankLabel: bankLabel,
+           requiredDocuments: requiredDocuments,
+           optionalDocuments: optionalDocuments,
+         ),
+         initialChildren: children,
+       );
+
+  static const String name = 'OfferDocumentsRoute';
+
+  static _i25.PageInfo page = _i25.PageInfo(
+    name,
+    builder: (data) {
+      final args = data.argsAs<OfferDocumentsRouteArgs>();
+      return _i34.OfferDocumentsPage(
+        key: args.key,
+        applicationId: args.applicationId,
+        bankLabel: args.bankLabel,
+        requiredDocuments: args.requiredDocuments,
+        optionalDocuments: args.optionalDocuments,
+      );
+    },
+  );
+}
+
+class OfferDocumentsRouteArgs {
+  const OfferDocumentsRouteArgs({
+    this.key,
+    required this.applicationId,
+    required this.bankLabel,
+    required this.requiredDocuments,
+    this.optionalDocuments = const [],
+  });
+
+  final _i26.Key? key;
+
+  final String applicationId;
+
+  final String bankLabel;
+
+  final List<String> requiredDocuments;
+
+  final List<String> optionalDocuments;
+
+  @override
+  String toString() {
+    return 'OfferDocumentsRouteArgs{key: $key, applicationId: $applicationId, bankLabel: $bankLabel, requiredDocuments: $requiredDocuments, optionalDocuments: $optionalDocuments}';
   }
 }
 
@@ -766,78 +799,39 @@ class PreviousApplicationsRoute extends _i25.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i20.ProfileEditContactPage]
-class ProfileEditContactRoute
-    extends _i25.PageRouteInfo<ProfileEditContactRouteArgs> {
-  ProfileEditContactRoute({
+/// [_i20.ProfileEditPage]
+class ProfileEditRoute extends _i25.PageRouteInfo<ProfileEditRouteArgs> {
+  ProfileEditRoute({
     _i26.Key? key,
-    required _i33.ProfileContactDraft initial,
+    required _i33.ProfileData initial,
     List<_i25.PageRouteInfo>? children,
   }) : super(
-         ProfileEditContactRoute.name,
-         args: ProfileEditContactRouteArgs(key: key, initial: initial),
+         ProfileEditRoute.name,
+         args: ProfileEditRouteArgs(key: key, initial: initial),
          initialChildren: children,
        );
 
-  static const String name = 'ProfileEditContactRoute';
+  static const String name = 'ProfileEditRoute';
 
   static _i25.PageInfo page = _i25.PageInfo(
     name,
     builder: (data) {
-      final args = data.argsAs<ProfileEditContactRouteArgs>();
-      return _i20.ProfileEditContactPage(key: args.key, initial: args.initial);
+      final args = data.argsAs<ProfileEditRouteArgs>();
+      return _i20.ProfileEditPage(key: args.key, initial: args.initial);
     },
   );
 }
 
-class ProfileEditContactRouteArgs {
-  const ProfileEditContactRouteArgs({this.key, required this.initial});
+class ProfileEditRouteArgs {
+  const ProfileEditRouteArgs({this.key, required this.initial});
 
   final _i26.Key? key;
 
-  final _i33.ProfileContactDraft initial;
+  final _i33.ProfileData initial;
 
   @override
   String toString() {
-    return 'ProfileEditContactRouteArgs{key: $key, initial: $initial}';
-  }
-}
-
-/// generated route for
-/// [_i20.ProfileEditPersonalPage]
-class ProfileEditPersonalRoute
-    extends _i25.PageRouteInfo<ProfileEditPersonalRouteArgs> {
-  ProfileEditPersonalRoute({
-    _i26.Key? key,
-    required _i33.ProfilePersonalDraft initial,
-    List<_i25.PageRouteInfo>? children,
-  }) : super(
-         ProfileEditPersonalRoute.name,
-         args: ProfileEditPersonalRouteArgs(key: key, initial: initial),
-         initialChildren: children,
-       );
-
-  static const String name = 'ProfileEditPersonalRoute';
-
-  static _i25.PageInfo page = _i25.PageInfo(
-    name,
-    builder: (data) {
-      final args = data.argsAs<ProfileEditPersonalRouteArgs>();
-      return _i20.ProfileEditPersonalPage(key: args.key, initial: args.initial);
-    },
-  );
-}
-
-class ProfileEditPersonalRouteArgs {
-  const ProfileEditPersonalRouteArgs({this.key, required this.initial});
-
-  final _i26.Key? key;
-
-  final _i33.ProfilePersonalDraft initial;
-
-  @override
-  String toString() {
-    return 'ProfileEditPersonalRouteArgs{key: $key, initial: $initial}';
+    return 'ProfileEditRouteArgs{key: $key, initial: $initial}';
   }
 }
 

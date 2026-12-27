@@ -56,7 +56,9 @@ import {
 } from './sheet-figures.plan';
 import type { EstimatedPaths } from './sheet-figures';
 import { stableJson } from '../../common/stable-json.util';
-import { CAR_QUESTION_CODES } from '@/questionnaire/car-questions';
+import { carQuestionCodesFor } from '@/questionnaire/car-questions';
+import { LoanEngineRepository } from '../loan-engine/loan-engine.repository';
+import { asProgramConditions } from '@/matching/pipeline/program-conditions';
 
 const TAG = '[seed-sheet-figures]';
 const PROGRAM_NAME_TYPE = 'program_name';
@@ -70,6 +72,7 @@ interface Tally {
   programsCreated: string[];
   programsUpdated: string[];
   programsUnchanged: string[];
+  conditionsWritten: string[];
   refused: string[];
   compoundsFiled: number;
   blanks: string[];
@@ -79,6 +82,8 @@ interface Tally {
   iScoreWritten: string[];
   /** Products whose default loan size this run stated or changed. */
   loanAmountsWritten: string[];
+  /** Products whose default base rate this run stated (v37.2.1). */
+  ratesWritten: string[];
 }
 
 /** `{path: 'team_estimated'}`, the shape both write paths take. */
@@ -113,6 +118,7 @@ async function main(): Promise<void> {
     const programRepo = app.get(BankProgramRepository);
     const enums = app.get(PlatformEnumerationsRepository);
     const enumsAdmin = app.get(PlatformEnumerationsAdminService);
+    const loanEngineRepo = app.get(LoanEngineRepository, { strict: false });
 
     const staff = await prisma.staffAccount.findFirst({
       where: { role: 'super_admin', isActive: true },
@@ -144,6 +150,7 @@ async function main(): Promise<void> {
       programsCreated: [],
       programsUpdated: [],
       programsUnchanged: [],
+      conditionsWritten: [],
       refused: [],
       compoundsFiled: 0,
       blanks: [],
@@ -151,6 +158,7 @@ async function main(): Promise<void> {
       plansWritten: [],
       iScoreWritten: [],
       loanAmountsWritten: [],
+      ratesWritten: [],
     };
 
     // 1. The banks the sheets belong to. Reported, never created: a bank row carries a name
@@ -258,14 +266,12 @@ async function main(): Promise<void> {
         }
       }
 
-      // THE DEFAULT PLAN TABLES, written on the same terms as the duration above and for the
-      // same reason: the figures are protected because an operator may have typed them, and a
-      // plan table nobody has ever stated is not somebody's work to protect. Idempotent — it
-      // writes only when the stored blob differs, compared key-order-stably because the
-      // stored copy comes back in the reader's slot order and the seed states its own.
+      // THE DEFAULT PLAN TABLES — written only while the product states NONE (v37.2.1). A plan
+      // table nobody has ever stated is not somebody's work to protect; one the operator has
+      // typed on "Bank defaults" is, so a re-run never rewrites it (it used to, whenever the
+      // stored blob differed). Idempotent.
       if (set.planDefaults !== undefined && row !== null) {
-        const same = stableJson(row.planDefaults ?? null) === stableJson(set.planDefaults);
-        if (!same) {
+        if (row.planDefaults === null) {
           const slots = Object.keys(set.planDefaults).length;
           if (dry) {
             tally.plansWritten.push(set.productKey);
@@ -283,6 +289,31 @@ async function main(): Promise<void> {
               tally.refused.push(set.productKey);
               console.error(`${TAG} ✗ ${pad(set.productKey)} plans — ${describe(error)}`);
             }
+          }
+        }
+      }
+
+      // THE DEFAULT BASE RATE (v37.2.1), on the same terms as the plan tables above: written
+      // only while the product states no rate, so an operator's figure is never rewritten.
+      if (set.rateDefaults !== undefined && row !== null && row.rateDefaults === null) {
+        const rate = `${set.rateDefaults.baseRatePercent}%`;
+        if (dry) {
+          tally.ratesWritten.push(set.productKey);
+          console.log(`${TAG} rate    ${pad(set.productKey)} would state ${rate}`);
+        } else {
+          try {
+            await programs.setSurrogateProductRateDefaults(
+              set.productKey,
+              {
+                rate: { isVariableRate: false, baseRatePercent: set.rateDefaults.baseRatePercent },
+              },
+              programActor,
+            );
+            tally.ratesWritten.push(set.productKey);
+            console.log(`${TAG} rate    ${pad(set.productKey)} ${rate}`);
+          } catch (error) {
+            tally.refused.push(set.productKey);
+            console.error(`${TAG} ✗ ${pad(set.productKey)} rate — ${describe(error)}`);
           }
         }
       }
@@ -322,6 +353,15 @@ async function main(): Promise<void> {
         console.log(
           `${TAG} skip    ${pad(set.productKey)} already holds ${action.figures} figures — untouched`,
         );
+        continue;
+      }
+      // A set that states no figures and no baseline has nothing to write. Writing its empty
+      // `stepParams` anyway re-stamped the product on every run and reported "1 product
+      // written" on a database already seeded (`doctors_in_practice`: its sheet publishes no
+      // years table, so it carries only the defaults written above).
+      if (countFigureLeaves(set.stepParams) === 0 && set.baselineDbrPercent === undefined) {
+        tally.productsSkipped.push(set.productKey);
+        console.log(`${TAG} skip    ${pad(set.productKey)} the sheet states no figures for it`);
         continue;
       }
       if (dry) {
@@ -418,7 +458,7 @@ async function main(): Promise<void> {
           // same ticks the migration gave every car name and `seed:catalog` gives a new one.
           if (spec.categories.includes(LoanCategory.car)) {
             const carQuestions = await prisma.question.findMany({
-              where: { code: { in: [...CAR_QUESTION_CODES] }, isActive: true },
+              where: { code: { in: [...carQuestionCodesFor(spec.key)] }, isActive: true },
               select: { id: true },
             });
             await enumsAdmin.setProgramNameQuestionAdditions(
@@ -513,6 +553,35 @@ async function main(): Promise<void> {
       }
     }
 
+    // 4b. The bank's eligibility conditions (Loan Engine, feature 013). Not on the save DTO —
+    //     the program form never writes them — so they are compared and written on their own,
+    //     after the program exists, and only where a spec states them.
+    for (const spec of SHEET_PROGRAMS) {
+      if (spec.conditions === undefined) continue;
+      const row = await loanEngineRepo.programByCode(spec.programCode);
+      if (row === null) continue; // a dry run's "create": nothing to compare against yet
+      const stored = JSON.stringify(asProgramConditions(row.conditions));
+      const wanted = JSON.stringify(asProgramConditions(spec.conditions));
+      if (stored === wanted) continue;
+      tally.conditionsWritten.push(spec.programCode);
+      if (dry) {
+        console.log(`${TAG} conds   ${pad(spec.programCode)} ${spec.conditions.length} would be written`);
+        continue;
+      }
+      const written = await loanEngineRepo.writeConditions({
+        programCode: spec.programCode,
+        expectedVersion: row.version,
+        conditions: [...spec.conditions],
+        updatedBy: programActor.id,
+      });
+      if (written === null) {
+        tally.refused.push(`${spec.programCode}:conditions`);
+        console.error(`${TAG} ✗ ${pad(spec.programCode)} conditions: the program changed meanwhile`);
+      } else {
+        console.log(`${TAG} conds   ${pad(spec.programCode)} ${spec.conditions.length} written`);
+      }
+    }
+
     // 5. The compounds the source material names, filed under the class it names them in.
     //    Only those: a class decides a price, so the other sixty stay in the catch-all and
     //    are reported rather than guessed.
@@ -580,12 +649,14 @@ async function main(): Promise<void> {
       `${TAG} ${tally.plansWritten.length} plan table sets written · ` +
         `${tally.iScoreWritten.length} I-Score tier tables written · ` +
         `${tally.loanAmountsWritten.length} loan sizes written · ` +
+        `${tally.ratesWritten.length} base rates written · ` +
         `${tally.tenorWritten.length} durations written · ` +
         `${tally.productsWritten.length} products written · ` +
         `${tally.productsSkipped.length} untouched · ${tally.productsAbsent.length} absent · ` +
         `${tally.namesCreated.length} names created · ${tally.namesReused.length} reused · ` +
         `${tally.programsCreated.length} programs created · ${tally.programsUpdated.length} updated · ` +
         `${tally.programsUnchanged.length} unchanged · ` +
+        `${tally.conditionsWritten.length} condition sets written · ` +
         `${tally.compoundsFiled} compounds filed · ${tally.refused.length} REFUSED`,
     );
     if (tally.refused.length > 0) process.exitCode = 1;

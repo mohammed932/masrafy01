@@ -10,11 +10,13 @@
  * on platform-enumerations, never the reverse).
  */
 
+import type { LoanCategory } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsIn,
   IsInt,
   IsObject,
@@ -23,6 +25,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Validate,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -35,6 +38,7 @@ import type { TenorDefaults } from '@/matching/pipeline/tenor-inherit';
 import type { IScoreTiers } from '@/matching/pipeline/iscore';
 import type { LoanAmountDefaults } from '@/matching/pipeline/loan-amount-inherit';
 import type { RateDefaults } from '@/matching/pipeline/rate-inherit';
+import type { DbrDefaults } from '@/platform-enumerations/platform-enumerations.repository';
 import { RATE_BASES, type RateBasis } from '@/matching/pipeline/rate-basis';
 import type { BlueprintCap } from '../blueprints/product-blueprint.types';
 import {
@@ -42,6 +46,7 @@ import {
   IncomeBandDto,
 } from './sub-configs/income-assumption-config.dto';
 import { MaxLoanByFactRowDto } from './sub-configs/loan-limits-config.dto';
+import { CoarseEmploymentPercentMap } from './sub-configs/eligibility-config.dto';
 import { FactGridDto } from './sub-configs/fact-grid.dto';
 import { DecimalRange } from '../../common/decorators/decimal-range.decorator';
 import type { PlanDefaults } from '@/matching/pipeline/plan-inherit';
@@ -177,6 +182,22 @@ export interface ProgramNameIncomeRuleResponseDto {
    */
   programs: ProgramUnderNameDto[];
   /**
+   * v37.8.0 — the name's OWN debt-burden caps, or `null`. The catalog's figure only while the
+   * name sells no surrogate product (then the product's apply); the name's page edits it.
+   */
+  dbrDefaults: DbrDefaults | null;
+  /**
+   * v37.8.0 — the program catalog's debt-burden caps for this name, as a bank program mirrors
+   * them: the product's when the name sells one, the name's own otherwise. `null` when the
+   * catalog states no flat cap here, and then no program can follow it.
+   */
+  catalogDbr: DbrDefaults | null;
+  /**
+   * v37.8.0 — every bank program under this name (any income basis), by whose caps it holds:
+   * `following` mirror `catalogDbr`, `own` override it.
+   */
+  dbrPrograms: { following: string[]; own: string[] };
+  /**
    * The surrogate product this name takes its calculation from, with the calculation
    * itself, or `null` when the name states its own rule.
    *
@@ -209,6 +230,11 @@ export interface ProgramNameIncomeRuleResponseDto {
      * a platform whose offers are immutable (Principle I / A6).
      */
     capDefaults: MaxLoanByFactRow[] | null;
+    /**
+     * The product's debt-burden caps, or `null` when it states none. MIRRORED (v37.8.0) into
+     * every program under this name marked `dbrSource = 'catalog'` — see `catalogDbr`.
+     */
+    dbrDefaults: DbrDefaults | null;
     /**
      * The loan duration a program under this name falls back to when it states none.
      *
@@ -250,6 +276,9 @@ export interface SurrogateProductSummaryDto {
   labelAr: string;
   labelEn: string;
   active: boolean;
+  /** ISO timestamps, on the list (the catalog card shows them). */
+  createdAt?: string;
+  updatedAt?: string;
   /** The proof it reads — `IncomeAssumptionConfig['strategy']`, or null when it states none. */
   strategy: string | null;
   /**
@@ -295,7 +324,20 @@ export interface SurrogateProductSummaryDto {
    * refuse.
    */
   capOnly: boolean;
+  /** v36.5.0 — the loan type the product is for; `null` = not said. A label, not a restriction. */
+  loanCategory: LoanCategory | null;
+  /**
+   * What stops it going live, or `[]` when nothing does (v33.0.0). `no_calculation`: an
+   * income or ceiling product with no calculation; `asks_nothing`: it reads no answer.
+   * `PUT …/active {active: true}` refuses with `SURROGATE_PRODUCT_NOT_READY` while this is
+   * non-empty, and the board reads an OFF product with reasons as a DRAFT.
+   */
+  notReady: SurrogateProductNotReadyReason[];
+  /** How many answers it reads — its live ask rows. */
+  askCount: number;
 }
+
+export type SurrogateProductNotReadyReason = 'no_calculation' | 'asks_nothing';
 
 /** A surrogate product's own page: the calculation, and who uses it. */
 export interface SurrogateProductDetailDto extends SurrogateProductSummaryDto {
@@ -308,6 +350,8 @@ export interface SurrogateProductDetailDto extends SurrogateProductSummaryDto {
   cap: ProductCapShapeDto | null;
   /** The default amounts, as `PUT :key/cap-defaults` last stored them. `null` = none. */
   capDefaults: MaxLoanByFactRow[] | null;
+  /** The starting DBR caps, as `PUT :key/dbr-defaults` last stored them. `null` = none. */
+  dbrDefaults: DbrDefaults | null;
   /**
    * The default loan duration, as `PUT :key/tenor-defaults` last stored it. `null` = none,
    * and every program under this product must then state its own.
@@ -465,6 +509,42 @@ export class SetSurrogateProductCapDefaultsDto {
   @ValidateNested({ each: true })
   @Type(() => MaxLoanByFactRowDto)
   rows!: MaxLoanByFactRowDto[];
+}
+
+/**
+ * The debt-burden caps a surrogate product hands every NEW program under it — the flat cap
+ * and one per kind of applicant, under the bank program's own field names and validated by
+ * the same rules (`(0, 100]`, coarse buckets only), so a copied figure can never be one the
+ * bank's own save refuses.
+ *
+ * The flat cap is REQUIRED (operator's call): a product states the DBR its programs start
+ * from. The per-applicant caps are optional. There is no clear — `dbr` is always an object.
+ * Copied once at create, never read at quote time, so a change moves no live quote.
+ */
+export class SurrogateProductDbrDto {
+  @ApiProperty({ example: '50' })
+  @IsDefined()
+  @DecimalRange({ min: '0.0001', max: '100', precision: 7, scale: 4 })
+  dbrCapPercent!: string;
+
+  @ApiPropertyOptional({ example: { salaried: '50', self_employed: '40' } })
+  @IsOptional()
+  @IsObject()
+  @Validate(CoarseEmploymentPercentMap)
+  dbrCapPercentByEmploymentType?: Record<string, string>;
+}
+
+/**
+ * The same body for a program NAME's own caps (v37.8.0): one shape, one validation, so the
+ * name page and the product page can never accept different figures.
+ */
+export class SetSurrogateProductDbrDefaultsDto {
+  @ApiProperty({ type: SurrogateProductDbrDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SurrogateProductDbrDto)
+  dbr!: SurrogateProductDbrDto;
 }
 
 /**
@@ -658,6 +738,24 @@ export class SurrogateProductPlansDto {
   @ValidateNested()
   @Type(() => FactGridDto)
   carInsuranceRateByFact?: FactGridDto;
+
+  @ApiPropertyOptional({ description: "The car's age at the end of the loan, years, by deposit" })
+  @ValidateIf((_, value) => value !== undefined)
+  @ValidateNested()
+  @Type(() => FactGridDto)
+  maxCarAgeAtEndYearsByFact?: FactGridDto;
+
+  @ApiPropertyOptional({ description: 'Interest-free years, by deposit (v37.0.0)' })
+  @ValidateIf((_, value) => value !== undefined)
+  @ValidateNested()
+  @Type(() => FactGridDto)
+  interestFreeYearsByFact?: FactGridDto;
+
+  @ApiPropertyOptional({ description: 'The oldest the car may be today, years (v37.0.0)' })
+  @ValidateIf((_, value) => value !== undefined)
+  @ValidateNested()
+  @Type(() => FactGridDto)
+  maxVehicleAgeYearsByFact?: FactGridDto;
 }
 
 /**

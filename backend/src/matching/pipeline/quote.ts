@@ -26,7 +26,10 @@
  * parity holds by construction rather than by a test that has to be remembered.
  */
 
+import { evaluateProgramConditions, conditionGateId } from './program-conditions';
+import { applyCaseToProgram, caseGateId, matchProgramCase } from './program-cases';
 import { Decimal } from '@prisma/client/runtime/library';
+import { groupsFor } from './product-groups';
 import type {
   ApplicantProfile,
   BankProgramSnapshot,
@@ -34,6 +37,7 @@ import type {
   CascadeTrace,
   IncomeResolution,
   QuoteOutcome,
+  QuoteUnavailable,
 } from '../types';
 import { runCascade, type CascadeBundle, type CascadeExtras } from './cascade-adapter';
 import { resolveAssumedIncome } from './income-resolver';
@@ -41,14 +45,21 @@ import { applyIScoreFactor, iScoreOf, resolveIScoreFactor } from './iscore';
 import { calculateFees } from './fees';
 import { carInsuranceFor } from './car-insurance';
 import { calculateEffectiveLoanAmount, calculateMonthlyInstallment } from './pmt';
-import { calculateDbr, calculateMaxLoanFromDbr, resolveDbrCap } from './dbr';
+import {
+  calculateDbr,
+  calculateMaxLoanFromDbr,
+  installmentCapOf,
+  installmentPercentOf,
+  maxInstallmentAllowed,
+  resolveDbrCap,
+} from './dbr';
 import { rateBasisOf } from './rate-basis';
 import { ceilingToIncome } from './product-rule-ceiling';
 import { factsForProgram } from './bank-relationship';
 import { resolveFactGrid } from './fact-grid';
 import { resolveAdditionalIncome } from './additional-income';
 import { resolveMaxLoanByFact } from './max-loan-by-fact';
-import { ltvAmountFor, ltvByFactFor, ltvCeilingFor } from './ltv-ceiling';
+import { financedAssetPriceFor, ltvAmountFor, ltvByFactFor, ltvPercentOf } from './ltv-ceiling';
 import { applyMaxLoanAdjustments } from './max-loan-adjustments';
 import {
   answerEffectsForProgram,
@@ -108,6 +119,9 @@ export interface QuoteInput {
  */
 const BINDING_PRECEDENCE: Record<BindingConstraint, number> = {
   dbr_affordability: 6,
+  // v37.10.0 — with the debt-burden cut: both are the income saying "no more", and whichever
+  // bound is the one reported (`quoteProgram` step 6 notes exactly one of the two).
+  installment_cap: 6,
   // Above `program_max` and below the DBR shrink: a collateral ceiling is the more
   // specific of the two amount ceilings ("the program would lend more, this unit will
   // not carry more"), but if affordability then cut it further, that is the headline.
@@ -262,7 +276,13 @@ function resolveTenor(input: {
   return { requested: input.requested, months, constraints, belowFloorCause };
 }
 
-export function quoteProgram(input: QuoteInput): QuoteOutcome {
+export function quoteProgram(raw: QuoteInput): QuoteOutcome {
+  // The program's product's own groups over the shared ones — read once, here, so every
+  // class-keyed table below reads the same map (`product-groups.ts`).
+  const input: QuoteInput = {
+    ...raw,
+    parentKeyByValue: groupsFor(raw.program, raw.parentKeyByValue),
+  };
   const { profile, program } = input;
 
   // ── 0. The platform is withholding the calculation ───────────────────────
@@ -301,6 +321,62 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
     facts: programFacts,
     ...(input.parentKeyByValue !== undefined ? { parentKeyByValue: input.parentKeyByValue } : {}),
   };
+
+  // ── 0½. The bank's own eligibility conditions (feature 013) ─────────────
+  //
+  // Before any figure: a program whose bank does not lend to this applicant has no price to
+  // work out. A STATED refusal on the same reason a product gate gives — the program stays
+  // listed and ranked (Principle V), with a code the app already translates. Read off the
+  // same facts every table below reads, so a band means here what it means in a rate grid.
+  const conditionOutcome = evaluateProgramConditions(program.conditions, programFacts);
+  if (!conditionOutcome.ok) {
+    return {
+      ok: false,
+      unavailable: {
+        reason: 'PRODUCT_RULE_GATE_FAILED',
+        gateId: conditionGateId(conditionOutcome.conditionId),
+        gateReasonCode: conditionOutcome.reasonCode,
+      },
+    };
+  }
+
+  // ── 0¾. The bank's CASES (v36.4.0) ──────────────────────────────────────
+  //
+  // A combination of answers that replaces a figure, read top to bottom, first match wins.
+  // Applied by quoting the program again with the case's figures in place of its own (and
+  // its cases removed, so this runs once). A refusing case is a stated refusal, like a
+  // condition. The case applied is reported on the trace, so the simulator can say which.
+  if (program.cases !== undefined && program.cases.length > 0) {
+    const matched = matchProgramCase(program.cases, programFacts);
+    if (matched?.refuse === true) {
+      return {
+        ok: false,
+        unavailable: {
+          reason: 'PRODUCT_RULE_GATE_FAILED',
+          gateId: caseGateId(matched.id),
+          gateReasonCode: 'GATE_NOT_MET',
+        },
+      };
+    }
+    const plain: BankProgramSnapshot = { ...program };
+    delete plain.cases;
+    const outcome = quoteProgram({
+      ...raw,
+      program: matched === null ? plain : applyCaseToProgram(program, matched),
+    });
+    if (matched === null || !outcome.ok) return outcome;
+    return {
+      ...outcome,
+      quote: {
+        ...outcome.quote,
+        cascadeTrace: {
+          ...outcome.quote.cascadeTrace,
+          appliedCaseId: matched.id,
+          appliedCaseNumber: program.cases.indexOf(matched) + 1,
+        },
+      },
+    };
+  }
 
   const firstPass = runCascade(program, profile, gridExtras);
   const problems: string[] = [];
@@ -351,15 +427,7 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
         return { ok: false, unavailable: { reason: 'VEHICLE_NOT_ELIGIBLE' } };
       }
       if (!hit.matched && hit.action === 'reject') {
-        return {
-          ok: false,
-          unavailable: {
-            reason: 'VEHICLE_NOT_ELIGIBLE',
-            ...(hit.missingFactKeys.length > 0
-              ? { missingFactKeys: [...hit.missingFactKeys] }
-              : {}),
-          },
-        };
+        return { ok: false, unavailable: vehicleRefusal(hit.missingFactKeys) };
       }
       // `!hit.matched && hit.action === 'useFallback'`: this table has nothing to say about
       // this applicant's origin/dealer combination, so no extra age restriction applies.
@@ -403,13 +471,41 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       // The bank finances no car of this age, origin or down payment. A stated refusal, not
       // a filter: the program stays listed and ranked (Principle V / A33), and the reason is
       // the customer's to act on — a different car, or a bigger deposit.
-      return {
-        ok: false,
-        unavailable: {
-          reason: 'VEHICLE_NOT_ELIGIBLE',
-          ...(hit.missingFactKeys.length > 0 ? { missingFactKeys: [...hit.missingFactKeys] } : {}),
-        },
-      };
+      return { ok: false, unavailable: vehicleRefusal(hit.missingFactKeys) };
+    }
+  }
+
+  // ── 1b½. The oldest the car may be when the loan ENDS ────────────────────
+  //
+  // "Model year + term ≤ 14 years": a car aged 11 is financed for 3 years at most. One more
+  // term ceiling beside the vehicle table above — the smaller wins — so a car with years left
+  // is financed for those years, and one with none is refused (`VEHICLE_NOT_ELIGIBLE`) by the
+  // below-the-floor check at step 3, exactly as the vehicle table's own cut is.
+  //
+  // The car's age is engine-derived from the model year. Never answered: unknown, not zero,
+  // so no cut (the questionnaire requires it wherever this table exists). Answered but
+  // ahead of the clock: no car a bank finances — refused, as the age refusal above does.
+  const ageAtEndGrid = program.tenor?.maxCarAgeAtEndYearsByFact;
+  if (ageAtEndGrid !== undefined) {
+    const facts = firstPass.ctx.facts ?? programFacts;
+    const carAge = facts[CAR_AGE_YEARS_FACT_KEY];
+    if (carAge !== undefined && carAge.kind === 'numeric' && carAge.value.isFinite()) {
+      const hit = resolveFactGrid({
+        config: ageAtEndGrid,
+        facts,
+        ...(input.parentKeyByValue !== undefined
+          ? { parentKeyByValue: input.parentKeyByValue }
+          : {}),
+      });
+      if (hit.matched) {
+        const monthsLeft = Math.floor(hit.value.minus(carAge.value).times(12).toNumber());
+        vehicleMaxMonths =
+          vehicleMaxMonths === null ? monthsLeft : Math.min(vehicleMaxMonths, monthsLeft);
+      } else if (hit.action === 'reject') {
+        return { ok: false, unavailable: vehicleRefusal(hit.missingFactKeys) };
+      }
+    } else if (facts[CAR_MODEL_YEAR_FACT_KEY] !== undefined) {
+      return { ok: false, unavailable: { reason: 'VEHICLE_NOT_ELIGIBLE' } };
     }
   }
 
@@ -429,13 +525,7 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
     } else if (hit.action === 'reject') {
       // Same refusal and the same reason code as the ceiling one above: a plan that states
       // no shortest term for this applicant is a plan this bank does not sell them.
-      return {
-        ok: false,
-        unavailable: {
-          reason: 'VEHICLE_NOT_ELIGIBLE',
-          ...(hit.missingFactKeys.length > 0 ? { missingFactKeys: [...hit.missingFactKeys] } : {}),
-        },
-      };
+      return { ok: false, unavailable: vehicleRefusal(hit.missingFactKeys) };
     }
   }
 
@@ -510,7 +600,31 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
   // The answers' rate points, added AFTER the misconfiguration check so a program the bank
   // never priced is still reported as such rather than priced at the points alone. Every
   // reader below — the ceiling conversion, the fees and the instalment — takes this rate.
-  const ratePercent = applyAnswerEffectsToRate(cascadeRatePercent, answerEffects);
+  //
+  // Interest-free years (v37.0.0): keyed like the rate table; when the term fits inside the
+  // years matched, the WHOLE loan is priced at 0% — no answer points on top of nothing.
+  const freeGrid = program.pricing?.interestFreeYearsByFact;
+  const freeHit =
+    freeGrid === undefined
+      ? undefined
+      : resolveFactGrid({
+          config: freeGrid,
+          facts: firstPass.ctx.facts ?? programFacts,
+          ...(input.parentKeyByValue !== undefined
+            ? { parentKeyByValue: input.parentKeyByValue }
+            : {}),
+        });
+  const interestFree =
+    freeHit !== undefined &&
+    freeHit.matched &&
+    freeHit.value.greaterThan(0) &&
+    new Decimal(tenorPlan.months).lessThanOrEqualTo(freeHit.value.times(12));
+  // A 0% rate (v37.2.0, a band of the car pricing card at "80% down → 0%") is the same 0% the
+  // interest-free years give: no answer points on top of it either.
+  const ratePercent =
+    interestFree || cascadeRatePercent.isZero()
+      ? new Decimal(0)
+      : applyAnswerEffectsToRate(cascadeRatePercent, answerEffects);
 
   // ── 2. Income ───────────────────────────────────────────────────────────
   //
@@ -831,20 +945,15 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
     // to somebody who owns their home states rows for an owner and none for a renter. The
     // refusal therefore binds IN THAT BAND, and the same applicant is priced normally in
     // every other one. Listed with a stated reason, never filtered (A33).
-    return {
-      ok: false,
-      unavailable: {
-        reason: 'VEHICLE_NOT_ELIGIBLE',
-        ...(ltvByFact.missingFactKeys.length > 0
-          ? { missingFactKeys: [...ltvByFact.missingFactKeys] }
-          : {}),
-      },
-    };
+    return { ok: false, unavailable: vehicleRefusal(ltvByFact.missingFactKeys) };
   }
+  // v37.10.0 — the price of what THIS program finances: the unit's value on a mortgage
+  // program, the car's price on every other (`financedAssetPriceFor`).
+  const assetPriceEGP = financedAssetPriceFor(program.productCategory, profile);
+  const ltvPercentApplied =
+    ltvByFact.kind === 'percent' ? ltvByFact.value : ltvPercentOf(program.loanLimits);
   const ltvCeilingEGP =
-    ltvByFact.kind === 'percent'
-      ? ltvAmountFor(ltvByFact.value, profile.carDetails)
-      : ltvCeilingFor(program.loanLimits, profile.carDetails);
+    ltvPercentApplied === null ? null : ltvAmountFor(ltvPercentApplied, assetPriceEGP);
   if (ltvCeilingEGP !== null && ltvCeilingEGP.lessThan(programMax)) {
     programMax = ltvCeilingEGP;
     noteConstraint('ltv_ceiling');
@@ -1027,8 +1136,13 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       : 'program_default';
 
   const obligations = profile.obligations.existingMonthlyObligationsEGP;
-  const dbrAt = (installment: Decimal) =>
-    calculateDbr(
+  // v37.10.0 — the cap on THIS loan's instalment alone, beside the debt-burden cap on all of
+  // them together. `undefined` when the program states none, and then every line below reads
+  // exactly as it did before the field existed.
+  const installmentCap = installmentCapOf(program.eligibility?.installmentCapPercent);
+  const capArgs = installmentCap === undefined ? {} : { installmentCapPercent: installmentCap };
+  const dbrAt = (installment: Decimal) => {
+    const result = calculateDbr(
       {
         monthlyIncomeEGP: recognisedIncomeEGP,
         existingMonthlyObligationsEGP: obligations,
@@ -1036,6 +1150,12 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       },
       dbrCapPercent,
     );
+    if (installmentCap === undefined || !result.withinCap) return result;
+    // Same rounding as the debt-burden figure (two decimals), so the two caps are compared on
+    // the same footing and the shrink loop below converges on both the same way.
+    const share = installmentPercentOf(installment, recognisedIncomeEGP);
+    return { ...result, withinCap: share !== null && share.lessThanOrEqualTo(installmentCap) };
+  };
 
   let priced = priceAt(cash);
   let dbr = dbrAt(priced.installment);
@@ -1053,6 +1173,7 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
     tenorMonths,
     amountStepEGP,
     rateBasis,
+    ...capArgs,
   });
   const maxAffordableAmountEGP = uncappedMax.greaterThan(programMax)
     ? round2(programMax)
@@ -1077,10 +1198,12 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
   const dbrDisabled = (input.skipDbrCheck ?? false) || program.eligibility.skipDbrCheck === true;
 
   if (!dbr.withinCap && !dbrDisabled) {
-    const maxAffordableInstallment = recognisedIncomeEGP
-      .mul(dbrCapPercent)
-      .div(100)
-      .minus(obligations);
+    const maxAffordableInstallment = maxInstallmentAllowed({
+      monthlyIncomeEGP: recognisedIncomeEGP,
+      existingMonthlyObligationsEGP: obligations,
+      dbrCapPercent,
+      ...capArgs,
+    });
     if (maxAffordableInstallment.lessThanOrEqualTo(0)) {
       return {
         ok: false,
@@ -1097,6 +1220,7 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       applicantRequestedEGP: cash,
       amountStepEGP,
       rateBasis,
+      ...capArgs,
     });
 
     for (let pass = 0; ; pass++) {
@@ -1127,7 +1251,15 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       }
     }
 
-    noteConstraint('dbr_affordability');
+    // Which of the two allowances did the cutting: the one that is lower. Equal → the
+    // debt-burden cap, the older and broader statement of the two.
+    const byInstallmentOnly =
+      installmentCap !== undefined &&
+      recognisedIncomeEGP
+        .mul(installmentCap)
+        .div(100)
+        .lessThan(recognisedIncomeEGP.mul(dbrCapPercent).div(100).minus(obligations));
+    noteConstraint(byInstallmentOnly ? 'installment_cap' : 'dbr_affordability');
   }
 
   // ── 7. Assemble ─────────────────────────────────────────────────────────
@@ -1137,6 +1269,7 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
   const cashToCustomerEGP = round2(offeredAmountEGP.minus(totalFeesEGP));
   const monthlyInstallmentEGP = round2(priced.installment);
   const totalPayableEGP = round2(monthlyInstallmentEGP.mul(tenorMonths));
+  const installmentPercent = installmentPercentOf(monthlyInstallmentEGP, recognisedIncomeEGP);
 
   return {
     ok: true,
@@ -1163,6 +1296,18 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       // table cannot be re-read later (Principle I / A6).
       ...(vehicleMaxMonths !== null ? { vehicleMaxTenorMonths: vehicleMaxMonths } : {}),
       ...(ltvCeilingEGP !== null ? { ltvCeilingEGP } : {}),
+      ...(ltvCeilingEGP !== null && ltvPercentApplied !== null
+        ? { ltvCeilingPercent: ltvPercentApplied }
+        : {}),
+      // v37.10.0 — this loan's instalment against the income, and the program's cap on it.
+      ...(installmentPercent !== null ? { installmentPercent } : {}),
+      ...(installmentCap !== undefined ? { installmentCapPercent: installmentCap } : {}),
+      // v37.10.1 — what the program finances and what the applicant already pays, as the
+      // two ratios above read them, so the offer can freeze them beside the ratios.
+      ...(assetPriceEGP !== undefined && assetPriceEGP.isFinite() && assetPriceEGP.greaterThan(0)
+        ? { assetPriceEGP }
+        : {}),
+      existingObligationsEGP: obligations,
       // What the customer puts in: the price they stated less the cash this offer pays out.
       // The cash leg is what reaches the dealer — fees are financed on top (see the header) —
       // and it is floored at zero rather than allowed negative, which an offer above the
@@ -1205,6 +1350,7 @@ export function quoteProgram(input: QuoteInput): QuoteOutcome {
       cascadeTrace: {
         ...buildCascadeTrace(cascade),
         ...(answerEffects.length > 0 ? { answerEffects } : {}),
+        ...(interestFree ? { interestFree: true } : {}),
       },
     },
   };
@@ -1219,6 +1365,18 @@ export function buildCascadeTrace(cascade: CascadeBundle): CascadeTrace {
     pricingDerivation: cascade.pricing.derivationChain,
     steps: cascade.steps,
   };
+}
+
+/**
+ * A vehicle table that refused. When it refused because a fact it keys on was never ANSWERED
+ * (home ownership, say, on a name that did not ask it), the car was never judged: that is the
+ * missing-fact reason — "a detail we haven't asked you for yet" — not "this bank does not
+ * finance that car", which sent the applicant off to change a car nothing was wrong with.
+ */
+function vehicleRefusal(missingFactKeys: readonly string[]): QuoteUnavailable {
+  return missingFactKeys.length > 0
+    ? { reason: 'SURROGATE_FACT_MISSING', missingFactKeys: [...missingFactKeys] }
+    : { reason: 'VEHICLE_NOT_ELIGIBLE' };
 }
 
 function round2(value: Decimal): Decimal {

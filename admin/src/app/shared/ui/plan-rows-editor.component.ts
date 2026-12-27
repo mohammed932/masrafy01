@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
@@ -11,9 +20,13 @@ import { group } from '../../core/directives/money-format';
 import type { PlanDefaults, RegistryFact } from '../../features/bank-programs/bank-programs.types';
 import {
   addPlanCase,
+  addPlanSlot,
+  decodeRange,
+  encodeRange,
   appendPlanBand,
   planColumnFigureCount,
   planRowsAdviceFor,
+  planRowsErrorFor,
   planRowsFrom,
   planSlotCell,
   planSlotOnlyFor,
@@ -67,6 +80,26 @@ interface CardColumn {
   readonly conditional: boolean;
 }
 
+/** A figure's name in the table heading, spanning every column that figure keeps. */
+interface HeadGroup {
+  readonly slot: PlanSlotKey;
+  readonly name: string;
+  readonly span: number;
+}
+
+/** Where a column sits in its figure's group — the frame is drawn on the outer two. */
+interface GroupEdge {
+  readonly start: boolean;
+  readonly end: boolean;
+}
+
+/** One line pair under a figure's name: the question, and the answer this column prices. */
+interface CaseHeadPart {
+  /** `null` on the column every other customer is priced from. */
+  readonly question: string | null;
+  readonly answer: string;
+}
+
 /** Which part of the plans is on stage. */
 type PlanTab = 'steps' | 'figures' | 'cases';
 
@@ -98,6 +131,8 @@ interface CaseGroup {
   readonly name: string;
   readonly unit: string | null;
   readonly items: readonly CaseItem[];
+  /** Said as one +/− per case; "Type a figure per row" opens a column per case instead. */
+  readonly simple: boolean;
 }
 
 /**
@@ -217,6 +252,7 @@ interface CaseGroup {
                         [fieldId]="'plan-band-' + row.index"
                         [value]="row.band.fromInclusive"
                         (valueChange)="onEdge(row.index, $event)"
+                        [commitOnLeave]="true"
                         unit="%"
                         [ariaLabel]="edgeAria(row.index)"
                       />
@@ -235,6 +271,9 @@ interface CaseGroup {
                     </li>
                   }
                 </ul>
+                @if (edgeNote(); as note) {
+                  <p class="prt__note" role="alert">{{ note }}</p>
+                }
 
                 <div class="prt__add">
                   <label class="prt__micro" for="prt-new-band" i18n="@@spd.plan_table.add_band"
@@ -328,20 +367,55 @@ interface CaseGroup {
                      the house measures page overflow at 0 on every screen. -->
                 <div class="prt__scroll">
                   <table class="prt__table">
+                    <!-- TWO ROWS when a figure keeps a column per exception. A column headed
+                         only BELOW 521 said nothing about which figure it prices or which
+                         question it answers, and the only clue was where it happened to sit.
+                         The figure's name now spans its columns, and each column under it
+                         names its question and its answer. One row when no figure needs it. -->
                     <thead>
                       <tr>
-                        <th class="prt__dep-head" scope="col">
+                        <th class="prt__dep-head" scope="col" [attr.rowspan]="headRowspan()">
                           <span class="prt__head-name" i18n="@@spd.plan_table.deposit"
                             >Down payment</span
                           >
                         </th>
-                        @for (column of cardColumns(); track $index) {
-                          <th class="prt__head" scope="col">
-                            <span class="prt__head-name">{{ headName(column) }}</span>
-                          </th>
+                        @for (h of headGroups(); track h.slot) {
+                          @if (h.span > 1) {
+                            <th
+                              class="prt__head prt__grp-head"
+                              scope="colgroup"
+                              [attr.colspan]="h.span"
+                            >
+                              <span class="prt__head-name">{{ h.name }}</span>
+                            </th>
+                          } @else {
+                            <th class="prt__head" scope="col" [attr.rowspan]="headRowspan()">
+                              <span class="prt__head-name">{{ h.name }}</span>
+                            </th>
+                          }
                         }
-                        <th class="prt__act-head"></th>
+                        <th class="prt__act-head" [attr.rowspan]="headRowspan()"></th>
                       </tr>
+                      @if (headRowspan() !== null) {
+                        <tr>
+                          @for (column of cardColumns(); track $index; let c = $index) {
+                            @if (groupEdge(c); as edge) {
+                              <th
+                                class="prt__case-head is-grp"
+                                scope="col"
+                                [class.is-grp-start]="edge.start"
+                                [class.is-grp-end]="edge.end"
+                              >
+                                <!-- The answers alone, as the chips above say them; the question
+                                     names stay in the cell's accessible name and the tooltip. -->
+                                <span class="prt__case-a" [attr.title]="headName(column)">{{
+                                  caseHeadShort(column)
+                                }}</span>
+                              </th>
+                            }
+                          }
+                        </tr>
+                      }
                     </thead>
 
                     <tbody>
@@ -367,7 +441,13 @@ interface CaseGroup {
 
                           @for (column of cardColumns(); track $index; let c = $index) {
                             @if (showsCell(r, c)) {
-                              <td class="prt__cell" [attr.rowspan]="spanOf(r, c)">
+                              <td
+                                class="prt__cell"
+                                [attr.rowspan]="spanOf(r, c)"
+                                [class.is-grp]="groupEdge(c) !== null"
+                                [class.is-grp-start]="groupEdge(c)?.start === true"
+                                [class.is-grp-end]="groupEdge(c)?.end === true"
+                              >
                                 <app-figure-field
                                   [fieldId]="'plan-' + column.slot + '-' + c + '-' + r"
                                   [value]="cellValue(r, c)"
@@ -429,8 +509,24 @@ interface CaseGroup {
                      one is "Edit one table at a time" on the page that hosts this card. -->
                 @if (unstatedSlots(); as waiting) {
                   @if (waiting.length > 0) {
-                    <p class="prt__foot">
-                      <span>{{ unstatedLabel() }}</span>
+                    <div class="prt__foot">
+                      <span class="prt__micro" i18n="@@spd.plan_table.add_column"
+                        >Add a column</span
+                      >
+                      @for (slot of waiting; track slot) {
+                        <button
+                          type="button"
+                          class="prt__link prt__addcol"
+                          (click)="onAddSlot(slot)"
+                        >
+                          <span nz-icon nzType="plus" aria-hidden="true"></span>
+                          <span>{{ headNameOf(slot) }}</span>
+                        </button>
+                      }
+                    </div>
+                    <p class="prt__hint" i18n="@@spd.plan_table.add_column_hint">
+                      A new column starts at this program's own figure on every row. Clear all of
+                      its figures to take it off again.
                     </p>
                   }
                 }
@@ -447,7 +543,19 @@ interface CaseGroup {
                     </h4>
 
                     @for (g of caseGroups(); track g.slot) {
-                      <p class="prt__sec-name">{{ g.name }}</p>
+                      <p class="prt__sec-name">
+                        {{ g.name }}
+                        @if (g.simple) {
+                          <button
+                            type="button"
+                            class="prt__link"
+                            (click)="typeRowByRow(g.slot)"
+                            i18n="@@spd.plan_table.row_by_row"
+                          >
+                            Type a figure per row
+                          </button>
+                        }
+                      </p>
                       <ul class="prt__rows" role="list">
                         @for (item of g.items; track item.columnIndex) {
                           <li class="prt__row">
@@ -462,9 +570,14 @@ interface CaseGroup {
                                 [ariaLabel]="item.aria"
                               />
                             } @else {
-                              <span class="prt__row-note" i18n="@@spd.plan_table.per_band"
-                                >band by band</span
+                              <button
+                                type="button"
+                                class="prt__link"
+                                (click)="tab.set('figures')"
+                                i18n="@@spd.plan_table.fill_in_figures"
                               >
+                                A column in the table — type its figures on Figures
+                              </button>
                             }
                             <button
                               type="button"
@@ -479,7 +592,7 @@ interface CaseGroup {
                       </ul>
                     }
 
-                    @if (caseGroups().length > 0) {
+                    @if (anySimpleCase()) {
                       <p class="prt__hint" i18n="@@spd.plan_table.delta_hint">
                         A minus takes the figure down for that answer and a plus puts it up. It
                         moves every band at once.
@@ -495,6 +608,7 @@ interface CaseGroup {
                         <span class="prt__pickwrap">
                           <span class="prt__micro">{{ caseSlotLabel }}</span>
                           <nz-select
+                            [nzDropdownMatchSelectWidth]="false"
                             class="prt__pick"
                             [ngModel]="caseSlot()"
                             (ngModelChange)="openCase($event)"
@@ -509,6 +623,7 @@ interface CaseGroup {
                         <span class="prt__pickwrap">
                           <span class="prt__micro">{{ caseFactLabel }}</span>
                           <nz-select
+                            [nzDropdownMatchSelectWidth]="false"
                             class="prt__pick"
                             nzShowSearch
                             [ngModel]="caseFact()"
@@ -522,36 +637,99 @@ interface CaseGroup {
                             }
                           </nz-select>
                         </span>
-                        <span class="prt__pickwrap">
-                          <span class="prt__micro">{{ caseOptionLabel }}</span>
-                          <nz-select
-                            class="prt__pick"
-                            [ngModel]="caseOption()"
-                            (ngModelChange)="caseOption.set($event)"
-                            [ngModelOptions]="{ standalone: true }"
-                            [nzDisabled]="caseFact() === null"
-                            [attr.aria-label]="caseOptionAria"
-                          >
-                            @for (option of caseOptions(); track option.code) {
-                              <nz-option
-                                [nzValue]="option.code"
-                                [nzLabel]="option.label"
-                              ></nz-option>
-                            }
-                          </nz-select>
-                        </span>
+                        @if (caseFact() === TERM) {
+                          <span class="prt__pickwrap">
+                            <span class="prt__micro" i18n="@@spd.plan_table.term_from"
+                              >From year</span
+                            >
+                            <app-figure-field
+                              fieldId="prt-term-from"
+                              [value]="termFrom()"
+                              (valueChange)="termFrom.set($event)"
+                              [ariaLabel]="termFromAria"
+                            />
+                          </span>
+                          <span class="prt__pickwrap">
+                            <span class="prt__micro" i18n="@@spd.plan_table.term_to"
+                              >To year</span
+                            >
+                            <app-figure-field
+                              fieldId="prt-term-to"
+                              [value]="termTo()"
+                              (valueChange)="termTo.set($event)"
+                              [ariaLabel]="termToAria"
+                            />
+                          </span>
+                        } @else {
+                          <span class="prt__pickwrap">
+                            <span class="prt__micro">{{ caseOptionLabel }}</span>
+                            <nz-select
+                              [nzDropdownMatchSelectWidth]="false"
+                              class="prt__pick"
+                              [ngModel]="caseOption()"
+                              (ngModelChange)="caseOption.set($event)"
+                              [ngModelOptions]="{ standalone: true }"
+                              [nzDisabled]="caseFact() === null"
+                              [nzLoading]="pendingQuestion() !== null"
+                              [attr.aria-label]="caseOptionAria"
+                            >
+                              @for (option of caseOptions(); track option.code) {
+                                <nz-option
+                                  [nzValue]="option.code"
+                                  [nzLabel]="option.label"
+                                ></nz-option>
+                              }
+                            </nz-select>
+                          </span>
+                        }
+                        @if (partnerOptions().length > 0) {
+                          <span class="prt__pickwrap">
+                            <span class="prt__micro" i18n="@@spd.plan_table.together_with"
+                              >Together with (optional)</span
+                            >
+                            <nz-select
+                              [nzDropdownMatchSelectWidth]="false"
+                              class="prt__pick"
+                              nzAllowClear
+                              [ngModel]="casePartner()"
+                              (ngModelChange)="casePartner.set($event ?? null)"
+                              [ngModelOptions]="{ standalone: true }"
+                              [nzPlaceHolder]="nothingElse"
+                              [attr.aria-label]="togetherAria"
+                            >
+                              @for (p of partnerOptions(); track p.index) {
+                                <nz-option [nzValue]="p.index" [nzLabel]="p.label"></nz-option>
+                              }
+                            </nz-select>
+                          </span>
+                        }
                         <button
                           nz-button
                           nzType="dashed"
                           nzSize="small"
                           type="button"
-                          [disabled]="!canAddCase()"
+                          [disabled]="!canAddCase() || tableHasEmptyFigure()"
                           (click)="onAddCase()"
                         >
                           <span nz-icon nzType="plus" aria-hidden="true"></span>
                           <span i18n="@@spd.plan_table.vary_add">Add the case</span>
                         </button>
                       </div>
+                      @if (tableHasEmptyFigure()) {
+                        <p class="prt__hint" role="status">
+                          <span i18n="@@spd.plan_table.fill_first"
+                            >A figure in the table is empty, so no case can be added yet.</span
+                          >
+                          <button
+                            type="button"
+                            class="prt__link"
+                            (click)="tab.set('figures')"
+                            i18n="@@spd.plan_table.fill_first_go"
+                          >
+                            Fill it in on Figures
+                          </button>
+                        </p>
+                      }
                     }
                   </section>
                 }
@@ -684,8 +862,6 @@ interface CaseGroup {
         color: var(--color-text-secondary);
         font-size: var(--text-xs);
         font-weight: var(--font-semibold);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
       }
 
       /* ─── THE DELTA STRIP ──────────────────────────────────────────────────── */
@@ -771,6 +947,46 @@ interface CaseGroup {
         border-block-end: 1px solid var(--border-subtle);
       }
 
+      /* ─── A FIGURE THAT KEEPS A COLUMN PER EXCEPTION ───────────────────────────
+         Its name spans its columns, and a tint and a frame run from the name to the last
+         row, so a column headed by an answer is read as part of the figure above it. The
+         tint mixes with transparent, so the row hover still shows through it. */
+      .prt__grp-head {
+        background: color-mix(in oklab, var(--primary) 9%, transparent);
+        border-block-end-color: var(--border-subtle);
+      }
+
+      .prt__grp-head .prt__head-name {
+        color: var(--primary);
+      }
+
+      .prt__table .is-grp {
+        background: color-mix(in oklab, var(--primary) 4%, transparent);
+      }
+
+      .prt__grp-head,
+      .prt__table .is-grp-start {
+        border-inline-start: 1px solid color-mix(in oklab, var(--primary) 35%, transparent);
+      }
+
+      .prt__grp-head,
+      .prt__table .is-grp-end {
+        border-inline-end: 1px solid color-mix(in oklab, var(--primary) 35%, transparent);
+      }
+
+      /* BOTTOM, so the answers line up whether a column has a question over it or not. */
+      .prt__table thead .prt__case-head {
+        vertical-align: bottom;
+      }
+
+      .prt__case-a {
+        display: block;
+        font-size: var(--text-xs);
+        white-space: nowrap;
+        color: var(--color-text-primary);
+        font-weight: var(--font-semibold);
+      }
+
       .prt__table tbody tr:hover {
         background: var(--bg-subtle);
       }
@@ -799,9 +1015,16 @@ interface CaseGroup {
         flex-wrap: wrap;
       }
 
+      .prt__link.prt__addcol {
+        font-size: var(--text-sm);
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
       .prt__foot {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         gap: var(--space-2);
         flex-wrap: wrap;
         margin: 0;
@@ -944,6 +1167,9 @@ interface CaseGroup {
       }
 
       .prt__sec-name {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-3);
         margin: 0;
         color: var(--color-text-primary);
         font-size: var(--text-sm);
@@ -996,7 +1222,8 @@ interface CaseGroup {
       }
 
       .prt__pick {
-        min-width: 11rem;
+        min-inline-size: 16rem;
+        max-inline-size: 100%;
       }
 
       /* ─── ADVICE ───────────────────────────────────────────────────────────── */
@@ -1043,6 +1270,19 @@ export class PlanRowsEditorComponent {
   readonly grids = input.required<PlanDefaults | null>();
   readonly facts = input.required<readonly RegistryFact[]>();
 
+  /**
+   * The program's own figure for each column, as a new column's starting value: the base rate,
+   * the longest and shortest term, the financed share, the smallest loan. Absent = blank.
+   */
+  readonly startFigures = input<Partial<Record<PlanSlotKey, string>>>({});
+
+  /**
+   * Choice questions no fact reads yet. Picking one asks the host to bind it
+   * (`bindQuestion`); it then arrives in `facts` and is selected — any question can price.
+   */
+  readonly moreQuestions = input<ReadonlyArray<{ code: string; label: string }>>([]);
+  readonly bindQuestion = output<string>();
+
   readonly gridsChange = output<PlanDefaults | null>();
   readonly removeRequest = output<PlanRemoveRequest>();
 
@@ -1060,7 +1300,31 @@ export class PlanRowsEditorComponent {
   protected readonly caseSlot = signal<PlanSlotKey | null>(null);
   protected readonly caseFact = signal<string | null>(null);
   protected readonly caseOption = signal<string | null>(null);
+  /** The loan term, offered beside the answers on the rate: its value is a range of years. */
+  protected readonly TERM = 'tenor_months';
+  protected readonly termFrom = signal('');
+  protected readonly termTo = signal('');
+  /** An existing column the new case narrows, by its index in the table's columns. */
+  protected readonly casePartner = signal<number | null>(null);
+  /** A question being bound to a fact; selected as soon as it arrives. */
+  protected readonly pendingQuestion = signal<string | null>(null);
+  protected readonly termFromAria = $localize`:@@spd.plan_table.term_from:From year`;
+  protected readonly termToAria = $localize`:@@spd.plan_table.term_to:To year`;
+  protected readonly togetherAria = $localize`:@@spd.plan_table.together_with:Together with (optional)`;
+  protected readonly nothingElse = $localize`:@@spd.plan_table.nothing_else:Nothing else`;
 
+  private readonly selectBound = effect(() => {
+    const code = this.pendingQuestion();
+    const fact = code === null ? undefined : this.facts().find((f) => f.question?.code === code);
+    if (fact === undefined) return;
+    untracked(() => {
+      this.caseFact.set(fact.key);
+      this.caseOption.set(null);
+      this.pendingQuestion.set(null);
+    });
+  });
+
+  private readonly everyoneElse = $localize`:@@spd.plan_table.everyone_else:Everyone else`;
   protected readonly blankNote = $localize`:@@spd.plan_table.blank_note:Blank — this table says nothing for that band, so each bank's own figure stands.`;
   // Visible labels, not placeholders — see the picker's own note in the template.
   protected readonly caseFactLabel = $localize`:@@spd.plan_table.pick_answer:Which answer`;
@@ -1136,11 +1400,6 @@ export class PlanRowsEditorComponent {
     return PLAN_SLOTS.filter((slot) => !t.slots.includes(slot));
   });
 
-  protected unstatedLabel(): string {
-    const names = this.unstatedSlots().map((slot) => this.headNameOf(slot));
-    const list = names.join(' · ');
-    return $localize`:@@spd.plan_table.unstated:Not stated here, so each bank's own figure stands: ${list}:tables:.`;
-  }
 
   private exceptionCount(): number {
     return this.caseGroups().reduce((n, g) => n + g.items.length, 0);
@@ -1152,9 +1411,35 @@ export class PlanRowsEditorComponent {
     const t = this.table();
     const out = new Map<PlanSlotKey, PlanSlotShape>();
     if (t === null) return out;
-    for (const slot of t.slots) out.set(slot, planSlotShapeOf(t, slot));
+    for (const slot of t.slots) {
+      const shape = planSlotShapeOf(t, slot);
+      // Asked for row by row: every case keeps its own column, so each down payment gets its
+      // own figure (a bank whose gap differs by row). Display only — the table is unchanged.
+      out.set(
+        slot,
+        shape.kind === 'simple' && shape.cases.length > 0 && this.rowByRow().has(slot)
+          ? {
+              kind: 'detailed',
+              columns: [shape.baseColumn, ...shape.cases.map((c) => c.columnIndex)],
+            }
+          : shape,
+      );
+    }
     return out;
   });
+
+  /** Is any exception still said as one +/- figure (so the +/- hint has something to explain)? */
+  protected anySimpleCase(): boolean {
+    return this.caseGroups().some((g) => g.simple);
+  }
+
+  /** The figures the operator asked to type row by row. */
+  protected readonly rowByRow = signal<ReadonlySet<PlanSlotKey>>(new Set());
+
+  protected typeRowByRow(slot: PlanSlotKey): void {
+    this.rowByRow.set(new Set([...this.rowByRow(), slot]));
+    this.tab.set('figures');
+  }
 
   /**
    * The columns actually drawn: one per STATED figure, except where a table's cases cannot
@@ -1177,7 +1462,16 @@ export class PlanRowsEditorComponent {
       const shape = this.shapes().get(slot);
       if (shape === undefined) continue;
       if (shape.kind === 'detailed') {
-        shape.columns.forEach((columnIndex, index) => {
+        // The "everyone else" column says nothing when no row states it and the exceptions
+        // carry every figure (ADIB's card: a rate per term and answer, none for "anyone"):
+        // a column of dashes is noise, so it is left off — typing one is an exception away.
+        const shown = shape.columns.filter(
+          (columnIndex) =>
+            shape.columns.length < 2 ||
+            !(t.columns[columnIndex]?.isBase ?? false) ||
+            t.rows.some((row) => (row.cells[columnIndex]?.value ?? '') !== ''),
+        );
+        shown.forEach((columnIndex, index) => {
           out.push({
             slot,
             columnIndex,
@@ -1299,15 +1593,21 @@ export class PlanRowsEditorComponent {
       }
       if (items.length > 0) {
         items.sort((a, b) => a.columnIndex - b.columnIndex);
-        out.push({ slot, name: this.headNameOf(slot), unit: this.unitOf(slot), items });
+        out.push({
+          slot,
+          name: this.headNameOf(slot),
+          unit: this.unitOf(slot),
+          items,
+          simple: shape.kind === 'simple',
+        });
       }
     }
     return out;
   });
 
   /** The tables a case can be added to: stated, and not already stating one per band. */
-  protected readonly variableSlots = computed<readonly PlanSlotKey[]>(() =>
-    (this.table()?.slots ?? []).filter((slot) => this.canVary(slot)),
+  protected readonly variableSlots = computed<readonly PlanSlotKey[]>(
+    () => this.table()?.slots ?? [],
   );
 
   // ─── LABELS ────────────────────────────────────────────────────────────────
@@ -1326,12 +1626,93 @@ export class PlanRowsEditorComponent {
         return $localize`:@@spd.plan_table.col_floor:Smallest loan`;
       case 'carInsuranceRateByFact':
         return $localize`:@@spd.plan_table.col_car_insurance:Insurance`;
+      case 'maxCarAgeAtEndYearsByFact':
+        return $localize`:@@spd.plan_table.col_car_age_end:Max car age when the loan ends`;
+      case 'interestFreeYearsByFact':
+        return $localize`:@@carPricing.fig.interestFree:Interest-free`;
+      case 'maxVehicleAgeYearsByFact':
+        return $localize`:@@carPricing.fig.oldestCar:Oldest car`;
     }
   }
 
+  /** The heading under a figure: its answers only, joined as the exception chips join them. */
+  protected caseHeadShort(column: CardColumn): string {
+    return this.caseHead(column)
+      .map((part) => part.answer)
+      .join(' · ');
+  }
+
+  /**
+   * A column's full name, for the cell's accessible name: the figure, and — on a figure that
+   * keeps a column per exception — which customers this column prices.
+   */
   protected headName(column: CardColumn): string {
-    if (column.kind !== 'case' || column.leads) return this.headNameOf(column.slot);
-    return this.extraLabel(column.slot, this.table()?.columns[column.columnIndex]?.extra ?? []);
+    const figure = this.headNameOf(column.slot);
+    if (column.kind !== 'case') return figure;
+    const who = this.caseHead(column)
+      .map((part) => (part.question === null ? part.answer : `${part.question}: ${part.answer}`))
+      .join(' · ');
+    return `${figure} — ${who}`;
+  }
+
+  // ─── THE TWO-ROW HEADING ───────────────────────────────────────────────────
+
+  /** The figures in table order, each with how many columns it keeps. */
+  protected readonly headGroups = computed<readonly HeadGroup[]>(() => {
+    const out: HeadGroup[] = [];
+    for (const column of this.cardColumns()) {
+      const last = out[out.length - 1];
+      if (last !== undefined && last.slot === column.slot) {
+        out[out.length - 1] = { ...last, span: last.span + 1 };
+      } else {
+        out.push({ slot: column.slot, name: this.headNameOf(column.slot), span: 1 });
+      }
+    }
+    return out;
+  });
+
+  /** `2` for every one-column heading once any figure needs a second row; `null` otherwise. */
+  protected readonly headRowspan = computed<2 | null>(() =>
+    this.headGroups().some((g) => g.span > 1) ? 2 : null,
+  );
+
+  private readonly groupEdges = computed<readonly (GroupEdge | null)[]>(() => {
+    const columns = this.cardColumns();
+    const spans = new Map(this.headGroups().map((g) => [g.slot, g.span] as const));
+    return columns.map((column, i) => {
+      if ((spans.get(column.slot) ?? 1) < 2) return null;
+      return {
+        start: columns[i - 1]?.slot !== column.slot,
+        end: columns[i + 1]?.slot !== column.slot,
+      };
+    });
+  });
+
+  /** `null` for a column that is its figure's only one — no group, no frame. */
+  protected groupEdge(columnIndex: number): GroupEdge | null {
+    return this.groupEdges()[columnIndex] ?? null;
+  }
+
+  /**
+   * What sits under the figure's name: the question and the answer, read off the stored keys
+   * like every other label here. The column with no answer on it is everyone the exceptions
+   * do not name.
+   */
+  protected caseHead(column: CardColumn): readonly CaseHeadPart[] {
+    const t = this.table();
+    const stored = t?.columns[column.columnIndex];
+    if (t === null || stored === undefined || stored.isBase) {
+      return [{ question: null, answer: this.everyoneElse }];
+    }
+    const axes = t.extraAxes[column.slot] ?? [];
+    const parts: CaseHeadPart[] = [];
+    stored.extra.forEach((code, index) => {
+      if (code === null) return;
+      const key = axes[index]?.factKey ?? '';
+      const question = this.facts().find((f) => f.key === key)?.label ?? null;
+      parts.push({ question, answer: this.optionLabel(key, code) });
+    });
+    return parts.length > 0 ? parts : [{ question: null, answer: this.everyoneElse }];
   }
 
   /**
@@ -1356,6 +1737,8 @@ export class PlanRowsEditorComponent {
         return $localize`:@@spd.plan_table.unit_months:mo`;
       case 'amountEGP':
         return null;
+      case 'years':
+        return $localize`:@@spd.plan_table.unit_years:yr`;
     }
   }
 
@@ -1375,6 +1758,8 @@ export class PlanRowsEditorComponent {
   }
 
   private optionLabel(factKey: string, code: string): string {
+    const range = decodeRange(code);
+    if (range !== null) return this.termLabel(range.fromInclusive, range.toExclusive);
     const fact = this.facts().find((f) => f.key === factKey);
     const option = fact?.question?.options.find((o) => o.code === code);
     if (option === undefined) return code;
@@ -1645,13 +2030,45 @@ export class PlanRowsEditorComponent {
    * case is one key, so the projection refuses such a table and the card would fall back to
    * the free-form editor the moment it was built.
    */
-  protected readonly caseFacts = computed<ReadonlyArray<{ key: string; label: string }>>(() =>
-    this.facts()
-      .filter(
-        (fact) => fact.question?.type === 'SINGLE_SELECT' || fact.question?.type === 'MULTI_SELECT',
-      )
-      .map((fact) => ({ key: fact.key, label: fact.label })),
+  protected readonly caseFacts = computed<ReadonlyArray<{ key: string; label: string }>>(() => {
+    const bound = this.facts().filter(
+      (fact) => fact.question?.type === 'SINGLE_SELECT' || fact.question?.type === 'MULTI_SELECT',
+    );
+    const boundCodes = new Set(bound.map((f) => f.question?.code));
+    return [
+      ...(this.caseSlot() === 'rateByFact'
+        ? [{ key: this.TERM, label: $localize`:@@spd.plan_table.term_case:Loan term` }]
+        : []),
+      ...bound.map((fact) => ({ key: fact.key, label: fact.label })),
+      ...this.moreQuestions()
+        .filter((q) => !boundCodes.has(q.code))
+        .map((q) => ({ key: 'q:' + q.code, label: q.label })),
+    ].sort((a, b) => (a.key === this.TERM ? -1 : b.key === this.TERM ? 1 : 0));
+  });
+
+  /** Columns the new case can narrow: the slot's own cases, named as the table names them. */
+  protected readonly partnerOptions = computed<ReadonlyArray<{ index: number; label: string }>>(
+    () => {
+      const slot = this.caseSlot();
+      if (slot === null) return [];
+      return (this.table()?.columns ?? []).flatMap((column, index) =>
+        column.slot === slot && !column.isBase
+          ? [{ index, label: this.extraLabel(slot, column.extra) }]
+          : [],
+      );
+    },
   );
+
+  /** "1–2 years", "3–5 years" — a range of months said as the bank's card says it. */
+  private termLabel(fromInclusive: string, toExclusive: string | null): string {
+    const from = Number(fromInclusive);
+    const fromYear = Math.floor((from - 1) / 12) + 1;
+    if (toExclusive === null) {
+      return $localize`:@@spd.plan_table.term_from_years:${fromYear}:from: years and longer`;
+    }
+    const toYear = Math.floor((Number(toExclusive) - 1) / 12);
+    return $localize`:@@spd.plan_table.term_years:${fromYear}:from:–${toYear}:to: years`;
+  }
 
   protected readonly caseOptions = computed<ReadonlyArray<{ code: string; label: string }>>(() => {
     const key = this.caseFact();
@@ -1668,22 +2085,54 @@ export class PlanRowsEditorComponent {
   });
 
   protected onCaseFact(key: string): void {
-    this.caseFact.set(key);
     this.caseOption.set(null);
+    if (key.startsWith('q:')) {
+      // A question no fact reads yet: the host binds it, and it is selected when it arrives.
+      this.caseFact.set(null);
+      this.pendingQuestion.set(key.slice(2));
+      this.bindQuestion.emit(key.slice(2));
+      return;
+    }
+    this.caseFact.set(key);
+  }
+
+  /** The term range typed, as whole years: from ≥ 1, to ≥ from. */
+  private termRange(): { from: number; to: number } | null {
+    const from = Number(this.termFrom());
+    const to = Number(this.termTo());
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) return null;
+    return { from, to };
+  }
+
+  /** Some cell stands empty — a table that cannot be saved, and no base for a new case. */
+  protected tableHasEmptyFigure(): boolean {
+    return planRowsErrorFor(this.grids()) !== null;
   }
 
   protected canAddCase(): boolean {
-    return this.caseSlot() !== null && this.caseFact() !== null && this.caseOption() !== null;
+    if (this.caseSlot() === null || this.caseFact() === null) return false;
+    return this.caseFact() === this.TERM ? this.termRange() !== null : this.caseOption() !== null;
   }
 
   protected onAddCase(): void {
     const t = this.table();
     const slot = this.caseSlot();
     const fact = this.caseFact();
-    const option = this.caseOption();
-    if (t === null || slot === null || fact === null || option === null) return;
-    this.emit(addPlanCase(this.grids(), t, slot, fact, option));
+    if (t === null || slot === null || fact === null) return;
+    let code = this.caseOption();
+    if (fact === this.TERM) {
+      // "1–2 years" is every term from the first month to the 24th: months 1 up to 25.
+      const range = this.termRange();
+      if (range === null) return;
+      code = encodeRange(String((range.from - 1) * 12 + 1), String(range.to * 12 + 1));
+    }
+    if (code === null) return;
+    this.emit(addPlanCase(this.grids(), t, slot, fact, code, this.casePartner() ?? undefined));
+    this.rowByRow.set(new Set([...this.rowByRow(), slot]));
     this.caseOption.set(null);
+    this.termFrom.set('');
+    this.termTo.set('');
+    this.casePartner.set(null);
   }
 
   // ─── VERBS ─────────────────────────────────────────────────────────────────
@@ -1705,10 +2154,32 @@ export class PlanRowsEditorComponent {
     this.emit(setPlanCaseDelta(this.grids(), t, slot, columnIndex, delta));
   }
 
+  /** Why the last edge typed was not applied — it left its place between its neighbours. */
+  protected readonly edgeNote = signal<string | null>(null);
+
   protected onEdge(rowIndex: number, raw: string): void {
     const t = this.table();
     if (t === null) return;
-    this.emit(setPlanBandEdge(this.grids(), t, rowIndex, raw));
+    const edge = Number(raw.trim());
+    const below = rowIndex > 0 ? Number(t.rows[rowIndex - 1]?.band.fromInclusive) : -1;
+    const above = Number(t.rows[rowIndex + 1]?.band.fromInclusive ?? Infinity);
+    // An edge at or past a neighbour's would swallow that band, or turn this one inside out —
+    // refused and said, rather than re-sorting the steps under the operator.
+    if (raw.trim() === '' || !Number.isFinite(edge) || edge < 0 || edge <= below || edge >= above) {
+      const lo = below;
+      this.edgeNote.set(
+        rowIndex === 0 && !Number.isFinite(above)
+          ? $localize`:@@spd.plan_table.edge_only:A step's start must be 0% or more. It was put back.`
+          : rowIndex === 0
+            ? $localize`:@@spd.plan_table.edge_first:The first step's start must be 0% or more and less than ${above}:hi:%. It was put back.`
+            : Number.isFinite(above)
+              ? $localize`:@@spd.plan_table.edge_between:A step's start must be more than ${lo}:lo:% and less than ${above}:hi:%. It was put back.`
+              : $localize`:@@spd.plan_table.edge_above:The last step's start must be more than ${lo}:lo:%. It was put back.`,
+      );
+      return;
+    }
+    this.edgeNote.set(null);
+    this.emit(setPlanBandEdge(this.grids(), t, rowIndex, raw.trim()));
   }
 
   protected onSplit(rowIndex: number, columnIndex: number): void {
@@ -1732,6 +2203,10 @@ export class PlanRowsEditorComponent {
     const last = rows[rows.length - 1];
     if (last === undefined || last.band.toExclusive !== null) return false;
     return n > Number(last.band.fromInclusive);
+  }
+
+  protected onAddSlot(slot: PlanSlotKey): void {
+    this.emit(addPlanSlot(this.grids(), this.table(), slot, this.startFigures()[slot] ?? ''));
   }
 
   protected onAddBand(): void {

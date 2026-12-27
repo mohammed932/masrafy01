@@ -16,6 +16,8 @@ export class MobileBankProgramResponseDto {
   displayMinMonths!: number;
   displayMaxMonths!: number;
   requiredDocuments!: string[];
+  /** v37.6.0 — documents the bank accepts but does not insist on. */
+  optionalDocuments!: string[];
   adminFeeDisplay!: string;
   lifeInsuranceMandatory!: boolean;
   stampDutyDisplay!: string;

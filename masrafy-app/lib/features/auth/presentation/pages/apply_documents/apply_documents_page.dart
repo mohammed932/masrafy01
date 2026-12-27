@@ -40,7 +40,7 @@ class _ApplyDocumentsView extends StatelessWidget {
     final subtitle = l.apply_docs_subtitle;
 
     return Scaffold(
-      backgroundColor: colors.bg.container,
+      backgroundColor: colors.bg.layout,
       body: BlocConsumer<ApplyDocumentsCubit, ApplyDocumentsState>(
         listenWhen: (p, c) => p.error != c.error && c.error != null,
         listener: (ctx, state) {
@@ -73,31 +73,21 @@ class _ApplyDocumentsView extends StatelessWidget {
                 ),
               ),
               SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: Offset(0, -28.h),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.bg.container,
-                      borderRadius: BorderRadiusDirectional.only(
-                        topStart: Radius.circular(28.r),
-                        topEnd: Radius.circular(28.r),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                          24.w, 40.h, 24.w, 30.h),
-                      child: state.isLoadingStatus
-                          ? const _ApplyDocumentsShimmer()
-                          : state.isStatusError
-                              ? Padding(
-                                  padding: EdgeInsets.only(top: 40.h),
-                                  child: MasrafyFetchErrorState(
-                                    onRetry: cubit.load,
-                                  ),
-                                )
-                              : _ApplyDocumentsForm(state: state, cubit: cubit),
-                    ),
+                child: Container(
+                  width: double.infinity,
+                  color: colors.bg.layout,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 30.h),
+                    child: state.isLoadingStatus
+                        ? const _ApplyDocumentsShimmer()
+                        : state.isStatusError
+                            ? Padding(
+                                padding: EdgeInsets.only(top: 40.h),
+                                child: MasrafyFetchErrorState(
+                                  onRetry: cubit.load,
+                                ),
+                              )
+                            : _ApplyDocumentsForm(state: state, cubit: cubit),
                   ),
                 ),
               ),

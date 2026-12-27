@@ -110,13 +110,49 @@ export interface TemplateColumn {
   fact: string;
   branches: string[];
   branchOn?: 'answer' | 'parentClass';
+  /**
+   * The product's OWN groups (v36.1.0): one per branch, in branch order, named here. Each
+   * answer is filed under one of them for this product only (`surrogate_product_parent_key`),
+   * so the column is read by `parentClass` exactly like a shared class, and the names travel
+   * to every screen on the compiled step (`branchLabels`). Absent: the branches are answers,
+   * or classes of a shared list.
+   */
+  groups?: TemplateGroup[];
+  /** The Manage values list the column's answers are read from (v37.0.0); see the mechanism's. */
+  listType?: string;
+  /**
+   * Answers read through a list that is not the question's own (v37.0.0): each answer code
+   * mapped to a value of `listType`, amounts set per list value or per group of values. Kept
+   * so the screens can show and edit the mapping; the engine reads the groups and the
+   * product's own placements (the mapping composed), never these.
+   */
+  valueMap?: Record<string, string>;
+  /** Per group of list values only: list value code → group key. */
+  valueGroups?: Record<string, string>;
+  mappedAs?: 'value' | 'group';
 }
+
+/** One of a product's own groups. `key` is a slot id fragment, so it never changes on a rename. */
+export interface TemplateGroup {
+  key: string;
+  labelEn: string;
+  labelAr: string;
+}
+
+const GROUP_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
 type MechanismShape =
   /** A table keyed by what the applicant picked — a grade, a rank, a unit type. */
   | { kind: 'choiceTable'; fact: string }
-  /** A table keyed by the CLASS the picked value is filed under, not the value itself. */
-  | { kind: 'classTable'; fact: string }
+  /**
+   * A table keyed by the CLASS the picked value is filed under, not the value itself.
+   *
+   * `groups` (v37.0.0): the product's OWN groups, named here — one row each. Each answer is
+   * filed under one of them for this product only (`surrogate_product_parent_key`), so the
+   * engine reads it exactly like a shared class; the names travel on the compiled step
+   * (`rowLabels`). Absent: the rows are the classes of the shared list.
+   */
+  | { kind: 'classTable'; fact: string; groups?: TemplateGroup[] }
   /** A table of ranges over a number the applicant states — years, an amount bracket. */
   | { kind: 'numberBand'; fact: string }
   /** A percentage of a number the applicant states. */
@@ -151,7 +187,33 @@ type MechanismShape =
  * would (`<head>__<branch>`, `<head>_pick`), so moving a column from the product onto its one
  * way that needs it is not a rename either.
  */
-export type TemplateMechanism = MechanismShape & { column?: TemplateColumn };
+export type TemplateMechanism = MechanismShape & {
+  column?: TemplateColumn;
+  /**
+   * The ready method this way is LINKED to (v37.0.0, `method_template.key`). Saving that
+   * method rewrites this way and its figures on every product linked to it. The compiler
+   * never reads it: a quote prices the way stored here, linked or not.
+   */
+  methodKey?: string;
+  /**
+   * The Manage values list this way's answers are read from (v37.0.0), when the operator
+   * picked one: its values are the rows (per answer) or what is filed into groups (per
+   * group). The engine never reads it — an answer finds its row or group by its CODE — so it
+   * only decides which list's rows a product's groups are filed by. Absent = the list the
+   * question's answers match, found by coverage.
+   */
+  listType?: string;
+  /**
+   * Answers read through a list that is not the question's own (v37.0.0): each answer code
+   * mapped to a value of `listType`, amounts set per list value or per group of values. Kept
+   * so the screens can show and edit the mapping; the engine reads the groups and the
+   * product's own placements (the mapping composed), never these.
+   */
+  valueMap?: Record<string, string>;
+  /** Per group of list values only: list value code → group key. */
+  valueGroups?: Record<string, string>;
+  mappedAs?: 'value' | 'group';
+};
 
 /**
  * What an adjustment acts on.
@@ -509,6 +571,11 @@ export const TEMPLATE_INVALID_REASONS = [
   'unknown_share_kind',
   'unknown_adjustment_scope',
   'second_column_branch_on_invalid',
+  'second_column_groups_invalid',
+  'list_type_invalid',
+  'value_map_invalid',
+  'class_groups_invalid',
+  'method_key_invalid',
   'condition_id_invalid',
   'condition_duplicate_id',
   'unknown_condition_test',
@@ -693,15 +760,92 @@ function columnProblem(column: TemplateColumn): TemplateViolation | undefined {
   ) {
     return { reason: 'second_column_branch_on_invalid', detail: String(column.branchOn) };
   }
+  if (column.groups !== undefined) {
+    // Own groups are classes: one per branch, same order, each with a key a slot id can hold
+    // and a name in both languages.
+    const groups = column.groups;
+    const bad =
+      column.branchOn !== 'parentClass' ||
+      !Array.isArray(groups) ||
+      groups.length !== column.branches.length ||
+      groups.some(
+        (g, i) =>
+          g.key !== column.branches[i] ||
+          !GROUP_KEY.test(g.key) ||
+          typeof g.labelEn !== 'string' ||
+          typeof g.labelAr !== 'string' ||
+          g.labelEn.trim() === '' ||
+          g.labelAr.trim() === '' ||
+          g.labelEn.length > 80 ||
+          g.labelAr.length > 80,
+      );
+    if (bad) return { reason: 'second_column_groups_invalid' };
+  }
   return undefined;
+}
+
+const LIST_TYPE = /^[a-zA-Z0-9_-]{1,48}$/;
+
+function validListType(value: unknown): boolean {
+  return value === undefined || (typeof value === 'string' && LIST_TYPE.test(value));
+}
+
+function stringMap(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const entries = Object.entries(value as Record<string, unknown>);
+  return (
+    entries.length <= 2000 &&
+    entries.every(([k, v]) => k.length > 0 && k.length <= 64 && typeof v === 'string' && v.length <= 64)
+  );
+}
+
+function validMapping(m: {
+  valueMap?: unknown;
+  valueGroups?: unknown;
+  mappedAs?: unknown;
+}): boolean {
+  if (m.mappedAs !== undefined && m.mappedAs !== 'value' && m.mappedAs !== 'group') return false;
+  return stringMap(m.valueMap) && stringMap(m.valueGroups);
 }
 
 function validateMechanism(mechanism: TemplateMechanism): TemplateViolation | undefined {
   if (!(TEMPLATE_MECHANISMS as readonly string[]).includes(mechanism.kind)) {
     return { reason: 'unknown_mechanism', detail: String(mechanism.kind) };
   }
+  if (
+    mechanism.methodKey !== undefined &&
+    (typeof mechanism.methodKey !== 'string' || !/^[a-z0-9_]{1,64}$/.test(mechanism.methodKey))
+  ) {
+    return { reason: 'method_key_invalid' };
+  }
+  if (!validListType(mechanism.listType) || !validListType(mechanism.column?.listType)) {
+    return { reason: 'list_type_invalid' };
+  }
+  if (!validMapping(mechanism) || (mechanism.column && !validMapping(mechanism.column))) {
+    return { reason: 'value_map_invalid' };
+  }
   if (mechanism.kind === 'flatAmount') return undefined;
   if (!mechanism.fact) return { reason: 'mechanism_needs_fact', detail: mechanism.kind };
+  if (mechanism.kind === 'classTable' && mechanism.groups !== undefined) {
+    // Own groups: at least one, unique keys a figure row can be filed under, both names.
+    const groups = mechanism.groups;
+    const bad =
+      !Array.isArray(groups) ||
+      groups.length === 0 ||
+      new Set(groups.map((g) => g.key)).size !== groups.length ||
+      groups.some(
+        (g) =>
+          !GROUP_KEY.test(g.key) ||
+          typeof g.labelEn !== 'string' ||
+          typeof g.labelAr !== 'string' ||
+          g.labelEn.trim() === '' ||
+          g.labelAr.trim() === '' ||
+          g.labelEn.length > 80 ||
+          g.labelAr.length > 80,
+      );
+    if (bad) return { reason: 'class_groups_invalid' };
+  }
   return undefined;
 }
 
@@ -896,6 +1040,18 @@ function emitMechanism(
     // Absent means the branches are answers, which is what every stored template meant, so
     // omitting the field rather than writing `'answer'` keeps those recompiling byte-identically.
     ...(column.branchOn === 'parentClass' ? { branchOn: 'parentClass' as const } : {}),
+    // A product's own groups name their columns here, so every screen that draws the figures
+    // (the product page, a bank's wizard) reads the same words.
+    ...(column.groups !== undefined
+      ? {
+          branchLabels: Object.fromEntries(
+            column.groups.map((g) => [
+              g.key,
+              { labelEn: g.labelEn.trim(), labelAr: g.labelAr.trim() },
+            ]),
+          ),
+        }
+      : {}),
   });
   return pickId;
 }
@@ -906,7 +1062,23 @@ function mechanismStep(mechanism: TemplateMechanism, id: string): RuleStep {
     case 'choiceTable':
       return { id, op: 'factChoiceTable', fact: mechanism.fact };
     case 'classTable':
-      return { id, op: 'factParentTable', fact: mechanism.fact };
+      return {
+        id,
+        op: 'factParentTable',
+        fact: mechanism.fact,
+        // The product's own groups name the rows here, so every screen that draws the figures
+        // reads the same words. The engine never reads it: the row is the answer's group key.
+        ...(mechanism.groups !== undefined
+          ? {
+              rowLabels: Object.fromEntries(
+                mechanism.groups.map((g) => [
+                  g.key,
+                  { labelEn: g.labelEn.trim(), labelAr: g.labelAr.trim() },
+                ]),
+              ),
+            }
+          : {}),
+      };
     case 'numberBand':
       return { id, op: 'bandTable', of: { step: sourceSlot(mechanism.fact) } };
     case 'shareOf':

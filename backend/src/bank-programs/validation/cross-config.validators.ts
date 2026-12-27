@@ -34,7 +34,7 @@ export async function validateAgainstRegistry(
 
   // Top-level
   checks.push({ enumerationType: 'product_category', key: dto.productCategory });
-  for (const d of dto.requiredDocuments ?? []) {
+  for (const d of [...(dto.requiredDocuments ?? []), ...(dto.optionalDocuments ?? [])]) {
     checks.push({ enumerationType: 'required_document', key: d });
   }
 

@@ -64,6 +64,10 @@ class ApiStrings {
   static String documentConfirmUpload(String applicationId, String documentId) =>
       '/api/v1/applications/$applicationId/documents/$documentId/confirm-upload';
 
+  // --- Business loan form (v37.11.0) ---
+  static const String businessLeadForm = '/api/v1/business-leads/form';
+  static const String businessLeads = '/api/v1/business-leads';
+
   // --- Support ---
   static const String supportContact = '/api/v1/support/contact';
   static const String supportRequests = '/api/v1/support/requests';

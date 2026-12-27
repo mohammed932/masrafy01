@@ -70,16 +70,45 @@ export const APP_ROUTES: Routes = [
       import('./features/applications/applications.routes').then((m) => m.APPLICATIONS_ROUTES),
   },
   {
+    // Business leads (v37.11.0): the companies that sent the app's business loan form.
+    path: 'business-leads',
+    canActivate: [authGuardFn],
+    canMatch: [mcpGuardFn, roleGuardFn(['super_admin', 'sales_manager', 'sales_agent', 'analyst'])],
+    loadComponent: () =>
+      import('./features/business-leads/business-leads.page').then(
+        (m) => m.BusinessLeadsPageComponent,
+      ),
+  },
+  {
     path: 'banks',
     canActivate: [authGuardFn],
     canMatch: [mcpGuardFn, roleGuardFn(['super_admin', 'sales_manager', 'sales_agent', 'analyst'])],
     loadChildren: () => import('./features/banks/banks.routes').then((m) => m.BANKS_ROUTES),
   },
   {
+    // The car list (v36.4.0): country → brand → model, the answers of three questions.
+    path: 'car-list',
+    canActivate: [authGuardFn],
+    canMatch: [mcpGuardFn, roleGuardFn(['super_admin'])],
+    loadComponent: () => import('./features/car-list/car-list.page').then((m) => m.CarListPage),
+  },
+  {
     path: 'lookups',
     canActivate: [authGuardFn],
     canMatch: [mcpGuardFn, roleGuardFn(['super_admin'])],
     loadChildren: () => import('./features/lookups/lookups.routes').then((m) => m.LOOKUPS_ROUTES),
+  },
+  // The address it had before it was named (v37.0.0).
+  { path: 'ready-methods', redirectTo: 'surrogate-methods' },
+  { path: 'ready-methods/:key', redirectTo: 'surrogate-methods/:key' },
+  {
+    // Surrogate methods (v37.0.0) — the ways a product's amount can be worked out, picked on a
+    // product's Amount step and copied into it.
+    path: 'surrogate-methods',
+    canActivate: [authGuardFn],
+    canMatch: [mcpGuardFn, roleGuardFn(['super_admin'])],
+    loadChildren: () =>
+      import('./features/ready-methods/ready-methods.routes').then((m) => m.READY_METHODS_ROUTES),
   },
   {
     // Program catalog — CRUD for predefined loan program names (program_name enum).
@@ -99,6 +128,15 @@ export const APP_ROUTES: Routes = [
     canMatch: [mcpGuardFn, roleGuardFn(['super_admin', 'sales_manager'])],
     loadChildren: () =>
       import('./features/questionnaire/questionnaire.routes').then((m) => m.QUESTIONNAIRE_ROUTES),
+  },
+  {
+    // Feature 013 — the Loan Engine: one question's effects per bank program, and each
+    // program's eligibility conditions. Writes are super_admin; sales_manager reads.
+    path: 'loan-engine',
+    canActivate: [authGuardFn],
+    canMatch: [mcpGuardFn, roleGuardFn(['super_admin', 'sales_manager'])],
+    loadComponent: () =>
+      import('./features/loan-engine/loan-engine.page').then((m) => m.LoanEnginePageComponent),
   },
   {
     // Admin matching simulator — full pricing engine, read-only.

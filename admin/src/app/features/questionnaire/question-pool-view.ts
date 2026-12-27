@@ -165,6 +165,34 @@ export function outlineLabels(tree: PoolTree): Map<string, string> {
   return labels;
 }
 
+/**
+ * A question with this many follow-ups or more, at every depth, is an ACCORDION in the library
+ * (operator, 2026-12-14: "make questions rows accordion if have many nested rows"): its
+ * follow-ups start folded behind one toggle that says how many there are. A question with fewer
+ * keeps them open and has no toggle — one or two rows are cheaper to read than a control to open.
+ */
+export const FOLD_FOLLOW_UPS_AT = 3;
+
+/** How many follow-ups hang under each question, at every depth. None → no entry. */
+export function followUpTotals(tree: PoolTree): Map<string, number> {
+  const totals = new Map<string, number>();
+  const count = (id: string): number => {
+    let n = 0;
+    for (const c of tree.children.get(id) ?? []) n += 1 + count(c.id);
+    if (n > 0) totals.set(id, n);
+    return n;
+  };
+  tree.roots.forEach((q) => count(q.id));
+  return totals;
+}
+
+/** The questions `id` hangs under, nearest first; empty at the top level. */
+export function ancestorIdsOf(tree: PoolTree, id: string): string[] {
+  const out: string[] = [];
+  for (let p = tree.parentOf.get(id); p !== undefined; p = tree.parentOf.get(p)) out.push(p);
+  return out;
+}
+
 /** The top-level question `id` hangs under (itself, at the top level). */
 export function rootIdOf(tree: PoolTree, id: string): string {
   let current = id;

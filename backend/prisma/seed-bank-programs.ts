@@ -36,6 +36,7 @@
  * DEV DATA: figures are plausible Egyptian-market placeholders, not contracted
  * terms.
  */
+import { CAR_PRICING_DEMO as CAR_PRICING_DEMO_GRIDS } from '../src/bank-programs/demo-figures/car-card-grids';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import {
@@ -63,6 +64,19 @@ interface CategorySkeleton {
   acceptedEmploymentTypes: string[];
   acceptedTransferTypes: string[];
   minMonthsInJob: number;
+}
+
+/**
+ * v37.1.0 — the matrix still names the two old car names (their figures and program codes are
+ * keyed on them); the programs file under Car Loan and keep the kind as `carCondition`.
+ */
+const CAR_KIND_BY_OLD_NAME: Readonly<Record<string, 'new' | 'used'>> = { new_car: 'new', used_car: 'used' };
+function nameKeyOf(catalogKey: string): string {
+  return CAR_KIND_BY_OLD_NAME[catalogKey] !== undefined ? 'car_loan' : catalogKey;
+}
+function carConditionOf(catalogKey: string, category: string): { carCondition?: string } {
+  if (category !== 'car') return {};
+  return { carCondition: CAR_KIND_BY_OLD_NAME[catalogKey] ?? 'any' };
 }
 
 function skeletonFor(catalogKey: string, category: string): CategorySkeleton {
@@ -214,7 +228,8 @@ function compose(args: {
     bankId,
     friendlyName: labelEn,
     friendlyNameAr: labelAr,
-    programNameKey: offering.catalogKey,
+    programNameKey: nameKeyOf(offering.catalogKey),
+    ...carConditionOf(offering.catalogKey, offering.category),
     programType: skeleton.programType,
     productCategory: offering.category,
     active: true,
@@ -224,7 +239,11 @@ function compose(args: {
     operatorTips: [...(delta.operatorTips ?? [])],
     requiredDocuments,
     tenor: { minMonths, maxMonths },
-    loanLimits: { minAmountEGP: minAmount, maxAmountEGP: maxAmount },
+    loanLimits: {
+      minAmountEGP: minAmount,
+      maxAmountEGP: maxAmount,
+      ...(egpBase?.ltvCeilingPercent ? { ltvCeilingPercent: egpBase.ltvCeilingPercent } : {}),
+    },
     pricing,
     eligibility: {
       acceptedEmploymentTypes: skeleton.acceptedEmploymentTypes,
@@ -233,6 +252,7 @@ function compose(args: {
       minMonthlyIncomeEGP: minIncome,
       minMonthsInJob: skeleton.minMonthsInJob,
       dbrCapPercent: clampPercent(el.dbrCapPercent ?? '50.0000', delta.dbrCapDeltaPercent),
+      ...(el.installmentCapPercent ? { installmentCapPercent: el.installmentCapPercent } : {}),
       ...(el.dbrBands ? { dbrBands: el.dbrBands } : {}),
       skipDbrCheck: el.skipDbrCheck ?? false,
       acceptedTransferTypes: skeleton.acceptedTransferTypes,
@@ -276,7 +296,7 @@ function compose(args: {
     bankId,
     friendlyName: labelEn,
     friendlyNameAr: labelAr,
-    programNameKey: offering.catalogKey,
+    programNameKey: nameKeyOf(offering.catalogKey),
     productCategory: offering.category,
     data,
   };
@@ -342,7 +362,8 @@ export async function seedBankPrograms(actorStaffId?: string): Promise<void> {
     }
 
     for (const offering of offerings) {
-      const member = memberByKey.get(offering.catalogKey);
+      // The name the program files under (v37.1.0: the two old car names → Car Loan).
+      const member = memberByKey.get(nameKeyOf(offering.catalogKey));
       if (!member) {
         problems.push(`program_name '${offering.catalogKey}' not in the catalog — skipped`);
         continue;
@@ -400,6 +421,76 @@ export async function seedBankPrograms(actorStaffId?: string): Promise<void> {
   console.log(
     `[seed-bank-programs] ${created} created, ${updated} updated, ${skipped} left untouched.`,
   );
+  await seedCarPricingDemo();
+}
+
+/**
+ * A demo car program on the car pricing card (v37.0.0), so a fresh machine shows how a car loan
+ * is priced: Bank NXT's "New Car", its other figures copied from the bank's used-car program,
+ * rates by down payment, a brand rate, an electric and a European term and interest-free years
+ * on the top band (no oldest car: that is a used-car figure). Created once; after that it is the operator's.
+ */
+const CAR_PRICING_DEMO = {
+  programCode: 'NXT-CAR-NEW_CAR',
+  copyFrom: 'NXT-CAR-USED_CAR',
+  programNameKey: 'car_loan',
+  carCondition: 'new',
+  friendlyName: 'Car pricing demo',
+  friendlyNameAr: 'عرض تسعير السيارات',
+  maxMonths: 96,
+} as const;
+
+async function seedCarPricingDemo(): Promise<void> {
+  const demo = CAR_PRICING_DEMO;
+  if (await prisma.bankProgram.findUnique({ where: { programCode: demo.programCode }, select: { id: true } })) {
+    return;
+  }
+  const source = await prisma.bankProgram.findUnique({ where: { programCode: demo.copyFrom } });
+  if (source === null) {
+    console.warn(`[seed-bank-programs] ! ${demo.copyFrom} is not seeded — no ${demo.programCode} demo.`);
+    return;
+  }
+  const actor = (await resolveSeedActor()) ?? 'seed-system';
+  const json = (v: Prisma.JsonValue) => v as Prisma.InputJsonValue;
+  await prisma.bankProgram.create({
+    data: {
+      programCode: demo.programCode,
+      bankName: source.bankName,
+      bankId: source.bankId,
+      friendlyName: demo.friendlyName,
+      friendlyNameAr: demo.friendlyNameAr,
+      programNameKey: demo.programNameKey,
+      programType: source.programType,
+      productCategory: source.productCategory,
+      active: true,
+      isShariaCompliant: source.isShariaCompliant,
+      requiredDocuments: source.requiredDocuments,
+      operatorTips: [],
+      tenor: {
+        ...(source.tenor as Record<string, unknown>),
+        maxMonths: demo.maxMonths,
+        maxMonthsByFact: CAR_PRICING_DEMO_GRIDS.maxMonthsByFact,
+      } as unknown as Prisma.InputJsonValue,
+      loanLimits: json(source.loanLimits),
+      pricing: {
+        ...(source.pricing as Record<string, unknown>),
+        rateByFact: CAR_PRICING_DEMO_GRIDS.rateByFact,
+        interestFreeYearsByFact: CAR_PRICING_DEMO_GRIDS.interestFreeYearsByFact,
+      } as unknown as Prisma.InputJsonValue,
+      eligibility: json(source.eligibility),
+      ...(source.performanceCriteria !== null
+        ? { performanceCriteria: json(source.performanceCriteria) }
+        : {}),
+      incomeAssumption: json(source.incomeAssumption),
+      fees: json(source.fees),
+      plansSource: 'own',
+      carCondition: demo.carCondition,
+      cases: [],
+      createdBy: actor,
+      updatedBy: actor,
+    },
+  });
+  console.log(`[seed-bank-programs] demo ${demo.programCode} (Car pricing demo) created.`);
 }
 
 async function resolveSeedActor(): Promise<string | null> {

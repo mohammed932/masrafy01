@@ -111,6 +111,7 @@ class OfferEntity extends Equatable {
     required this.requestedTenorMonths,
     required this.effectiveTenorMonths,
     required this.requiredDocuments,
+    this.optionalDocuments = const [],
     required this.matchReasons,
     this.feesBreakdown,
     this.maxLoanAvailableEGP,
@@ -120,6 +121,12 @@ class OfferEntity extends Equatable {
     this.vehicleMaxTenorMonths,
     this.dbrPercent,
     this.dbrCapPercent,
+    this.ltvCeilingPercent,
+    this.installmentPercent,
+    this.installmentCapPercent,
+    this.assetPriceEGP,
+    this.recognisedIncomeEGP,
+    this.existingObligationsEGP,
     this.isSaved = false,
   });
 
@@ -136,6 +143,9 @@ class OfferEntity extends Equatable {
   final int requestedTenorMonths;
   final int effectiveTenorMonths;
   final List<String> requiredDocuments;
+
+  /// v37.6.0 — documents the bank takes but does not insist on.
+  final List<String> optionalDocuments;
   final List<String> matchReasons;
   final Map<String, dynamic>? feesBreakdown;
 
@@ -168,6 +178,23 @@ class OfferEntity extends Equatable {
   /// it was measured against.
   final double? dbrPercent;
   final double? dbrCapPercent;
+
+  /// v37.10.0 — the most this bank finances, as a share of the car's price or
+  /// the unit's value. Null where the bank states no such share.
+  final double? ltvCeilingPercent;
+
+  /// v37.10.0 — THIS loan's installment as a share of income, and the bank's
+  /// limit on it (a mortgage's 40%). The cap is null where none is stated.
+  final double? installmentPercent;
+  final double? installmentCapPercent;
+
+  /// v37.10.1 — the price of what the bank finances (the unit's value on a
+  /// mortgage), the monthly income [dbrPercent] and [installmentPercent] were
+  /// measured on, and the instalments the applicant already pays. Null on
+  /// offers written before the fields existed.
+  final double? assetPriceEGP;
+  final double? recognisedIncomeEGP;
+  final double? existingObligationsEGP;
 
   /// True when the authenticated customer has already saved this offer.
   final bool isSaved;
@@ -202,6 +229,7 @@ class OfferEntity extends Equatable {
         requestedTenorMonths,
         effectiveTenorMonths,
         requiredDocuments,
+        optionalDocuments,
         matchReasons,
         feesBreakdown,
         maxLoanAvailableEGP,
@@ -211,6 +239,12 @@ class OfferEntity extends Equatable {
         vehicleMaxTenorMonths,
         dbrPercent,
         dbrCapPercent,
+        ltvCeilingPercent,
+        installmentPercent,
+        installmentCapPercent,
+        assetPriceEGP,
+        recognisedIncomeEGP,
+        existingObligationsEGP,
         isSaved,
       ];
 }

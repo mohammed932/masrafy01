@@ -131,7 +131,7 @@ class _StepHeader extends StatelessWidget {
       circleContent = Icon(
         Icons.check,
         size: 12.r,
-        color: colors.primary.main,
+        color: colors.primary.text,
       );
       labelColor = colors.text.heading;
     } else if (isActive) {

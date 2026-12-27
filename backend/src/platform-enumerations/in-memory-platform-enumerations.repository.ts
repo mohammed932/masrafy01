@@ -150,6 +150,18 @@ export class InMemoryPlatformEnumerationsRepository
     return null;
   }
 
+  async productParentKeyMaps(): Promise<Map<string, Record<string, string>>> {
+    return new Map();
+  }
+
+  async productParentKeys(): Promise<Record<string, string>> {
+    return {};
+  }
+
+  async setProductParentKeys(): Promise<number> {
+    throw new Error('setProductParentKeys: not supported by the in-memory repository');
+  }
+
   async questionOrder(): Promise<readonly string[]> {
     return [];
   }
@@ -191,6 +203,15 @@ export class InMemoryPlatformEnumerationsRepository
 
   /** Read-only stub, exactly as the rule write above. */
   async setSurrogateProductCapDefaults(): Promise<never> {
+    throw new Error('in-memory enumeration registry is read-only');
+  }
+
+  /** Read-only stub, exactly as the cap-defaults write above. */
+  async setSurrogateProductDbrDefaults(): Promise<never> {
+    throw new Error('in-memory enumeration registry is read-only');
+  }
+
+  async setProgramNameDbrDefaults(): Promise<never> {
     throw new Error('in-memory enumeration registry is read-only');
   }
 
@@ -422,7 +443,20 @@ export class InMemoryPlatformEnumerationsRepository
     this.add('company_type', 'public_bank', 'بنك حكومي', 'Public Bank');
 
     // required documents
-    this.add('required_document', 'national_id', 'بطاقة الرقم القومي', 'National ID');
+    // The National ID is its two sides only — mirrors `20260602120100_seed_national_id_doc_types`
+    // and `20261222100000_national_id_front_back_only`, which deleted the single `national_id`.
+    this.add(
+      'required_document',
+      'NATIONAL_ID_FRONT',
+      'بطاقة الرقم القومي - الوجه الأمامي',
+      'National ID - Front',
+    );
+    this.add(
+      'required_document',
+      'NATIONAL_ID_BACK',
+      'بطاقة الرقم القومي - الوجه الخلفي',
+      'National ID - Back',
+    );
     this.add('required_document', 'salary_certificate', 'شهادة راتب', 'Salary Certificate');
     this.add('required_document', 'hr_letter', 'خطاب موارد بشرية', 'HR Letter');
     this.add('required_document', 'bank_statement', 'كشف حساب بنكي', 'Bank Statement');

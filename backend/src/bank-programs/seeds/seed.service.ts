@@ -81,6 +81,7 @@ export class SeedService {
             operatorNotes: dto.operatorNotes,
             operatorTips: dto.operatorTips,
             requiredDocuments: dto.requiredDocuments,
+            optionalDocuments: dto.optionalDocuments,
             tenor: dto.tenor,
             loanLimits: dto.loanLimits,
             pricing: dto.pricing,

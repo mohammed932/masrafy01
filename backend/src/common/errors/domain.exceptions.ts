@@ -260,6 +260,24 @@ export class ProgramNameHasOwnRuleException extends DomainException {
   }
 }
 
+export class MethodTemplateNotFoundException extends DomainException {
+  constructor(meta: { key: string }) {
+    super(ERROR_CODES.METHOD_TEMPLATE_NOT_FOUND, meta);
+  }
+}
+
+export class MethodTemplateInUseException extends DomainException {
+  constructor(meta: { products: string; count: number }) {
+    super(ERROR_CODES.METHOD_TEMPLATE_IN_USE, meta);
+  }
+}
+
+export class MethodTemplateNameTakenException extends DomainException {
+  constructor(meta: { labelEn: string }) {
+    super(ERROR_CODES.METHOD_TEMPLATE_NAME_TAKEN, meta);
+  }
+}
+
 export class SurrogateProductNotFoundException extends DomainException {
   constructor(meta: { key: string; activeKeys: readonly string[] }) {
     super(ERROR_CODES.SURROGATE_PRODUCT_NOT_FOUND, meta);
@@ -498,6 +516,52 @@ export class SurrogateFactKeyTakenException extends DomainException {
   }
 }
 
+/** Feature 012 — the question already answers a calculation figure. */
+export class QuestionFactAlreadyLinkedException extends DomainException {
+  constructor(meta: { questionCode: string; factKey: string }) {
+    super(ERROR_CODES.QUESTION_FACT_ALREADY_LINKED, meta);
+  }
+}
+
+/** Feature 013 — a Loan Engine rule cannot be written as stated (see the error code). */
+export type LoanEngineRuleProblem =
+  | 'both_edges'
+  | 'empty_band'
+  | 'unknown_option'
+  | 'engine_input'
+  | 'shape'
+  | 'read_only_surface'
+  | 'not_linked';
+
+export class LoanEngineRuleInvalidException extends DomainException {
+  constructor(meta: {
+    programCode: string;
+    effect: string;
+    problem: LoanEngineRuleProblem;
+    row?: number;
+    questionCode?: string;
+  }) {
+    super(ERROR_CODES.LOAN_ENGINE_RULE_INVALID, meta);
+  }
+}
+
+/**
+ * Feature 012 — the figure is read in a shape this question's answer cannot give: a number
+ * read and a non-NUMERIC question, an option read and a question with no options, a figure
+ * read both ways (`expected: 'unknown'`), or table keys no option matches (`unknownKeys`).
+ */
+export class SurrogateFactShapeMismatchException extends DomainException {
+  constructor(meta: {
+    factKey: string;
+    questionCode: string;
+    expected: 'number' | 'choice' | 'unknown';
+    questionType: string;
+    unknownKeys: string[];
+  }) {
+    super(ERROR_CODES.SURROGATE_FACT_SHAPE_MISMATCH, meta);
+  }
+}
+
 /**
  * The key a tick would mint belongs to a fact the platform computes for itself — a derived
  * per-bank axis, or `i_score`. A row under one would read as configured and carry nothing.
@@ -563,6 +627,8 @@ export class EnumerationInUseException extends DomainException {
     /** Total across every surface — what the operator-facing message renders. */
     references: number;
     usedBy: Array<{ source: string; count: number }>;
+    /** What reads it, by code — the bank programmes a car-list level delete names (v37.7.0). */
+    refs?: readonly string[];
   }) {
     super(ERROR_CODES.ENUMERATION_IN_USE, meta);
   }
@@ -933,6 +999,14 @@ export class DocumentNotFoundException extends DomainException {
   }
 }
 
+// --- Business leads (v37.11.0) ----------------------------------------------
+
+export class BusinessLeadNotFoundException extends DomainException {
+  constructor(meta: { id: string }) {
+    super(ERROR_CODES.BUSINESS_LEAD_NOT_FOUND, meta);
+  }
+}
+
 // --- Support (v1.7.0) ------------------------------------------------------
 
 export class SupportRequestNotFoundException extends DomainException {
@@ -1238,6 +1312,16 @@ export class ProductTemplateInvalidException extends DomainException {
 export class ProductTemplateOrphansFiguresException extends DomainException {
   constructor(meta: { programCodes: readonly string[]; lostKeys: readonly string[] }) {
     super(ERROR_CODES.PRODUCT_TEMPLATE_ORPHANS_FIGURES, {
+      ...meta,
+      count: meta.programCodes.length,
+    });
+  }
+}
+
+/** A box a bank has filled would be read against a different calculation. */
+export class ProductTemplateRedefinesFiguresException extends DomainException {
+  constructor(meta: { programCodes: readonly string[]; keys: readonly string[] }) {
+    super(ERROR_CODES.PRODUCT_TEMPLATE_REDEFINES_FIGURES, {
       ...meta,
       count: meta.programCodes.length,
     });

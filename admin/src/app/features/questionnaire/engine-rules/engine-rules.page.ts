@@ -1647,7 +1647,6 @@ export class EngineRulesPageComponent implements OnInit {
   private readonly proofNote = $localize`:@@qrules.basis_proof_note:Asked on every income-proof program`;
   private readonly surrogateNote = $localize`:@@qrules.basis_surrogate_note:Asked on every surrogate program`;
   private readonly countLabel = $localize`:@@qrules.basis_count:questions`;
-  private readonly unlessDerivedText = $localize`:@@qrules.asked_unless_derived:Always, unless the program works the amount out from the car price and down payment`;
   protected readonly colMeans = $localize`:@@qrules.col_means:The loan engine understands`;
   protected readonly colKeep = $localize`:@@qrules.col_keep:Numbers to keep`;
   protected readonly colOffer = $localize`:@@qrules.use_offer:Changes the offer`;
@@ -1768,10 +1767,7 @@ export class EngineRulesPageComponent implements OnInit {
       onOffer,
       wording: wordingOf(q, this.isAr),
       alt: wordingOf(q, !this.isAr),
-      askedWhen:
-        surrogate && q.noPayslip === 'unless_derived'
-          ? this.unlessDerivedText
-          : askedWhenText(q, this.isAr),
+      askedWhen: askedWhenText(q, this.isAr),
       // A program's own stand-in is a surrogate program's question: said on that tab only.
       answeredBy: surrogate
         ? (q.answeredBy ?? []).map((r) => (this.isAr ? r.questionAr : r.questionEn))
@@ -1860,9 +1856,9 @@ function asksWithPayslip(q: EngineRuleQuestion): boolean {
 }
 
 /**
- * A surrogate program asks it — the loan amount too, wherever it is not worked out. Only on the
- * server's word: a server too old to send `noPayslip` must not list every question as asked.
+ * A surrogate program asks it. Only on the server's word: a server too old to send `noPayslip`
+ * must not list every question as asked.
  */
 function asksWithoutPayslip(q: EngineRuleQuestion): boolean {
-  return q.noPayslip === 'always' || q.noPayslip === 'unless_derived';
+  return q.noPayslip === 'always';
 }

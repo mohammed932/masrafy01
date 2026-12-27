@@ -34,6 +34,8 @@ export interface BankProgramSummary {
   programType?: 'income_proof' | 'income_surrogate';
   active: boolean;
   isShariaCompliant: boolean;
+  /** Car programs only (v37.1.0): new cars, used cars or both (`any`). Absent / null off car. */
+  carCondition?: 'new' | 'used' | 'any' | null;
   version: number;
   /** Headline rate — fixed base rate, or current effective rate when variable. */
   ratePercent?: string | null;

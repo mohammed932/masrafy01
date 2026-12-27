@@ -59,13 +59,15 @@ class AppRouter extends RootStackRouter {
         AutoRoute(page: LoanSetupRoute.page),
         AutoRoute(page: MortgageQuestionnaireRoute.page),
         AutoRoute(page: CarQuestionnaireRoute.page),
-        AutoRoute(page: BusinessQuestionnaireRoute.page),
+        AutoRoute(page: BusinessLeadRoute.page),
         AutoRoute(page: PersonalQuestionnaireRoute.page),
         AutoRoute(page: MatchResultsRoute.page),
         AutoRoute(page: OfferDetailsRoute.page),
+        // After the National ID gate, before select-offer: the papers the
+        // chosen offer's bank asks for, uploaded against the application.
+        AutoRoute(page: OfferDocumentsRoute.page),
         AutoRoute(page: ProfileRoute.page),
-        AutoRoute(page: ProfileEditPersonalRoute.page),
-        AutoRoute(page: ProfileEditContactRoute.page),
+        AutoRoute(page: ProfileEditRoute.page),
         AutoRoute(page: SettingsSecurityRoute.page),
         AutoRoute(page: ChangePasswordRoute.page),
         AutoRoute(page: PreviousApplicationsRoute.page),

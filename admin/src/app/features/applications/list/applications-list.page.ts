@@ -39,6 +39,14 @@ import {
   type LeadStatusCounts,
   type LeadStatusFilter,
 } from './components/lead-status-chips.component';
+import {
+  MORTGAGE_SITUATIONS,
+  MortgageSituationChipsComponent,
+  mortgageSituationLabel,
+  type MortgageSituation,
+  type MortgageSituationCounts,
+  type MortgageSituationFilter,
+} from './components/mortgage-situation-chips.component';
 
 @Component({
   selector: 'app-applications-list-page',
@@ -52,6 +60,7 @@ import {
     NzButtonModule,
     NzInputModule,
     LeadStatusChipsComponent,
+    MortgageSituationChipsComponent,
     PageHeaderComponent,
     StatStripComponent,
     StatusPillComponent,
@@ -97,6 +106,15 @@ import {
         [counts]="leadCounts()"
         (filterChange)="onLeadStatusFilterChange($event)"
       />
+
+      <!-- v37.10.0: shown once a mortgage lead has answered, or while its filter is on. -->
+      @if (hasMortgageSituations() || selectedSituation() !== null) {
+        <app-mortgage-situation-chips
+          [selected]="selectedSituation()"
+          [counts]="situationCounts()"
+          (filterChange)="onSituationFilterChange($event)"
+        />
+      }
 
       @if (loading()) {
         <app-skeleton-rows [rows]="6" [cols]="[2, 1, 1, 1, 1]" />
@@ -160,7 +178,12 @@ import {
                       <span class="loan-amount tabular">{{
                         formatAmount(row.requestedAmountEGP)
                       }}</span>
-                      <span class="loan-purpose">{{ purposeLabel(row.loanPurpose) }}</span>
+                      <span class="loan-purpose"
+                        >{{ purposeLabel(row.loanPurpose) }}
+                        @if (situationOf(row); as situation) {
+                          · <span class="loan-situation">{{ situationLabel(situation) }}</span>
+                        }
+                      </span>
                     </div>
                   </td>
                   <td>
@@ -336,6 +359,10 @@ import {
         color: var(--text-tertiary);
         text-transform: capitalize;
       }
+      /* The applicant's own words, as they picked them — not title-cased. */
+      .loan-situation {
+        text-transform: none;
+      }
 
       /* offers cell — eligible / checked, the pair the detail page also prints */
       .offers {
@@ -418,11 +445,28 @@ export class ApplicationsListPage implements OnInit {
     return out;
   });
 
+  protected readonly selectedSituation = signal<MortgageSituationFilter>(null);
+
+  protected readonly situationCounts = computed<MortgageSituationCounts>(() => {
+    const out: MortgageSituationCounts = {};
+    for (const r of this.rows()) {
+      const s = this.situationOf(r);
+      if (s !== null) out[s] = (out[s] ?? 0) + 1;
+    }
+    return out;
+  });
+
+  protected readonly hasMortgageSituations = computed(() =>
+    MORTGAGE_SITUATIONS.some((s) => (this.situationCounts()[s] ?? 0) > 0),
+  );
+
   protected readonly filteredRows = computed<readonly AdminApplicationRow[]>(() => {
     const q = this.searchQuery().trim().toLowerCase();
     const stage = this.selectedLeadStatus();
+    const situation = this.selectedSituation();
     return this.rows().filter((r) => {
       if (stage && r.leadStatus !== stage) return false;
+      if (situation && this.situationOf(r) !== situation) return false;
       if (q.length > 0) {
         const name = this.applicantName(r).toLowerCase();
         if (!name.includes(q) && !r.id.toLowerCase().includes(q)) return false;
@@ -466,6 +510,10 @@ export class ApplicationsListPage implements OnInit {
     if (stage && (LEAD_STATUS_VALUES as readonly string[]).includes(stage)) {
       this.selectedLeadStatus.set(stage as LeadStatus);
     }
+    const situation = this.route.snapshot.queryParamMap.get('situation');
+    if (situation && (MORTGAGE_SITUATIONS as readonly string[]).includes(situation)) {
+      this.selectedSituation.set(situation as MortgageSituation);
+    }
     const q = this.route.snapshot.queryParamMap.get('q');
     if (q) {
       this.searchQuery.set(q);
@@ -486,6 +534,26 @@ export class ApplicationsListPage implements OnInit {
       queryParams: { leadStatus: next ?? null },
       queryParamsHandling: 'merge',
     });
+  }
+
+  protected onSituationFilterChange(next: MortgageSituationFilter): void {
+    this.selectedSituation.set(next);
+    this.pageIndex.set(1);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { situation: next ?? null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  /** A mortgage lead's answer, or null (another loan type, or not asked). */
+  protected situationOf(row: AdminApplicationRow): MortgageSituation | null {
+    const s = row.mortgageSituation;
+    return s === 'have' || s === 'need' ? s : null;
+  }
+
+  protected situationLabel(situation: MortgageSituation): string {
+    return mortgageSituationLabel(situation);
   }
 
   protected onPageSizeChange(size: number): void {

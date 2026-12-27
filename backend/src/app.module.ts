@@ -18,6 +18,7 @@ import { CustomerAuthModule } from '@/customer-auth/customer-auth.module';
 import { PlatformEnumerationsModule } from '@/platform-enumerations/platform-enumerations.module';
 import { DocumentsModule } from '@/documents/documents.module';
 import { SupportModule } from '@/support/support.module';
+import { BusinessLeadsModule } from '@/business-leads/business-leads.module';
 import { OnboardingModule } from '@/onboarding/onboarding.module';
 import { TelemetryModule } from '@/telemetry/telemetry.module';
 import { QuestionnaireModule } from '@/questionnaire/questionnaire.module';
@@ -56,6 +57,7 @@ import { pinoOptions } from '@/common/pino/pino.config';
     SavedOffersModule,
     DocumentsModule,
     SupportModule,
+    BusinessLeadsModule,
     OnboardingModule,
     TelemetryModule,
     QuestionnaireModule,

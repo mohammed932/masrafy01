@@ -181,6 +181,7 @@ class OfferModel {
     required this.requestedTenorMonths,
     required this.effectiveTenorMonths,
     required this.requiredDocuments,
+    this.optionalDocuments = const [],
     required this.matchReasons,
     this.feesBreakdown,
     this.maxLoanAvailableEGP,
@@ -190,6 +191,12 @@ class OfferModel {
     this.vehicleMaxTenorMonths,
     this.dbrPercent,
     this.dbrCapPercent,
+    this.ltvCeilingPercent,
+    this.installmentPercent,
+    this.installmentCapPercent,
+    this.assetPriceEGP,
+    this.recognisedIncomeEGP,
+    this.existingObligationsEGP,
     this.isSaved = false,
   });
 
@@ -206,6 +213,10 @@ class OfferModel {
   final int requestedTenorMonths;
   final int effectiveTenorMonths;
   final List<String> requiredDocuments;
+
+  /// v37.6.0 — documents the bank takes but does not insist on. Absent on a
+  /// server older than the field → none.
+  final List<String> optionalDocuments;
   final List<String> matchReasons;
   final Map<String, dynamic>? feesBreakdown;
 
@@ -237,6 +248,18 @@ class OfferModel {
   /// it was measured against. Null on offers written before the fields existed.
   final double? dbrPercent;
   final double? dbrCapPercent;
+
+  /// v37.10.0 — the financed share, and this loan's installment against the
+  /// income with the bank's limit on it. Null on older offers.
+  final double? ltvCeilingPercent;
+  final double? installmentPercent;
+  final double? installmentCapPercent;
+
+  /// v37.10.1 — the unit's value (or car's price), the income the two ratios
+  /// were measured on, and the instalments already paid. Null on older offers.
+  final double? assetPriceEGP;
+  final double? recognisedIncomeEGP;
+  final double? existingObligationsEGP;
   final bool isSaved;
 
   factory OfferModel.fromJson(Map<String, dynamic> json) {
@@ -254,6 +277,7 @@ class OfferModel {
       requestedTenorMonths: _toInt(json['requestedTenorMonths']),
       effectiveTenorMonths: _toInt(json['effectiveTenorMonths']),
       requiredDocuments: _toStringList(json['requiredDocuments']),
+      optionalDocuments: _toStringList(json['optionalDocuments']),
       matchReasons: _toStringList(json['matchReasons']),
       feesBreakdown: json['feesBreakdown'] is Map<String, dynamic>
           ? json['feesBreakdown'] as Map<String, dynamic>
@@ -276,6 +300,24 @@ class OfferModel {
       dbrCapPercent: json['dbrCapPercent'] == null
           ? null
           : _toDouble(json['dbrCapPercent']),
+      ltvCeilingPercent: json['ltvCeilingPercent'] == null
+          ? null
+          : _toDouble(json['ltvCeilingPercent']),
+      installmentPercent: json['installmentPercent'] == null
+          ? null
+          : _toDouble(json['installmentPercent']),
+      installmentCapPercent: json['installmentCapPercent'] == null
+          ? null
+          : _toDouble(json['installmentCapPercent']),
+      assetPriceEGP: json['assetPriceEGP'] == null
+          ? null
+          : _toDouble(json['assetPriceEGP']),
+      recognisedIncomeEGP: json['recognisedIncomeEGP'] == null
+          ? null
+          : _toDouble(json['recognisedIncomeEGP']),
+      existingObligationsEGP: json['existingObligationsEGP'] == null
+          ? null
+          : _toDouble(json['existingObligationsEGP']),
       isSaved: json['isSaved'] == true,
     );
   }
@@ -294,6 +336,7 @@ class OfferModel {
         requestedTenorMonths: requestedTenorMonths,
         effectiveTenorMonths: effectiveTenorMonths,
         requiredDocuments: requiredDocuments,
+        optionalDocuments: optionalDocuments,
         matchReasons: matchReasons,
         feesBreakdown: feesBreakdown,
         maxLoanAvailableEGP: maxLoanAvailableEGP,
@@ -303,6 +346,12 @@ class OfferModel {
         vehicleMaxTenorMonths: vehicleMaxTenorMonths,
         dbrPercent: dbrPercent,
         dbrCapPercent: dbrCapPercent,
+        ltvCeilingPercent: ltvCeilingPercent,
+        installmentPercent: installmentPercent,
+        installmentCapPercent: installmentCapPercent,
+        assetPriceEGP: assetPriceEGP,
+        recognisedIncomeEGP: recognisedIncomeEGP,
+        existingObligationsEGP: existingObligationsEGP,
         isSaved: isSaved,
       );
 }

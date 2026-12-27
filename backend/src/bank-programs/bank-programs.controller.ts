@@ -33,6 +33,7 @@ import {
   SetSurrogateProductRateDefaultsDto,
   SetSurrogateProductIScoreDefaultsDto,
   SetSurrogateProductTenorDefaultsDto,
+  SetSurrogateProductDbrDefaultsDto,
   SetSurrogateProductPlanDefaultsDto,
   SetSurrogateProductTemplateDto,
 } from './dto/program-name-income-rule.dto';
@@ -40,6 +41,15 @@ import { BankProgramsService } from './bank-programs.service';
 import { BlueprintService } from './blueprints/blueprint.service';
 import { ProductAsksService } from './asks/product-asks.service';
 import { AttachProductAskDto } from './dto/product-asks.dto';
+import { SurrogateProductLifecycleService } from './products/surrogate-product-lifecycle.service';
+import {
+  CheckSurrogateProductDto,
+  CreateSurrogateProductDto,
+  RenameSurrogateProductDto,
+  SetProductGroupsDto,
+} from './products/surrogate-product-lifecycle.dto';
+import { QuestionFactLinkService } from './asks/question-fact-link.service';
+import { LinkQuestionFactDto } from './dto/question-facts.dto';
 import { BankProgramNotFoundException } from '../common/errors/domain.exceptions';
 
 interface ActorCtx {
@@ -55,6 +65,8 @@ export class BankProgramsController {
     private readonly service: BankProgramsService,
     private readonly blueprints: BlueprintService,
     private readonly asks: ProductAsksService,
+    private readonly lifecycle: SurrogateProductLifecycleService,
+    private readonly questionFacts: QuestionFactLinkService,
   ) {}
 
   @Get()
@@ -142,6 +154,25 @@ export class BankProgramsController {
   @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
   async getSurrogateProductTemplate(@Param('key') key: string) {
     return ok(await this.service.getSurrogateProductTemplate(key));
+  }
+
+  @Post('surrogate-products/:key/template/preview')
+  @HttpCode(200)
+  @Roles('super_admin', 'sales_manager')
+  @ApiOperation({
+    summary: 'What the friendly form would compile to — nothing is saved',
+    description:
+      'The step list a save of this form would produce, carrying the figures sent (or the ' +
+      'stored ones) pruned to the steps it still has. The product page reads it after every ' +
+      'change so the figure boxes match the form before Save.',
+  })
+  @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
+  @ApiResponse({ status: 422, description: 'PRODUCT_TEMPLATE_INVALID' })
+  async previewSurrogateProductTemplate(
+    @Param('key') key: string,
+    @Body() body: SetSurrogateProductTemplateDto,
+  ) {
+    return ok(await this.service.previewSurrogateProductTemplate(key, body));
   }
 
   @Put('surrogate-products/:key/template')
@@ -238,6 +269,31 @@ export class BankProgramsController {
     @Req() req: Request,
   ) {
     return ok(await this.service.setSurrogateProductCapDefaults(key, body, this.actor(user, req)));
+  }
+
+  @Put('surrogate-products/:key/dbr-defaults')
+  @Roles('super_admin')
+  @ApiOperation({
+    summary: "Set a surrogate product's debt-burden caps",
+    description:
+      'The flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
+      'self_employed / retired) for every bank program selling this product. MIRRORED ' +
+      '(v37.8.0): each program under a linked name that follows the catalog (`dbrSource = ' +
+      "'catalog'`) is rewritten to these figures in the same save, so a change moves their " +
+      'live quotes; a program on its own figures is never written.',
+  })
+  @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
+  @ApiResponse({
+    status: 400,
+    description: 'VALIDATION_FAILED — a cap outside (0, 100] or an unknown kind of applicant.',
+  })
+  async setSurrogateProductDbrDefaults(
+    @Param('key') key: string,
+    @Body() body: SetSurrogateProductDbrDefaultsDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(await this.service.setSurrogateProductDbrDefaults(key, body, this.actor(user, req)));
   }
 
   /**
@@ -422,9 +478,7 @@ export class BankProgramsController {
     @CurrentUser() user: JwtPayload,
     @Req() req: Request,
   ) {
-    return ok(
-      await this.service.setSurrogateProductPlanDefaults(key, body, this.actor(user, req)),
-    );
+    return ok(await this.service.setSurrogateProductPlanDefaults(key, body, this.actor(user, req)));
   }
 
   /**
@@ -486,6 +540,107 @@ export class BankProgramsController {
     return ok(
       await this.service.setSurrogateProductActive(key, body.active, this.actor(user, req)),
     );
+  }
+
+  // --- PRODUCT LIFECYCLE (v33.0.0) ------------------------------------------
+  // Create / rename / delete / test. Declared with the rest of the `surrogate-products`
+  // block and BEFORE `@Post(':programCode')`, which would otherwise take the bare
+  // `POST surrogate-products` as a program code.
+
+  @Post('surrogate-products')
+  @Roles('super_admin')
+  @ApiOperation({
+    summary: 'Create a no-payslip product — blank, from a starter, as a copy, or cap-only',
+    description:
+      'The key follows from the English name and never changes. The product is created OFF; ' +
+      'it goes live through `PUT …/active` once it has a calculation and asks something.',
+  })
+  @ApiResponse({ status: 409, description: 'ENUMERATION_KEY_DUPLICATE — the name is taken' })
+  @ApiResponse({ status: 422, description: 'PRODUCT_BLUEPRINT_UNKNOWN / VALIDATION_FAILED' })
+  async createSurrogateProduct(
+    @Body() body: CreateSurrogateProductDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(await this.lifecycle.create(body, this.actor(user, req)));
+  }
+
+  @Put('surrogate-products/:key/labels')
+  @Roles('super_admin')
+  @ApiOperation({ summary: 'Rename a no-payslip product (both locales; the key stays)' })
+  @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
+  async renameSurrogateProduct(
+    @Param('key') key: string,
+    @Body() body: RenameSurrogateProductDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    await this.lifecycle.rename(key, body, this.actor(user, req));
+    return ok(await this.service.getSurrogateProduct(key));
+  }
+
+  @Get('surrogate-products/:key/groups')
+  @ApiOperation({
+    summary: 'A no-payslip product own classes for one value list (groups per product)',
+  })
+  @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
+  async surrogateProductGroups(@Param('key') key: string, @Query('valueType') valueType: string) {
+    return ok(await this.lifecycle.groups(key, valueType ?? ''));
+  }
+
+  @Put('surrogate-products/:key/groups')
+  @Roles('super_admin', 'sales_manager')
+  @ApiOperation({
+    summary: 'Move values between classes for this product only; null = the shared class again',
+  })
+  @ApiResponse({ status: 404, description: 'SURROGATE_PRODUCT_NOT_FOUND' })
+  @ApiResponse({
+    status: 422,
+    description: 'ENUMERATION_PARENT_UNKNOWN | ENUMERATION_PARENT_NOT_APPLICABLE',
+  })
+  async setSurrogateProductGroups(
+    @Param('key') key: string,
+    @Body() body: SetProductGroupsDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(await this.lifecycle.setGroups(key, body, this.actor(user, req)));
+  }
+
+  @Delete('surrogate-products/:key')
+  @Roles('super_admin')
+  @ApiOperation({
+    summary: 'Delete a no-payslip product nothing quotes from',
+    description:
+      'Refused with `SURROGATE_PRODUCT_IN_USE` (naming the names, programs and cap programs) ' +
+      'while anything uses it — switch it off instead. Facts only it read go with it; its ' +
+      'questions stay in the pool.',
+  })
+  @ApiResponse({ status: 409, description: 'SURROGATE_PRODUCT_IN_USE' })
+  async deleteSurrogateProduct(
+    @Param('key') key: string,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(await this.lifecycle.delete(key, this.actor(user, req)));
+  }
+
+  @Get('surrogate-products/:key/check')
+  @Roles('super_admin', 'sales_manager')
+  @ApiOperation({ summary: 'What the test panel asks: the answers this calculation reads' })
+  async surrogateProductCheckInputs(@Param('key') key: string) {
+    return ok(await this.lifecycle.checkInputs(key));
+  }
+
+  @Post('surrogate-products/:key/check')
+  @Roles('super_admin', 'sales_manager')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Run sample answers through the product’s calculation and figures',
+    description: 'Persists nothing. The figure before any bank’s own DBR, cap and rate.',
+  })
+  async checkSurrogateProduct(@Param('key') key: string, @Body() body: CheckSurrogateProductDto) {
+    return ok(await this.lifecycle.check(key, body));
   }
 
   /**
@@ -627,6 +782,69 @@ export class BankProgramsController {
     return ok(await this.asks.askNeeded(key, factKey, this.actor(user, req)));
   }
 
+  /**
+   * Feature 012 — what reads each question's answer, for every active pool question.
+   *
+   * Declared BEFORE `@Get(':programCode')`, and it has to be: Nest matches in declaration
+   * order, and `question-facts` is a perfectly good programme code to a route that comes first.
+   */
+  @Get('question-facts')
+  @Roles('super_admin', 'sales_manager')
+  @ApiOperation({ summary: "What reads every question's answer (Used by)" })
+  async listQuestionFacts() {
+    return ok(await this.questionFacts.usage());
+  }
+
+  @Get('question-facts/:questionCode')
+  @Roles('super_admin', 'sales_manager')
+  @ApiOperation({ summary: "What reads one question's answer, and the figures it could answer" })
+  @ApiResponse({ status: 404, description: 'QUESTION_NOT_FOUND' })
+  async getQuestionFact(@Param('questionCode') questionCode: string) {
+    return ok(await this.questionFacts.detail(questionCode));
+  }
+
+  /**
+   * Link a question to a calculation figure. Body `{}` — the figure is the question's own
+   * (reuse-first, else created under the question code); `{ factKey }` — an existing unbound
+   * figure. Writes ONLY the binding (and the fact row when new); where the figure is used is
+   * typed on the bank-programme or product table the screen opens next.
+   */
+  @Put('question-facts/:questionCode')
+  @Roles('super_admin')
+  @ApiOperation({ summary: 'Make a question answer a calculation figure' })
+  @ApiResponse({ status: 404, description: 'QUESTION_NOT_FOUND' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'QUESTION_FACT_ALREADY_LINKED | SURROGATE_FACT_KEY_TAKEN | SURROGATE_FACT_AMBIGUOUS_FOR_QUESTION',
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'SURROGATE_FACT_SHAPE_MISMATCH | SURROGATE_FACT_KEY_RESERVED | SURROGATE_FACT_QUESTION_TYPE_INVALID',
+  })
+  async linkQuestionFact(
+    @Param('questionCode') questionCode: string,
+    @Body() body: LinkQuestionFactDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(await this.questionFacts.link(questionCode, body.factKey, this.actor(user, req)));
+  }
+
+  /** Unlink. Refused (`ENUMERATION_IN_USE`) while anything reads the figure or a product asks it. */
+  @Delete('question-facts/:questionCode')
+  @Roles('super_admin')
+  @ApiOperation({ summary: 'Stop a question answering its calculation figure' })
+  @ApiResponse({ status: 409, description: 'ENUMERATION_IN_USE' })
+  async unlinkQuestionFact(
+    @Param('questionCode') questionCode: string,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(await this.questionFacts.unlink(questionCode, this.actor(user, req)));
+  }
+
   @Get(':programCode')
   @ApiOperation({ summary: "Fetch a single bank program's full configuration" })
   @ApiResponse({ status: 200, description: 'Bank program detail.' })
@@ -726,6 +944,39 @@ export class BankProgramsController {
   ) {
     return ok(
       await this.service.setProgramNameIncomeRule(programNameKey, body, this.actor(user, req)),
+    );
+  }
+
+  @Put('program-names/:programNameKey/dbr-defaults')
+  @Roles('super_admin')
+  @ApiOperation({
+    summary: "Set a catalog program name's own debt-burden caps",
+    description:
+      'v37.8.0 — the flat DBR cap (required) and one cap per kind of applicant (salaried / ' +
+      'self_employed / retired) for a name that sells no surrogate product. MIRRORED: every ' +
+      "bank program under the name that follows the catalog (`dbrSource = 'catalog'`) is " +
+      'rewritten to these figures in the same save, so a change moves their live quotes; a ' +
+      'program on its own figures is never written.',
+  })
+  @ApiResponse({ status: 404, description: 'PROGRAM_NAME_KEY_UNKNOWN' })
+  @ApiResponse({
+    status: 422,
+    description:
+      "PROGRAM_NAME_RULE_LINKED — the name sells a surrogate product; that product's caps are " +
+      "the catalog's. Edit the product instead.",
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'VALIDATION_FAILED — a cap outside (0, 100] or an unknown kind of applicant.',
+  })
+  async setProgramNameDbrDefaults(
+    @Param('programNameKey') programNameKey: string,
+    @Body() body: SetSurrogateProductDbrDefaultsDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return ok(
+      await this.service.setProgramNameDbrDefaults(programNameKey, body, this.actor(user, req)),
     );
   }
 

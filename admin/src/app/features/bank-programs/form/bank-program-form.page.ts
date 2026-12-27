@@ -88,6 +88,8 @@ import type {
   TenorDefaults,
   PlanDefaults,
   PlansSource,
+  DbrSource,
+  DbrDefaults,
   LoanLimitsConfig,
   FeesConfig,
 } from '../bank-programs.types';
@@ -100,6 +102,8 @@ import {
   type RuleStep,
   type StepFigures,
   registryFacts,
+  type CarCondition,
+  type IScoreTiers,
 } from '../bank-programs.types';
 import { IncomeAssumptionSectionComponent } from '@shared/income-rule/income-assumption-section.component';
 import {
@@ -108,13 +112,18 @@ import {
   factGridErrorFor,
 } from '@shared/ui/fact-grid-editor.component';
 import type { FactGridConfig } from '@shared/ui/fact-grid-editor.component';
+import { DOWN_PAYMENT_PERCENT_FACT_KEY } from '@shared/ui/fact-grid.rules';
 import { PlanRowsEditorComponent } from '@shared/ui/plan-rows-editor.component';
+import { ProgramCasesEditorComponent } from './program-cases-editor.component';
+import { casesHaveProblem, type ProgramCase } from './program-cases.rules';
 import { planRowsErrorFor, planRowsFrom } from '@shared/ui/plan-rows.rules';
+import type { PlanSlotKey } from '@shared/ui/plan-rows.rules';
 import { incomeRuleHasError, productRuleHasError } from '@shared/income-rule/income-rule.rules';
 import { catalogRuleIsProductBacked, catalogRuleOf } from '@shared/income-rule/catalog-rule';
 import { nameChangeLoss, type NameChangeLoss } from './name-change-losses';
 import {
   bandsToRelock,
+  sameRanges,
   slotShapes,
   slotsMissingDefault,
   withAllDefaults,
@@ -122,9 +131,20 @@ import {
   type SlotDefault,
 } from '@shared/income-rule/catalog-defaults';
 import { gateTitleFor } from '@shared/income-rule/gate-labels';
-import { I_SCORE_CLASS_TYPE, bandsFromIScoreClasses } from '@shared/income-rule/iscore-classes';
+import {
+  I_SCORE_CLASS_TYPE,
+  iScoreClassRows,
+  type IScoreClassRow,
+} from '@shared/income-rule/iscore-classes';
+import {
+  IScoreTableComponent,
+  isIScorePercent,
+  type IScoreTableChange,
+  type IScoreTableRow,
+} from '@shared/income-rule/iscore-table.component';
 import { LookupsApiService } from '@features/lookups/lookups.api.service';
 import {
+  filledWayIds,
   mustPickWayFirst,
   picksBetweenWays,
   wayOwnedSlots,
@@ -132,6 +152,7 @@ import {
   type WaysAre,
 } from '@shared/income-rule/product-rule-ways';
 import {
+  STEP_ORDER,
   indexOfOrPreceding,
   indexOfStep,
   isLaterStep,
@@ -139,13 +160,23 @@ import {
   type StepId,
 } from './wizard-step-plan';
 import { FigureFieldComponent } from '@shared/income-rule/figure-field.component';
-import {
-  IncomeBandsEditorComponent,
-  incomeBandsErrorFor,
-} from '@shared/income-rule/income-bands-editor.component';
+import { DbrCapsComponent } from '@shared/income-rule/dbr-caps.component';
+import { IncomeBandsEditorComponent } from '@shared/income-rule/income-bands-editor.component';
 import { BanksApiService } from '../../banks/banks.api.service';
 import { followsCatalogName, type PickedNameLabels } from './friendly-name-seed';
 import { newProgramDefaults } from './new-program-defaults';
+import { NzRadioModule } from 'ng-zorro-antd/radio';
+import { CarPricingCardComponent } from '@shared/ui/car-pricing/car-pricing-card.component';
+import { carListOptions } from '@shared/ui/car-pricing/car-pricing.text';
+import {
+  carPricingFromGrids,
+  carPricingProblem,
+  carPricingToGrids,
+  emptyCarPricing,
+  hasCarPricingGrids,
+  type CarPricing,
+  type CarPricingGrids,
+} from '@shared/ui/car-pricing/car-pricing.rules';
 import type { BankWithProgramCount } from '../../banks/banks.types';
 import {
   WizardStepsComponent,
@@ -177,6 +208,7 @@ type ToggleKey = 'tieredRates' | 'rateGrid' | 'vehicleGrid' | 'carInsuranceGrid'
 /** A step verdict that lives in a signal rather than in a form control. */
 type StepIssue =
   | 'basis'
+  | 'carCondition'
   | 'nameCategory'
   | 'incomeRule'
   | 'dbrBands'
@@ -186,6 +218,8 @@ type StepIssue =
   | 'vehicleGrid'
   | 'carInsuranceGrid'
   | 'planCard'
+  | 'cases'
+  | 'carPricing'
   | 'tenor'
   | 'loanAmounts';
 
@@ -314,6 +348,7 @@ const PRICING_KEYS_EDITED_HERE = [
   'variableRateNote',
   'rateByLoanAmountBand',
   'rateByFact',
+  'interestFreeYearsByFact',
 ] as const;
 type CarriedPricing = Omit<PricingConfig, (typeof PRICING_KEYS_EDITED_HERE)[number]>;
 
@@ -347,6 +382,8 @@ const TENOR_KEYS_EDITED_HERE = [
   'maxMonths',
   'maxMonthsByFact',
   'minMonthsByFact',
+  'maxCarAgeAtEndYearsByFact',
+  'maxVehicleAgeYearsByFact',
 ] as const;
 /**
  * The `fees` keys this form owns. Everything else on that blob is CARRIED.
@@ -393,6 +430,12 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
   return out as Omit<T, K[number]>;
 }
 
+
+/** Is this table keyed on the down payment first — a table the plans card can draw? */
+function keyedByDeposit(grid: FactGridConfig): boolean {
+  return grid.axes[0]?.factKey === DOWN_PAYMENT_PERCENT_FACT_KEY;
+}
+
 @Component({
   selector: 'app-bank-program-form-page',
   standalone: true,
@@ -412,11 +455,16 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
     NzSelectModule,
     NzSwitchModule,
     FigureFieldComponent,
+    DbrCapsComponent,
     IncomeBandsEditorComponent,
+    IScoreTableComponent,
     IncomeBasisCardsComponent,
     IncomeAssumptionSectionComponent,
     FactGridEditorComponent,
     PlanRowsEditorComponent,
+    ProgramCasesEditorComponent,
+    CarPricingCardComponent,
+    NzRadioModule,
     MoneyInputDirective,
     WizardStepsComponent,
   ],
@@ -458,6 +506,11 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
           <div class="title-block">
             <h1 class="page-title">{{ isEditMode() ? editTitle() : createTitle() }}</h1>
             <p class="page-subtitle">{{ subtitle() }}</p>
+            @if (!isEditMode() && copiedFrom(); as from) {
+              <p class="page-subtitle" i18n="@@bank_programs.form.copied_from">
+                A copy of {{ from }} — every step is filled in. Change what differs, then create it.
+              </p>
+            }
           </div>
           <!-- What was already decided BEFORE this form opened — the bank and
                the loan type. They belong to the whole program, not to a step,
@@ -611,6 +664,46 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                     >Go to banks</a
                   >
                 </div>
+              }
+
+              <!-- v37.2.2 — A CAR PROGRAM SAYS FIRST WHAT IT FINANCES. Customers answer "Is the
+                   car new or used?" and only see programs that finance that kind, so this is
+                   the first decision about a car program, and it has no default: a
+                   preselected "Both" let a program finance both without anyone deciding it. -->
+              @if (isAutoLoan()) {
+                <section id="card-car-condition" class="card" formGroupName="identity">
+                  <header class="card-head">
+                    <div>
+                      <h2
+                        class="card-title"
+                        id="car-condition-title"
+                        i18n="@@bank_programs.form.car_condition.title"
+                      >
+                        What does this program finance?
+                      </h2>
+                      <p class="card-sub" i18n="@@bank_programs.field.car_condition_hint">
+                        Customers who say the other kind don't see this program. A bank can keep one
+                        new-car and one used-car program under the same name.
+                      </p>
+                    </div>
+                  </header>
+                  <nz-radio-group
+                    formControlName="carCondition"
+                    nzButtonStyle="solid"
+                    id="carCondition"
+                    aria-labelledby="car-condition-title"
+                  >
+                    <label nz-radio-button nzValue="new" i18n="@@bank_programs.car_condition.new"
+                      >New cars</label
+                    >
+                    <label nz-radio-button nzValue="used" i18n="@@bank_programs.car_condition.used"
+                      >Used cars</label
+                    >
+                    <label nz-radio-button nzValue="any" i18n="@@bank_programs.car_condition.any"
+                      >Both</label
+                    >
+                  </nz-radio-group>
+                </section>
               }
 
               <!-- is-bare: this step's body IS two tiles, so the panel behind them
@@ -845,56 +938,9 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                     </nz-form-control>
                   </nz-form-item>
 
-                  <!-- THE BANK'S OWN NAME for the catalog program picked above. The catalog
-                   entry is what this programme inherits (the calculation, the defaults, the
-                   questions the customer is asked); this is what the customer reads on the
-                   offer card. Filled in from the catalog on the pick, and a re-pick only
-                   overwrites it while it still reads the catalog's words
-                   (followsCatalogName), so an edit here survives. -->
-                  @if (programNameKeySignal()) {
-                    <nz-form-item>
-                      <nz-form-label
-                        [nzFor]="'friendlyName'"
-                        nzRequired
-                        i18n="@@bank_programs.field.bank_name_en"
-                        >Name at this bank (English)</nz-form-label
-                      >
-                      <nz-form-control [nzErrorTip]="bankNameErrorTpl">
-                        <input nz-input id="friendlyName" formControlName="friendlyName" />
-                        <ng-template #bankNameErrorTpl let-control>
-                          @if (control.hasError('required')) {
-                            <span i18n="@@bank_programs.err.bank_name_required"
-                              >Give this program the name the bank uses.</span
-                            >
-                          } @else if (control.hasError('maxlength')) {
-                            <span i18n="@@bank_programs.err.bank_name_long"
-                              >Keep the name to 120 characters.</span
-                            >
-                          }
-                        </ng-template>
-                      </nz-form-control>
-                    </nz-form-item>
-                    <nz-form-item>
-                      <nz-form-label
-                        [nzFor]="'friendlyNameAr'"
-                        i18n="@@bank_programs.field.bank_name_ar"
-                        >Name at this bank (Arabic)</nz-form-label
-                      >
-                      <nz-form-control [nzErrorTip]="bankNameErrorTpl">
-                        <input
-                          nz-input
-                          id="friendlyNameAr"
-                          formControlName="friendlyNameAr"
-                          dir="rtl"
-                          lang="ar"
-                        />
-                      </nz-form-control>
-                    </nz-form-item>
-                    <p class="field-hint span-2" i18n="@@bank_programs.field.bank_name_hint">
-                      Filled in from the catalog. Change it to what this bank calls the program;
-                      customers see it on their offers.
-                    </p>
-                  }
+                  <!-- No "Name at this bank" inputs: the offer screens name the bank "Partner
+                   bank A", so the name never reached a customer. It follows the catalog name
+                   (seedFriendlyName) and an existing program keeps the one it has. -->
                 </div>
               </section>
             }
@@ -1283,7 +1329,7 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
               </section>
 
               <!-- Tenor -->
-              <section class="card" formGroupName="tenor">
+              <section id="card-tenor" class="card" formGroupName="tenor">
                 <header class="card-head">
                   <div>
                     <h2 class="card-title" i18n="@@bank_programs.form.tenor.title">
@@ -1432,11 +1478,34 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                    single checkbox. Everything that decides the rate now lives under one
                    heading, in the order it is decided: whose rate, how it is charged, then
                    the tables that override it. -->
+              @if (isAutoLoan()) {
+                <section id="card-car-pricing" class="card">
+                  <header class="card-head">
+                    <div>
+                      <h2 class="card-title" i18n="@@bank_programs.car_pricing.title">Pricing by down payment</h2>
+                      <p class="card-sub" i18n="@@bank_programs.car_pricing.sub">A rate for each down-payment band, and the brands, categories or electric cars this bank prices differently.</p>
+                    </div>
+                  </header>
+                  @if (carPricingUnreadable()) {
+                    <p class="field-hint is-read" i18n="@@bank_programs.car_pricing.unreadable">This program's tables are not in this card's shape, so they are kept as they are and shown in the older editors below.</p>
+                  } @else {
+                    <app-car-pricing-card
+                      [pricing]="carPricing()"
+                      [categories]="carLists().categories"
+                      [brands]="carLists().brands"
+                      [models]="carLists().models"
+                      [newCarsOnly]="carConditionSignal() === 'new'"
+                      (pricingChange)="onCarPricingChange($event)"
+                    />
+                  }
+                </section>
+              }
+              @if (!carCardOn()) {
               <section id="card-pricing" class="card" formGroupName="pricing">
                 <header class="card-head">
                   <div>
                     <h2 class="card-title" i18n="@@bank_programs.form.rate.title">Interest rate</h2>
-                    @if (rateInheritable()) {
+                    @if (rateInheritable() && !isAutoLoan()) {
                       <p class="card-sub" i18n="@@bank_programs.form.rate.from_product">
                         Stated once on the product. Change it there and every programme selling the
                         product moves with it.
@@ -1455,7 +1524,9 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                   </div>
                 </header>
                 <div class="card-body">
-                  @if (rateInheritable()) {
+                  <!-- A car program edits its own rate: it starts from a copy of the product's
+                       (Bank defaults), and a blank box reads the product's. -->
+                  @if (rateInheritable() && !isAutoLoan()) {
                     <div class="tenor-inherited">
                       <p class="tenor-inherited-value" id="rate-from-product">
                         <span class="tenor-months">{{ productRateFigure() }}</span>
@@ -1508,7 +1579,7 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                         <nz-form-item>
                           <nz-form-label
                             [nzFor]="'baseRatePercent'"
-                            nzRequired
+                            [nzRequired]="!rateInheritable()"
                             i18n="@@bank_programs.field.base_rate"
                             >Base rate</nz-form-label
                           >
@@ -1522,6 +1593,11 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                                 placeholder="24.0000"
                               />
                             </nz-input-group>
+                            @if (rateInheritable() && rateInherits()) {
+                              <p class="field-hint" i18n="@@bank_programs.form.rate.blank_product">
+                                Blank: the product's {{ productRateFigure() }} applies.
+                              </p>
+                            }
                           </nz-form-control>
                         </nz-form-item>
                       }
@@ -1560,19 +1636,6 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                             </nz-input-group>
                           </nz-form-control>
                         </nz-form-item>
-                        <nz-form-item class="span-2">
-                          <nz-form-label i18n="@@bank_programs.field.variable_rate_note"
-                            >Disclosure note</nz-form-label
-                          >
-                          <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                            <textarea
-                              nz-input
-                              formControlName="variableRateNote"
-                              rows="2"
-                              placeholder="CBE policy rate + 3%, reviewed quarterly"
-                            ></textarea>
-                          </nz-form-control>
-                        </nz-form-item>
                       }
                     </div>
                   }
@@ -1597,17 +1660,19 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                       <h3 class="dbr-bands-title" i18n="@@bank_programs.plans.card_title">
                         Plans by deposit
                       </h3>
-                      <p class="tenor-inherited-value">
-                        @if (plansInherits()) {
-                          <span class="tag" i18n="@@bank_programs.plans.from_product"
-                            >The product's plans apply</span
-                          >
-                        } @else {
-                          <span class="tag" i18n="@@bank_programs.plans.own_tag"
-                            >This bank's own plans</span
-                          >
-                        }
-                      </p>
+                      @if (plansInheritable()) {
+                        <p class="tenor-inherited-value">
+                          @if (plansInherits()) {
+                            <span class="tag" i18n="@@bank_programs.plans.from_product"
+                              >The product's plans apply</span
+                            >
+                          } @else {
+                            <span class="tag" i18n="@@bank_programs.plans.own_tag"
+                              >This bank's own plans</span
+                            >
+                          }
+                        </p>
+                      }
                       <p class="tenor-inherited-note">
                         @if (plansInherits()) {
                           <span i18n="@@bank_programs.plans.card_note_inherited"
@@ -1615,27 +1680,46 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                             its own copy — the product and the other banks on it stay as they
                             are.</span
                           >
-                        } @else {
+                        } @else if (plansInheritable()) {
                           <span i18n="@@bank_programs.plans.card_note_own"
                             >This bank prices, lends and finances on the figures below. Changing the
                             product no longer moves them.</span
+                          >
+                        } @else {
+                          <span i18n="@@bank_programs.plans.card_note_bank"
+                            >What this bank charges, lends over and finances, by how much the
+                            customer puts down. A figure left blank uses this program's own.</span
                           >
                         }
                       </p>
                       <app-plan-rows-editor
                         [grids]="planCardGrids()"
                         [facts]="incomeFacts()"
+                        [startFigures]="planStartFigures()"
+                        [moreQuestions]="planQuestions()"
+                        (bindQuestion)="bindPlanQuestion($event)"
                         (gridsChange)="onPlanCardGrids($event)"
                         (removeRequest)="onPlanCardGrids($event.next)"
                       />
                       @if (planCardError()) {
                         <p class="field-error" role="alert" i18n="@@bank_programs.plans.card_error">
-                          A row of this bank's plans is not finished — fill it in, or remove the
+                          A figure in the table is empty — type it, or clear its whole column or
                           row.
                         </p>
                       }
                       <div class="plans-verbs">
-                        @if (plansInherits()) {
+                        @if (!plansInheritable()) {
+                          <button
+                            nz-button
+                            nzType="link"
+                            nzSize="small"
+                            type="button"
+                            (click)="stateNoPlans()"
+                            i18n="@@bank_programs.plans.remove_table"
+                          >
+                            Remove the table
+                          </button>
+                        } @else if (plansInherits()) {
                           <button
                             nz-button
                             nzType="link"
@@ -1659,6 +1743,34 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                           </button>
                         }
                       </div>
+                    </div>
+                  } @else if (planStartShown()) {
+                    <div class="plan-card">
+                      <h3 class="dbr-bands-title" i18n="@@bank_programs.plans.card_title">
+                        Plans by deposit
+                      </h3>
+                      <p class="tenor-inherited-note" i18n="@@bank_programs.plans.start_note">
+                        Every car is priced the same here. Start a table if this bank's rate,
+                        longest term or financed share depends on how much the customer puts down.
+                      </p>
+                      <div class="plans-verbs">
+                        <button
+                          nz-button
+                          nzType="default"
+                          nzSize="small"
+                          type="button"
+                          [disabled]="!planStartFigures().rateByFact"
+                          (click)="startPlans()"
+                        >
+                          <span nz-icon nzType="plus" aria-hidden="true"></span>
+                          <span i18n="@@bank_programs.plans.start">Start the table</span>
+                        </button>
+                      </div>
+                      @if (!planStartFigures().rateByFact) {
+                        <p class="field-hint" i18n="@@bank_programs.plans.start_needs_rate">
+                          Type the base rate above first: every row of the table starts at it.
+                        </p>
+                      }
                     </div>
                   } @else if (plansInheritable()) {
                     @if (plansInherits()) {
@@ -1738,7 +1850,7 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                        third question nobody asked for. The grid outranks every other rate
                        setting when it matches, which the hint says outright rather than
                        leaving an operator to discover it from a quote. -->
-                  @if (!plansInherits() && !planCardShown()) {
+                  @if (!plansInherits() && !planCardShown() && !planStartShown()) {
                     <label
                       nz-checkbox
                       [nzChecked]="toggles.rateGrid()"
@@ -1915,6 +2027,7 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                   }
                 </div>
               </section>
+              }
 
               <!-- Every fee the backend requires is on this step, in the open. -->
               <section class="card" formGroupName="fees">
@@ -1977,59 +2090,9 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                       </nz-input-group>
                     </nz-form-control>
                   </nz-form-item>
-                  <nz-form-item>
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.late_fee"
-                      >Late payment fee</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-input-group nzAddOnAfter="%" class="rate-group">
-                        <input
-                          nz-input
-                          formControlName="latePaymentFeePercent"
-                          inputmode="decimal"
-                          placeholder="4.0000"
-                        />
-                      </nz-input-group>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item>
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.payoff_cash"
-                      >Payoff (cash)</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-input-group nzAddOnAfter="%" class="rate-group">
-                        <input
-                          nz-input
-                          formControlName="payoffCashPercent"
-                          inputmode="decimal"
-                          placeholder="12.0000"
-                        />
-                      </nz-input-group>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item>
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.payoff_buyout"
-                      >Payoff (buyout)</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-input-group nzAddOnAfter="%" class="rate-group">
-                        <input
-                          nz-input
-                          formControlName="payoffBuyoutPercent"
-                          inputmode="decimal"
-                          placeholder="15.0000"
-                        />
-                      </nz-input-group>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <label
-                      nz-checkbox
-                      formControlName="lifeInsuranceMandatory"
-                      i18n="@@bank_programs.field.life_insurance_mandatory"
-                      >Life insurance mandatory</label
-                    >
-                  </nz-form-item>
+                  <!-- Late payment, the two payoff figures and "life insurance mandatory" are
+                   not on the form: no quote, offer or app screen reads them. Stored values are
+                   kept and sent back as they are. -->
                 </div>
 
                 <!-- COVER ON THE CAR, and the deposit is what decides it. A car or mortgage
@@ -2041,7 +2104,7 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                      under 50%, and a number in code would be wrong for one of them. Hidden
                      while this bank reads the product's plans: the table it would edit is
                      not this bank's to change. -->
-                @if (isAutoLoan() && !plansInherits() && !planCardShown()) {
+                @if (isAutoLoan() && !carCardOn() && !plansInherits() && !planCardShown() && !planStartShown()) {
                   <div class="fees-cover">
                     <label
                       nz-checkbox
@@ -2072,6 +2135,18 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                   </div>
                 }
               </section>
+              <!-- The bank's cases: a combination of answers that changes its offer (car loans). -->
+              <!-- On a card program the cases stay on screen while it still has any: they still
+                   price, so they must be seen to be removed. -->
+              @if (isAutoLoan() && (!carCardOn() || cases().length > 0)) {
+                <section id="card-cases" class="card">
+                  <app-program-cases-editor
+                    [cases]="cases()"
+                    [facts]="incomeFacts()"
+                    (casesChange)="onCasesChange($event)"
+                  />
+                </section>
+              }
             }
 
             <!-- ═══ STEP 4 — REQUIREMENTS ═══════════════════════════════════════
@@ -2188,40 +2263,30 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                       }
                     </nz-form-control>
                   </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.accepted_employment"
-                      >Accepted employment types</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-select
-                        formControlName="acceptedEmploymentTypes"
-                        nzMode="multiple"
-                        nzPlaceHolder="Pick one or more"
-                        [nzDropdownStyle]="dropdownStyle"
+                  <!-- No "Accepted employment types": nobody is asked the job (v30.18.0) and
+                   match-gate.ts does not enforce it, so the list changed nothing. The stored
+                   value is kept and sent back as it is. -->
+                  <!-- Asked of payslip applicants only, and enforced on payslip programs only
+                   (match-gate.ts); on a no-payslip program it changed nothing. -->
+                  @if (!incomeSurrogateActive()) {
+                    <nz-form-item class="span-2">
+                      <nz-form-label nzRequired i18n="@@bank_programs.field.accepted_transfer"
+                        >Accepted transfer types</nz-form-label
                       >
-                        @for (o of employmentOptions(); track o.value) {
-                          <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
-                        }
-                      </nz-select>
-                    </nz-form-control>
-                  </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <nz-form-label nzRequired i18n="@@bank_programs.field.accepted_transfer"
-                      >Accepted transfer types</nz-form-label
-                    >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <nz-select
-                        formControlName="acceptedTransferTypes"
-                        nzMode="multiple"
-                        nzPlaceHolder="Pick one or more"
-                        [nzDropdownStyle]="dropdownStyle"
-                      >
-                        @for (o of transferOptions(); track o.value) {
-                          <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
-                        }
-                      </nz-select>
-                    </nz-form-control>
-                  </nz-form-item>
+                      <nz-form-control [nzErrorTip]="fieldErrorTpl">
+                        <nz-select
+                          formControlName="acceptedTransferTypes"
+                          nzMode="multiple"
+                          nzPlaceHolder="Pick one or more"
+                          [nzDropdownStyle]="dropdownStyle"
+                        >
+                          @for (o of transferOptions(); track o.value) {
+                            <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
+                          }
+                        </nz-select>
+                      </nz-form-control>
+                    </nz-form-item>
+                  }
                 </div>
               </section>
 
@@ -2237,88 +2302,224 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                   </div>
                 </header>
                 <div class="card-body">
-                  <!-- One number: a hand-sized field rather than one stretching half
-                 the card. -->
-                  <div class="dbr-grid">
-                    <nz-form-item class="dbr-cap" [class.is-muted]="skipDbr">
-                      <nz-form-label [nzFor]="'dbrCapPercent'" nzRequired>
-                        <span i18n="@@bank_programs.field.dbr_cap">DBR cap</span>
-                      </nz-form-label>
-                      <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                        <nz-input-group nzAddOnAfter="%" class="rate-group">
-                          <input
-                            nz-input
-                            id="dbrCapPercent"
-                            formControlName="dbrCapPercent"
-                            inputmode="decimal"
-                            placeholder="50.0000"
-                          />
-                        </nz-input-group>
-                        <p class="field-hint" i18n="@@bank_programs.field.dbr_cap.hint">
-                          Counts every instalment the customer already carries.
+                  <!-- WHOSE CAPS (v37.8.0). The program catalog states them -- the product's
+                       page for a no-payslip name, the name's own page otherwise -- and a
+                       program follows them until the bank overrides. Following, the figures
+                       are shown, not typed: a change there rewrites this program. Overriding
+                       copies them into this bank's own boxes, and nothing typed here ever
+                       reaches the catalog. Said only once a name is picked and its catalog
+                       read has landed, so the sentence is never a guess. -->
+                  @if (programNameKeyValue() && catalogRule()) {
+                    <div class="dbr-source" [class.is-own]="!dbrFollows()">
+                      @if (dbrFollows()) {
+                        <p class="dbr-emp-note" i18n="@@bank_programs.dbr.follows">
+                          These are the program catalog's figures for {{ catalogNameLabel() }}, and
+                          this program follows them: a change there changes this program too.
                         </p>
-                      </nz-form-control>
-                    </nz-form-item>
-                  </div>
-
-                  <!-- A cap that depends on WHO the applicant is rather than on what they
-                       earn — the "50% salaried / 40% self-employed" half the sheets state.
-                       It beats the band table when set, which is what the sheet means. -->
-                  <div class="dbr-bands" [class.is-muted]="skipDbr">
-                    <h3
-                      class="dbr-bands-title"
-                      id="dbrEmpTitle"
-                      i18n="@@bank_programs.eligibility.dbr_by_employment"
-                    >
-                      Caps by kind of applicant
-                    </h3>
-                    <!-- The sentence branches because the old one was FALSE half the time:
-                         it said "falls through to the bands above" on a program with no band
-                         table, which is the default. Where a blank row lands is a fact this
-                         card already knows, so it says the true half. -->
-                    <p class="dbr-emp-note">
-                      @if (dbrBands().length > 0) {
-                        <ng-container
-                          i18n="@@bank_programs.eligibility.dbr_by_employment.note_bands"
-                          >A figure here wins for that kind of applicant whatever they earn. Leave a
-                          row blank and the income bands above apply.</ng-container
-                        >
+                        <p class="take-default-line">
+                          <!-- Named apart from the I-Score row's button of the same words
+                               further down this card; the visible words stay in the name. -->
+                          <button
+                            type="button"
+                            class="take-default"
+                            (click)="overrideCatalogDbr()"
+                            [attr.aria-label]="dbrOverrideAria"
+                            i18n="@@bank_programs.eligibility.iscore.override"
+                          >
+                            Override for this bank
+                          </button>
+                          <span class="dbr-source-sep" aria-hidden="true">·</span>
+                          <a
+                            class="take-default"
+                            [routerLink]="catalogDbrLink()"
+                            [queryParams]="{ step: 3 }"
+                            target="_blank"
+                            rel="noopener"
+                            i18n="@@bank_programs.dbr.open_catalog"
+                            >Open in the program catalog</a
+                          >
+                        </p>
                       } @else {
-                        <ng-container i18n="@@bank_programs.eligibility.dbr_by_employment.note_flat"
-                          >A figure here wins for that kind of applicant whatever they earn. Leave a
-                          row blank and the cap above applies.</ng-container
-                        >
+                        @if (catalogDbr(); as cat) {
+                          <p class="dbr-emp-note" i18n="@@bank_programs.dbr.own">
+                            This bank's own figures. Nothing typed here changes the program catalog,
+                            which states {{ cat.dbrCapPercent }}% for {{ catalogNameLabel() }}.
+                          </p>
+                          @if (dbrBands().length > 0) {
+                            <p
+                              class="dbr-emp-note"
+                              role="status"
+                              i18n="@@bank_programs.dbr.bands_dropped"
+                            >
+                              This program also caps by income. Going back to the catalog's figures
+                              drops those income caps.
+                            </p>
+                          }
+                          <p class="take-default-line">
+                            <button
+                              type="button"
+                              class="take-default"
+                              (click)="followCatalogDbr()"
+                              i18n="@@bank_programs.dbr.back_to_catalog"
+                            >
+                              Back to the program catalog's figures
+                            </button>
+                          </p>
+                        } @else {
+                          <p class="dbr-emp-note" i18n="@@bank_programs.dbr.no_catalog">
+                            The program catalog states no debt burden for {{ catalogNameLabel() }}
+                            yet, so these figures are this bank's own.
+                          </p>
+                          <p class="take-default-line">
+                            <a
+                              class="take-default"
+                              [routerLink]="catalogDbrLink()"
+                              [queryParams]="{ step: 3 }"
+                              target="_blank"
+                              rel="noopener"
+                              i18n="@@bank_programs.dbr.set_in_catalog"
+                              >Set it in the program catalog</a
+                            >
+                          </p>
+                        }
                       }
-                    </p>
-                    <!-- Rows, not a three-column auto-fit grid. The grid gave each 6rem field a
-                         14rem cell, so every field trailed half a column of dead space and the
-                         three of them never lined up under one another. -->
-                    <!-- Named by its own heading: a bare list of three percentages announces as
-                         "list, 3 items" with nothing saying what the three are caps ON. Each field
-                         carries the fall-through in words itself, so the list needs no description
-                         on top of that. -->
-                    <ul class="dbr-emp" aria-labelledby="dbrEmpTitle">
-                      @for (bucket of employmentBuckets; track bucket) {
-                        <li class="dbr-emp-row">
-                          <label class="dbr-emp-label" [attr.for]="'dbrEmp-' + bucket">{{
-                            employmentBucketLabel(bucket)
-                          }}</label>
-                          <!-- The house field (v18.1.5): the unit lives INSIDE the box. As a bare
-                               input with a floating "%" beside it, the three of these read as
-                               unlabelled slabs with stray symbols after them — and it was the only
-                               figure input on this card outside the shared control. -->
-                          <app-figure-field
-                            [fieldId]="'dbrEmp-' + bucket"
-                            [value]="dbrByEmployment()[bucket] ?? ''"
-                            (valueChange)="setDbrForEmployment(bucket, $event)"
-                            unit="%"
-                            [placeholder]="dbrEmploymentFallback()"
-                            [placeholderNote]="dbrEmploymentFallbackNote()"
-                          ></app-figure-field>
-                        </li>
-                      }
-                    </ul>
-                  </div>
+                    </div>
+                  }
+
+                  @if (dbrFollows()) {
+                    @if (catalogDbr(); as cat) {
+                      <app-dbr-caps
+                        class="dbr-mirror"
+                        [class.is-muted]="skipDbr"
+                        idPrefix="dbrCatalog"
+                        [readonly]="true"
+                        [cap]="cat.dbrCapPercent ?? ''"
+                        [byEmployment]="cat.dbrCapPercentByEmploymentType ?? {}"
+                      />
+                    }
+                  } @else {
+                    <!-- One number: a hand-sized field rather than one stretching half
+                   the card. -->
+                    <div class="dbr-grid">
+                      <nz-form-item class="dbr-cap" [class.is-muted]="skipDbr">
+                        <nz-form-label [nzFor]="'dbrCapPercent'" nzRequired>
+                          <span i18n="@@bank_programs.field.dbr_cap">DBR cap</span>
+                        </nz-form-label>
+                        <nz-form-control [nzErrorTip]="fieldErrorTpl">
+                          <nz-input-group nzAddOnAfter="%" class="rate-group">
+                            <input
+                              nz-input
+                              id="dbrCapPercent"
+                              formControlName="dbrCapPercent"
+                              inputmode="decimal"
+                              placeholder="50.0000"
+                            />
+                          </nz-input-group>
+                          <p class="field-hint" i18n="@@bank_programs.field.dbr_cap.hint">
+                            Counts every instalment the customer already carries.
+                          </p>
+                        </nz-form-control>
+                      </nz-form-item>
+                    </div>
+
+                    <!-- A cap that depends on WHO the applicant is rather than on what they
+                         earn — the "50% salaried / 40% self-employed" half the sheets state.
+                         It beats the band table when set, which is what the sheet means. -->
+                    <div class="dbr-bands" [class.is-muted]="skipDbr">
+                      <h3
+                        class="dbr-bands-title"
+                        id="dbrEmpTitle"
+                        i18n="@@bank_programs.eligibility.dbr_by_employment"
+                      >
+                        Caps by kind of applicant
+                      </h3>
+                      <!-- The sentence branches because the old one was FALSE half the time:
+                           it said "falls through to the bands above" on a program with no band
+                           table, which is the default. Where a blank row lands is a fact this
+                           card already knows, so it says the true half. -->
+                      <p class="dbr-emp-note">
+                        @if (dbrBands().length > 0) {
+                          <ng-container
+                            i18n="@@bank_programs.eligibility.dbr_by_employment.note_bands"
+                            >A figure here wins for that kind of applicant whatever they earn. Leave
+                            a row blank and the income bands above apply.</ng-container
+                          >
+                        } @else {
+                          <ng-container
+                            i18n="@@bank_programs.eligibility.dbr_by_employment.note_flat"
+                            >A figure here wins for that kind of applicant whatever they earn. Leave
+                            a row blank and the cap above applies.</ng-container
+                          >
+                        }
+                      </p>
+                      <!-- Rows, not a three-column auto-fit grid. The grid gave each 6rem field a
+                           14rem cell, so every field trailed half a column of dead space and the
+                           three of them never lined up under one another. -->
+                      <!-- Named by its own heading: a bare list of three percentages announces as
+                           "list, 3 items" with nothing saying what the three are caps ON. Each field
+                           carries the fall-through in words itself, so the list needs no description
+                           on top of that. -->
+                      <ul class="dbr-emp" aria-labelledby="dbrEmpTitle">
+                        @for (bucket of employmentBuckets; track bucket) {
+                          <li class="dbr-emp-row">
+                            <label class="dbr-emp-label" [attr.for]="'dbrEmp-' + bucket">{{
+                              employmentBucketLabel(bucket)
+                            }}</label>
+                            <!-- The house field (v18.1.5): the unit lives INSIDE the box. As a bare
+                                 input with a floating "%" beside it, the three of these read as
+                                 unlabelled slabs with stray symbols after them — and it was the only
+                                 figure input on this card outside the shared control. -->
+                            <app-figure-field
+                              [fieldId]="'dbrEmp-' + bucket"
+                              [value]="dbrByEmployment()[bucket] ?? ''"
+                              (valueChange)="setDbrForEmployment(bucket, $event)"
+                              unit="%"
+                              [placeholder]="dbrEmploymentFallback()"
+                              [placeholderNote]="dbrEmploymentFallbackNote()"
+                            ></app-figure-field>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+
+                  <!-- THIS LOAN'S OWN INSTALMENT (v37.10.0). The client's mortgage rule is two
+                       limits: this loan's instalment at most 40% of income, and every instalment
+                       together at most the cap above. The bank's own figure either way, never the
+                       catalog's, so it sits outside the follow / override block. Shown on a
+                       mortgage program, or wherever one is already stored. -->
+                  @if (showsInstallmentCap()) {
+                    <div class="dbr-grid">
+                      <nz-form-item class="dbr-cap" [class.is-muted]="skipDbr">
+                        <nz-form-label [nzFor]="'installmentCapPercent'">
+                          <span i18n="@@bank_programs.field.installment_cap"
+                            >Limit on this loan's instalment</span
+                          >
+                        </nz-form-label>
+                        <nz-form-control [nzErrorTip]="fieldErrorTpl">
+                          <nz-input-group nzAddOnAfter="%" class="rate-group">
+                            <input
+                              nz-input
+                              id="installmentCapPercent"
+                              formControlName="installmentCapPercent"
+                              inputmode="decimal"
+                              placeholder="40"
+                              aria-describedby="installmentCapPercentHint"
+                            />
+                          </nz-input-group>
+                          <p
+                            id="installmentCapPercentHint"
+                            class="field-hint"
+                            i18n="@@bank_programs.field.installment_cap.hint"
+                          >
+                            The most this loan's monthly instalment may take of the income. The cap
+                            above counts every instalment together. Leave it blank for no such
+                            limit.
+                          </p>
+                        </nz-form-control>
+                      </nz-form-item>
+                    </div>
+                  }
 
                   <!-- WHAT THE BUREAU SCORE IS WORTH. On this card and not on the money
                        step, beside the three debt-burden caps, because it is the other half
@@ -2336,76 +2537,94 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                     <h3 class="dbr-bands-title" i18n="@@bank_programs.eligibility.iscore">
                       What each I-Score is worth
                     </h3>
-                    <!-- THREE STATES, because two would be a lie. Blank with a product table
-                         behind it is not "this bank does not score" — it is quoting the
-                         product's tiers, and the engine reads them there. So both directions
-                         are offered as what they are rather than as an empty box and a full
-                         one: taking a copy stops following the product, and giving it back is
-                         the only way to follow again. Neither is left to be inferred from
-                         typing. -->
-                    @if (iScoreInherits()) {
-                      <p class="dbr-emp-note">
-                        <ng-container i18n="@@bank_programs.eligibility.iscore.note_inherited"
-                          >The product's tiers apply. A score this table does not raise or lower
-                          counts the figure in full.</ng-container
-                        >
-                      </p>
-                      <p class="take-default-line">
-                        <button
-                          type="button"
-                          class="take-default"
-                          (click)="stateOwnIScoreTiers()"
-                          i18n="@@bank_programs.eligibility.iscore.set_own"
-                        >
-                          Set this bank's own tiers
-                        </button>
-                      </p>
-                    } @else if (iScoreInheritable()) {
-                      <p class="take-default-line">
-                        <button
-                          type="button"
-                          class="take-default"
-                          (click)="backToProductIScoreTiers()"
-                          i18n="@@bank_programs.eligibility.iscore.back_to_product"
-                        >
-                          Back to the product's tiers
-                        </button>
+                    <!-- THE ROWS ARE THE I-SCORE CLASSES ON MANAGE VALUES -- or the product's
+                         tiers, when the product behind this program states some -- and only the
+                         percentage beside each one is ever this bank's. No row is added,
+                         removed or re-cut here: which score ranges exist is a platform fact. An
+                         override is a COPY of the classes carrying this bank's figures, and
+                         Manage values itself is never written from this screen.
+
+                         Two states, each offered as what it is. Following the defaults, the
+                         table is the fact the engine quotes and a button takes a copy; on a
+                         copy, every figure is a box and a link gives the table back. A new
+                         program starts on the first, so it quotes the classes as they stand. -->
+                    @if (iScoreBaseRows().length === 0) {
+                      <p
+                        class="dbr-emp-note"
+                        i18n="@@bank_programs.eligibility.iscore.note_no_classes"
+                      >
+                        The I-Score classes on Manage values are missing or incomplete, so every
+                        score counts in full. Complete them on Manage values first.
                       </p>
                     } @else {
-                      <p class="dbr-emp-note">
-                        <!-- v30.4.0: empty no longer means "counts in full". It means the SHARED
-                             table — the I-Score classes on Manage values — applies. -->
-                        <ng-container i18n="@@bank_programs.eligibility.iscore.note_shared"
-                          >Leave it empty and the standard I-Score classes on Manage values apply to
-                          this program. Type a table only where this bank scores
-                          differently.</ng-container
-                        >
-                      </p>
+                      @if (iScoreInherits()) {
+                        <p class="dbr-emp-note">
+                          @if (iScoreBaseSource() === 'product') {
+                            <ng-container i18n="@@bank_programs.eligibility.iscore.note_inherited"
+                              >The product's tiers apply. A score this table does not raise or lower
+                              counts the figure in full.</ng-container
+                            >
+                          } @else {
+                            <ng-container i18n="@@bank_programs.eligibility.iscore.note_classes"
+                              >These are the I-Score classes on Manage values, and this program
+                              quotes them. Override them only where this bank counts a score
+                              differently.</ng-container
+                            >
+                          }
+                        </p>
+                        <p class="take-default-line">
+                          <button
+                            type="button"
+                            class="take-default"
+                            (click)="stateOwnIScoreTiers()"
+                            i18n="@@bank_programs.eligibility.iscore.override"
+                          >
+                            Override for this bank
+                          </button>
+                        </p>
+                      } @else {
+                        <p class="dbr-emp-note" i18n="@@bank_programs.eligibility.iscore.note_own">
+                          This bank's own figures. The classes and their scores cannot change here,
+                          and nothing typed here changes Manage values.
+                        </p>
+                        @if (iScoreOffClasses()) {
+                          <p
+                            class="dbr-emp-note"
+                            role="status"
+                            i18n="@@bank_programs.eligibility.iscore.off_classes"
+                          >
+                            This bank's table was cut on other score ranges than these classes. Type
+                            each figure again, or go back to the defaults.
+                          </p>
+                        }
+                        <p class="take-default-line">
+                          @if (iScoreBaseSource() === 'product') {
+                            <button
+                              type="button"
+                              class="take-default"
+                              (click)="backToIScoreDefaults()"
+                              i18n="@@bank_programs.eligibility.iscore.back_to_product"
+                            >
+                              Back to the product's tiers
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="take-default"
+                              (click)="backToIScoreDefaults()"
+                              i18n="@@bank_programs.eligibility.iscore.back_to_classes"
+                            >
+                              Back to the Manage values figures
+                            </button>
+                          }
+                        </p>
+                      }
+                      <app-iscore-table
+                        [rows]="iScoreRows()"
+                        [inherited]="iScoreInherits()"
+                        (valueChange)="setIScoreFigure($event)"
+                      ></app-iscore-table>
                     }
-                    @if (!iScoreInherits() && iScoreClassBands().length > 0) {
-                      <!-- The six bureau classes from Manage values, as a starting table: one
-                           row per class at 100%, so pressing it moves no figure until the
-                           operator types this bank's factors. -->
-                      <p class="take-default-line">
-                        <button
-                          type="button"
-                          class="take-default"
-                          (click)="useIScoreClasses()"
-                          i18n="@@bank_programs.eligibility.iscore.use_classes"
-                        >
-                          Use the standard I-Score classes
-                        </button>
-                      </p>
-                    }
-                    <app-income-bands-editor
-                      [bands]="iScoreTiers()"
-                      (bandsChange)="setIScoreTiers($event)"
-                      [unit]="iScoreRangeUnit"
-                      [valueLabel]="iScoreValueLabel"
-                      [lockedEdges]="iScoreLockedEdges()"
-                      [inherited]="iScoreInherits()"
-                      [coverAll]="true"
-                    ></app-income-bands-editor>
                   </div>
 
                   <!-- The narrowest cap of the four, and the one that beats the other three —
@@ -2493,30 +2712,30 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                   }
                 </div>
               </section>
-              <!-- Documents & notes closes the step, and it is the only card here with no
-                   validator on either field — it can never be what the step banner is talking
-                   about. Two optional boxes are the right thing to land on before Review. -->
+              <!-- Documents closes the step, and it has no validator — it can never be what
+                   the step banner is talking about. The operator-notes box is gone: no quote,
+                   offer or app screen read it (a stored note is kept and sent back). -->
               <section id="card-documents" class="card" formGroupName="documents">
                 <header class="card-head">
                   <div>
-                    <h2 class="card-title" i18n="@@bank_programs.form.documents.title">
-                      Documents &amp; notes
-                    </h2>
-                    <p class="card-sub" i18n="@@bank_programs.form.documents.sub">
-                      Required uploads and free-form operator notes.
+                    <h2 class="card-title" i18n="@@bank_programs.review.group.documents">Documents</h2>
+                    <p class="card-sub" i18n="@@bank_programs.form.documents.sub_v2">
+                      What the customer uploads before the application is sent.
                     </p>
                   </div>
                 </header>
                 <div class="grid">
                   <nz-form-item class="span-2">
-                    <nz-form-label i18n="@@bank_programs.field.required_documents"
-                      >Required documents</nz-form-label
+                    <nz-form-label nzFor="documentKeys" i18n="@@bank_programs.field.documents"
+                      >Documents</nz-form-label
                     >
                     <nz-form-control [nzErrorTip]="fieldErrorTpl">
                       <nz-select
-                        formControlName="requiredDocuments"
+                        nzId="documentKeys"
+                        formControlName="documentKeys"
                         nzMode="multiple"
-                        nzPlaceHolder="Pick required documents"
+                        nzPlaceHolder="Pick documents"
+                        i18n-nzPlaceHolder="@@bank_programs.field.documents_placeholder"
                       >
                         @for (o of documentOptions(); track o.value) {
                           <nz-option [nzValue]="o.value" [nzLabel]="o.label"></nz-option>
@@ -2524,20 +2743,49 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
                       </nz-select>
                     </nz-form-control>
                   </nz-form-item>
-                  <nz-form-item class="span-2">
-                    <nz-form-label [nzFor]="'operatorNotes'" i18n="@@bank_programs.field.notes"
-                      >Notes</nz-form-label
+                  <!-- v37.6.0 — each picked document is Required (the app sends nothing until
+                       it is in) or Optional (listed, marked, skippable). New picks start
+                       Required: that is what every document meant before. -->
+                  @if (pickedDocuments().length > 0) {
+                    <ul class="span-2 doc-list">
+                      @for (d of pickedDocuments(); track d.key) {
+                        <li class="doc-row">
+                          <span class="doc-name" [id]="'doc-' + d.key">{{ d.label }}</span>
+                          <div
+                            class="seg"
+                            role="radiogroup"
+                            [attr.aria-labelledby]="'doc-' + d.key"
+                          >
+                            <button
+                              type="button"
+                              role="radio"
+                              [attr.aria-checked]="!d.optional"
+                              (click)="setDocumentOptional(d.key, false)"
+                              i18n="@@bank_programs.documents.required"
+                            >
+                              Required
+                            </button>
+                            <button
+                              type="button"
+                              role="radio"
+                              [attr.aria-checked]="d.optional"
+                              (click)="setDocumentOptional(d.key, true)"
+                              i18n="@@bank_programs.documents.optional"
+                            >
+                              Optional
+                            </button>
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                    <p
+                      class="span-2 field-hint is-read"
+                      i18n="@@bank_programs.documents.optional_hint"
                     >
-                    <nz-form-control [nzErrorTip]="fieldErrorTpl">
-                      <textarea
-                        nz-input
-                        id="operatorNotes"
-                        formControlName="operatorNotes"
-                        rows="3"
-                        placeholder="Operator-facing notes (optional)"
-                      ></textarea>
-                    </nz-form-control>
-                  </nz-form-item>
+                      The customer can send the application without an optional document. Required
+                      ones must all be uploaded first.
+                    </p>
+                  }
                 </div>
               </section>
             }
@@ -2768,6 +3016,34 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
       .take-default-line {
         margin: 0 0 var(--space-2);
       }
+      /* Whose caps (v37.8.0): one line of where the figures come from and the one verb that
+         changes it, above the figures it is about. */
+      .dbr-source {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin-block-end: var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md);
+        background: var(--color-surface-row-hover);
+        max-inline-size: 46rem;
+      }
+      .dbr-source .take-default-line {
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .dbr-source-sep {
+        color: var(--color-text-tertiary);
+      }
+      .dbr-mirror {
+        transition: opacity var(--motion-duration-base) var(--motion-easing-standard);
+      }
+      .dbr-mirror.is-muted {
+        opacity: 0.55;
+      }
       .take-default {
         border: 0;
         background: none;
@@ -2923,6 +3199,59 @@ function carriedKeysOf<T extends object, K extends readonly (keyof T & string)[]
          be read; secondary is 5.29:1. */
       .field-hint.is-read {
         color: var(--color-text-secondary);
+      }
+
+      /* v37.6.0 — the picked documents, one row each with its Required / Optional switch. */
+      .doc-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
+      }
+      .doc-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: var(--space-2) var(--space-3);
+        padding: var(--space-2) var(--space-3);
+      }
+      .doc-row + .doc-row {
+        border-block-start: 1px solid var(--color-border-default);
+      }
+      .doc-name {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+        color: var(--color-text-primary);
+      }
+      .seg {
+        display: inline-flex;
+        flex-shrink: 0;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        background: var(--color-surface-default);
+        padding: var(--space-1) var(--space-3);
+        cursor: pointer;
+        font: inherit;
+        font-size: var(--text-sm);
+        color: var(--color-text-primary);
+      }
+      .seg button + button {
+        border-inline-start: 1px solid var(--color-border-default);
+      }
+      .seg button[aria-checked='true'] {
+        background: var(--color-brand-primary);
+        color: var(--color-text-on-brand);
+        font-weight: var(--font-weight-semibold);
+      }
+      .seg button:focus-visible {
+        outline: 2px solid var(--focus-ring-color);
+        outline-offset: -2px;
       }
 
       /* The cover control sits BELOW the fee grid rather than inside it: it is a table, not
@@ -4270,6 +4599,9 @@ export class BankProgramFormPage implements OnInit {
       // anybody has answered. This is what stops Continue walking past an unanswered
       // question into a name picker that would have nothing to filter on.
       if (this.basisAnswered() === null) out.push('basis');
+      // A car program says what it finances — new cars, used cars or both — before anything
+      // else. No default, so Continue would otherwise pass an unanswered question.
+      if (this.isAutoLoan() && this.carConditionSignal() === null) out.push('carCondition');
       // The name↔category verdict is a signal, so Continue would sail past it and the
       // save would fail on the server (`PROGRAM_NAME_KEY_NOT_IN_CATEGORY`).
       if (this.programNameMismatch() !== null) out.push('nameCategory');
@@ -4287,15 +4619,24 @@ export class BankProgramFormPage implements OnInit {
     // The two grids, same reason as the DBR table one line up: both live in a signal rather
     // than a control, so without this Continue walks past a broken table and the save comes
     // back `FACT_GRID_INVALID` from the server three steps later.
-    if (id === 'money' && this.rateGridError() !== null) out.push('rateGrid');
+    // On a car program the pricing card holds these grids and gates the step itself (below).
+    if (id === 'money' && !this.carCardOn() && this.rateGridError() !== null) out.push('rateGrid');
     // The cover table, on the money step beside the rate grid, for the same reason: a table
     // held in a signal walks past Continue and comes back `FACT_GRID_INVALID` from the
     // server. It is the one grid on this card that changes no figure, and it still must
     // block — a disclosure saved broken is a disclosure that never appears.
-    if (id === 'money' && this.carInsuranceGridError() !== null) out.push('carInsuranceGrid');
+    if (id === 'money' && !this.carCardOn() && this.carInsuranceGridError() !== null) {
+      out.push('carInsuranceGrid');
+    }
     // The plan card, for the same reason as the two grids above: six tables in signals, so a
     // half-typed row walks past Continue and comes back FACT_GRID_INVALID from the server.
-    if (id === 'money' && this.planCardError()) out.push('planCard');
+    if (id === 'money' && !this.carCardOn() && this.planCardError()) out.push('planCard');
+    if (id === 'money' && this.isAutoLoan() && casesHaveProblem(this.cases())) {
+      out.push('cases');
+    }
+    if (id === 'money' && this.carCardOn() && carPricingProblem(this.carPricing()) !== null) {
+      out.push('carPricing');
+    }
     // The DURATION, which is a verdict and not a control error for one reason: blank is legal
     // exactly when a surrogate product stands behind the program's name, and that answer
     // lives in a response the control cannot see. Without this the step would report every
@@ -4309,7 +4650,9 @@ export class BankProgramFormPage implements OnInit {
     // amount controls used to carry went — a `Validators.required` would refuse the one
     // state the product's default exists to make possible.
     if (id === 'money' && this.loanAmountsUnanswered()) out.push('loanAmounts');
-    if (id === 'requirements' && this.vehicleGridError() !== null) out.push('vehicleGrid');
+    if (id === 'requirements' && !this.carCardOn() && this.vehicleGridError() !== null) {
+      out.push('vehicleGrid');
+    }
     // The rule's own cap, same card, same reason and one step further: its control carries no
     // validator at all, so an out-of-range figure used to pass Continue AND Save and come back
     // as `INCOME_RULE_DBR_OVERRIDE_INVALID` from the server. Gated on the field being on screen
@@ -4469,6 +4812,11 @@ export class BankProgramFormPage implements OnInit {
     if (issues[0] === 'basis') {
       return $localize`:@@bank_programs.step.issue_income:Choose how the bank reads the income before you continue.`;
     }
+    // The car kind is the first card on the step, so it is said first — "2 fields need a
+    // value" points below it while the unanswered question sits at the top.
+    if (issues.includes('carCondition')) {
+      return $localize`:@@bank_programs.step.issue_car_condition:Say whether this program finances new cars, used cars or both before you continue.`;
+    }
     const count = this.controlIssueCount();
     // Otherwise the fields win — they are visible, individually flagged and countable.
     // A verdict speaks only when nothing else on the step is wrong, and each gets its own
@@ -4478,8 +4826,16 @@ export class BankProgramFormPage implements OnInit {
       switch (issues[0]) {
         case 'nameCategory':
           return $localize`:@@bank_programs.step.issue_name_category:This program name is not offered for this loan type. Pick another name, or add this loan type to it in the program catalog.`;
-        case 'incomeRule':
+        case 'incomeRule': {
+          const empty = this.pickedWayEmpty();
+          if (empty !== null) {
+            const way = empty.title;
+            return empty.productHasFigure
+              ? $localize`:@@bank_programs.step.issue_way_empty_default:${way}:WAY: has no amount yet. The grey number in its box is the product's, not this bank's — press Use it to take it, or type this bank's own.`
+              : $localize`:@@bank_programs.step.issue_way_empty:${way}:WAY: has no amount yet. Type this bank's figure in its box before you continue.`;
+          }
           return $localize`:@@bank_programs.step.issue_calculation:Say how this bank works the figure out — pick a way and fill its numbers — before you continue.`;
+        }
         case 'dbrBands':
           return $localize`:@@bank_programs.step.issue_dbr_bands:The caps by income band need fixing before you continue — see the message on the table.`;
         case 'dbrOverride':
@@ -4492,6 +4848,10 @@ export class BankProgramFormPage implements OnInit {
           return $localize`:@@bank_programs.step.issue_car_insurance_grid:The car-insurance table needs fixing before you continue — see the message under it.`;
         case 'planCard':
           return $localize`:@@bank_programs.step.issue_plan_card:A row of this bank's plans is not finished — fill it in, or remove the row.`;
+        case 'cases':
+          return $localize`:@@bank_programs.step.issue_cases:A case is not finished — see the message on it.`;
+        case 'carPricing':
+          return $localize`:@@bank_programs.step.issue_car_pricing:The pricing by down payment is not finished — see the message under the line.`;
         case 'tenor':
           return $localize`:@@bank_programs.step.issue_tenor:Say how long this bank lends for — both months, or neither if it follows the product's duration.`;
         case 'loanAmounts':
@@ -4627,6 +4987,77 @@ export class BankProgramFormPage implements OnInit {
   readonly ltvCeilingByFact = signal<FactGridConfig | null>(null);
   readonly minAmountByFact = signal<FactGridConfig | null>(null);
   readonly minMonthsByFact = signal<FactGridConfig | null>(null);
+  /** The oldest the car may be when the loan ends — a column of the plan table only. */
+  readonly maxCarAgeAtEndYearsByFact = signal<FactGridConfig | null>(null);
+  /** The car pricing card's two figures with no older editor (v37.0.0). */
+  readonly interestFreeYearsByFact = signal<FactGridConfig | null>(null);
+  readonly maxVehicleAgeYearsByFact = signal<FactGridConfig | null>(null);
+
+  /**
+   * THE CAR PRICING CARD (v37.0.0) — the one place a car program's price is stated. It reads
+   * the program's own five grids, or, while the program follows its product, the product's
+   * (a copy: the first edit makes them this bank's). Grids the card cannot read are left as
+   * they are and the older editors stay on screen.
+   */
+  private readonly carPricingEdited = signal<CarPricing | null>(null);
+  /** This program's own five grids, as the save would send them. */
+  private readonly ownCarGrids = computed<CarPricingGrids>(() => ({
+    ...(this.toggles.rateGrid() && this.rateByFact() ? { rateByFact: this.rateByFact()! } : {}),
+    ...(this.toggles.vehicleGrid() && this.maxMonthsByFact() ? { maxMonthsByFact: this.maxMonthsByFact()! } : {}),
+    ...(this.toggles.carInsuranceGrid() && this.carInsuranceRateByFact()
+      ? { carInsuranceRateByFact: this.carInsuranceRateByFact()! }
+      : {}),
+    ...(this.interestFreeYearsByFact() ? { interestFreeYearsByFact: this.interestFreeYearsByFact()! } : {}),
+    ...(this.maxVehicleAgeYearsByFact() ? { maxVehicleAgeYearsByFact: this.maxVehicleAgeYearsByFact()! } : {}),
+  }));
+  private readonly carPricingStart = computed<{ pricing: CarPricing; unreadable: boolean }>(() => {
+    // The product's figures only while this program follows them; a program on its own reads
+    // its own (none yet → one band at its current flat rate, so nothing it quotes moves).
+    const source = this.plansInherits() ? this.productPlans() : this.ownCarGrids();
+    if (source === null || !hasCarPricingGrids(source)) {
+      const empty = emptyCarPricing();
+      const base = this.pricingGroup.controls.baseRatePercent?.value;
+      if (!this.plansInherits() && base) empty.rows[0] = { rate: String(base) };
+      return { pricing: empty, unreadable: false };
+    }
+    const read = carPricingFromGrids(source);
+    return read === null ? { pricing: emptyCarPricing(), unreadable: true } : { pricing: read, unreadable: false };
+  });
+  readonly carPricing = computed<CarPricing>(() => this.carPricingEdited() ?? this.carPricingStart().pricing);
+  readonly carPricingUnreadable = computed(
+    () => this.carPricingEdited() === null && this.carPricingStart().unreadable,
+  );
+  readonly carCardOn = computed(() => this.isAutoLoan() && !this.carPricingUnreadable());
+  /** The card's car lists — categories, brands under them, models under those (v37.2.0). */
+  protected readonly carLists = computed(() =>
+    carListOptions(
+      {
+        categories: this.enums.membersFor('car_category')(),
+        brands: this.enums.membersFor('car_brand')(),
+        models: this.enums.membersFor('car_model')(),
+      },
+      this.localeIsAr,
+    ),
+  );
+
+  /** Every edit on the card becomes this bank's own grids, written where the save reads them. */
+  protected onCarPricingChange(next: CarPricing): void {
+    // Following the product's plans: take ALL of them as this bank's own first (financed share,
+    // smallest loan, shortest term, end-of-loan age), or 'own' would drop them on the save.
+    if (this.plansInherits()) this.stateOwnPlans();
+    this.carPricingEdited.set(next);
+    const g = carPricingToGrids(next);
+    this.rateByFact.set(g.rateByFact ?? null);
+    this.toggles.rateGrid.set(g.rateByFact !== undefined);
+    this.maxMonthsByFact.set(g.maxMonthsByFact ?? null);
+    this.toggles.vehicleGrid.set(g.maxMonthsByFact !== undefined);
+    this.carInsuranceRateByFact.set(g.carInsuranceRateByFact ?? null);
+    this.toggles.carInsuranceGrid.set(g.carInsuranceRateByFact !== undefined);
+    this.interestFreeYearsByFact.set(g.interestFreeYearsByFact ?? null);
+    this.maxVehicleAgeYearsByFact.set(g.maxVehicleAgeYearsByFact ?? null);
+    this.plansSource.set('own');
+    this.markPlansDirty();
+  }
   readonly rateGridError = computed(() =>
     this.toggles.rateGrid() ? factGridErrorFor(this.rateByFact(), 'ratePercent') : null,
   );
@@ -4677,11 +5108,6 @@ export class BankProgramFormPage implements OnInit {
   private readonly loadedProgramCode = signal<string | null>(null);
 
   // Enum-driven option signals
-  readonly employmentOptions = computed(() =>
-    this.enums
-      .membersFor('employment_type')()
-      .map((m) => ({ value: m.key, label: m.labelEn })),
-  );
   readonly transferOptions = computed(() =>
     this.enums
       .membersFor('transfer_type')()
@@ -4695,6 +5121,28 @@ export class BankProgramFormPage implements OnInit {
       .membersFor('required_document')()
       .map((m) => ({ value: m.key, label: this.localeIsAr ? m.labelAr : m.labelEn })),
   );
+  /** Marks one picked document Optional (or back to Required). */
+  setDocumentOptional(key: string, optional: boolean): void {
+    const ctl = this.form.controls.documents.controls.optionalDocuments;
+    const rest = ctl.value.filter((k) => k !== key);
+    ctl.setValue(optional ? [...rest, key] : rest);
+    ctl.markAsDirty();
+  }
+
+  /**
+   * The picked list split into the two stored ones, each in the operator's order. A key marked
+   * Optional and then unpicked is in neither.
+   */
+  private splitDocuments(dc: { documentKeys: string[]; optionalDocuments: string[] }): {
+    required: string[];
+    optional: string[];
+  } {
+    const optional = new Set(dc.optionalDocuments);
+    return {
+      required: dc.documentKeys.filter((k) => !optional.has(k)),
+      optional: dc.documentKeys.filter((k) => optional.has(k)),
+    };
+  }
   /**
    * The loan type this form is operating under, or `null` when it has not been
    * decided (create reached without `?category=`). Read-only by design: the
@@ -4752,10 +5200,9 @@ export class BankProgramFormPage implements OnInit {
         nonNullable: true,
         validators: [Validators.required, Validators.maxLength(64)],
       }),
-      friendlyName: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required, Validators.maxLength(120)],
-      }),
+      // Not on the form (the offer screens never show it): follows the catalog name, see
+      // seedFriendlyName. No validator — a hidden field must not block a step.
+      friendlyName: new FormControl('', { nonNullable: true }),
       friendlyNameAr: new FormControl<string | null>(null, {
         validators: [Validators.maxLength(120)],
       }),
@@ -4777,6 +5224,10 @@ export class BankProgramFormPage implements OnInit {
        * the API field, the DB column and the offer snapshot.)
        */
       isShariaCompliant: new FormControl(false, { nonNullable: true }),
+      // No default: on a car program this is the first thing asked, and a preselected "Both"
+      // let a program finance both kinds without anyone deciding it. Required on car only —
+      // a verdict (`signalIssues('program')`), since the group is shared with every loan type.
+      carCondition: new FormControl<CarCondition | null>(null),
     }),
     // NOT `Validators.required`, and not `nonNullable`, on the two months. Blank is a real
     // answer now — it means "read the surrogate product's duration" — and a required control
@@ -4812,9 +5263,9 @@ export class BankProgramFormPage implements OnInit {
       qualitativeReviewMaxEGP: new FormControl<string | null>(null),
       /**
        * The share of the asset's price this program finances — 40% against a 60% down
-       * payment. Rendered on a car or a mortgage program only: the engine reads it for a CAR
-       * (`pipeline/ltv-ceiling.ts`), and a mortgage states it for the record until its own
-       * price stops being a bucket.
+       * payment. Rendered on a car or a mortgage program only, and the engine reads it on both
+       * (`pipeline/ltv-ceiling.ts`): of the car's price, or (v37.10.0) of the unit's value the
+       * mortgage applicant states.
        */
       ltvCeilingPercent: new FormControl<string | null>(null, {
         // Bounded here as well as at the DTO: an out-of-range share is refused by the server
@@ -4855,10 +5306,9 @@ export class BankProgramFormPage implements OnInit {
       }),
     }),
     eligibility: this.fb.nonNullable.group({
-      acceptedEmploymentTypes: new FormControl<string[]>(['salaried'], {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
+      // Not on the form (nobody is asked the job, match-gate.ts does not enforce it): kept so
+      // a save sends back what is stored. No validator — a hidden field must not block a step.
+      acceptedEmploymentTypes: new FormControl<string[]>(['salaried'], { nonNullable: true }),
       // Defaults to the transfer types an applicant can actually answer. The old
       // default was the three bank-internal payroll grades, which no applicant
       // can ever produce — every new program rejected everyone on this check.
@@ -4882,9 +5332,21 @@ export class BankProgramFormPage implements OnInit {
         nonNullable: true,
         validators: [Validators.required, Validators.min(0)],
       }),
-      dbrCapPercent: new FormControl('50.0', {
+      dbrCapPercent: new FormControl(DEFAULT_DBR_CAP_PERCENT, {
         nonNullable: true,
         validators: [Validators.required],
+      }),
+      /**
+       * v37.10.0 — the most THIS loan's instalment may take of the income (a mortgage's 40%),
+       * beside the cap above, which counts every instalment. Blank = no such limit. Bounded
+       * here as well as at the DTO, for the reason `ltvCeilingPercent` states.
+       */
+      installmentCapPercent: new FormControl<string | null>(null, {
+        validators: [
+          Validators.pattern(/^\d{1,3}(\.\d{1,4})?$/),
+          Validators.min(0.01),
+          Validators.max(100),
+        ],
       }),
       skipDbrCheck: new FormControl(false, { nonNullable: true }),
       requiresCD: new FormControl(false, { nonNullable: true }),
@@ -4972,7 +5434,13 @@ export class BankProgramFormPage implements OnInit {
       }),
     }),
     documents: this.fb.nonNullable.group({
-      requiredDocuments: new FormControl<string[]>([], { nonNullable: true }),
+      /**
+       * Every document the bank lists, in the operator's order — required AND optional. The
+       * save splits it by `optionalDocuments` into the two stored lists (v37.6.0).
+       */
+      documentKeys: new FormControl<string[]>([], { nonNullable: true }),
+      /** The picked keys marked Optional. A key no longer picked is ignored on save. */
+      optionalDocuments: new FormControl<string[]>([], { nonNullable: true }),
       operatorNotes: new FormControl<string | null>(null),
       operatorTips: this.fb.nonNullable.array<string>([]),
     }),
@@ -5014,6 +5482,21 @@ export class BankProgramFormPage implements OnInit {
   // Plain min/max month inputs (consistent with the rest of the form, e.g. the
   // age fields). tenor.minMonths/maxMonths remain the source of truth; these
   // signals only drive the "≈ N years" hint shown under each input.
+  private readonly documentsValue = toSignal(this.form.controls.documents.valueChanges, {
+    initialValue: this.form.controls.documents.getRawValue(),
+  });
+  /** The picked documents in the operator's order, each with its Required / Optional mark. */
+  readonly pickedDocuments = computed(() => {
+    const v = this.documentsValue();
+    const labels = new Map(this.documentOptions().map((o) => [o.value, o.label]));
+    const optional = new Set(v.optionalDocuments ?? []);
+    return (v.documentKeys ?? []).map((key) => ({
+      key,
+      label: labels.get(key) ?? key,
+      optional: optional.has(key),
+    }));
+  });
+
   private readonly tenorValue = toSignal(this.form.controls.tenor.valueChanges, {
     initialValue: this.form.controls.tenor.getRawValue(),
   });
@@ -5062,13 +5545,23 @@ export class BankProgramFormPage implements OnInit {
   /**
    * Whether this program lends against something with a price — a car or a property.
    *
-   * The LTV field is theirs alone: a personal loan has no price to take a share of, and the
-   * engine reads the percentage for a CAR only (a mortgage's price is still a bucket, and
-   * capping money by a bucket midpoint is the defect FR-018 exists to prevent).
+   * The LTV field is theirs alone: a personal loan has no price to take a share of. The engine
+   * reads the percentage of the car's price, or (v37.10.0) of the unit's value a mortgage
+   * applicant types — an exact amount now, not the bucket it once was.
    */
   protected financesAnAsset(): boolean {
     const cat = this.productCategorySignal();
     return cat === 'car' || cat === 'mortgage';
+  }
+
+  /**
+   * The "this loan's instalment" limit (v37.10.0): a mortgage program states it; any other
+   * shows it only where a figure is already stored, so a stored limit is never invisible.
+   */
+  protected showsInstallmentCap(): boolean {
+    if (this.productCategorySignal() === 'mortgage') return true;
+    const stored = this.form.controls.eligibility.controls.installmentCapPercent.value;
+    return stored !== null && stored.trim() !== '';
   }
 
   /**
@@ -5101,6 +5594,11 @@ export class BankProgramFormPage implements OnInit {
   readonly productCategorySignal = toSignal(
     this.form.controls.identity.controls.productCategory.valueChanges,
     { initialValue: this.form.controls.identity.controls.productCategory.value },
+  );
+  /** What a car program finances; `null` until answered. Drives the pricing card's figures. */
+  readonly carConditionSignal = toSignal(
+    this.form.controls.identity.controls.carCondition.valueChanges,
+    { initialValue: this.form.controls.identity.controls.carCondition.value },
   );
   /** Reactive view of identity.programType — drives the income-assumption block. */
   readonly programTypeSignal = toSignal(
@@ -5328,6 +5826,8 @@ export class BankProgramFormPage implements OnInit {
     // the signals the editor writes to — a computed view would be read-only, and the
     // operator has to be able to type straight into it.
     this.seedFromCatalog();
+    this.syncDbrWithCatalog();
+    this.seedMoneyFromProduct();
     this.seedCapFromProduct();
     this.recordSingleWay();
     if (this.fillOnArrival) {
@@ -5596,6 +6096,36 @@ export class BankProgramFormPage implements OnInit {
 
   /** The chosen way's title, as the editor names it — for the name-change confirmation. */
   readonly currentWayTitle = signal<string | null>(null);
+
+  /**
+   * The way this bank sells holds none of its own figures — or `null` when it does, or when
+   * there is no picked way to speak of.
+   *
+   * The commonest road to the calculation refusal: picking a way clears the way being left
+   * (`commitWay`), and the way picked is empty unless someone typed into it. Its box then
+   * shows the PRODUCT's figure in grey beside "Use it" — a placeholder, not a value — so the
+   * generic "pick a way and fill its numbers" sent the operator hunting for a fault on a
+   * screen that already showed a picked way and a number. This names the way and the fix.
+   *
+   * Only on a bank's OWN figures: one still on the catalog's has the product's numbers in
+   * every box, so an empty picked way there is not something this sentence describes.
+   */
+  private readonly pickedWayEmpty = computed<{ title: string; productHasFigure: boolean } | null>(
+    () => {
+      if (!this.productBacked() || this.amountsValue() !== 'own') return null;
+      const steps = this.ruleSteps();
+      const waysAre = this.ruleWaysAre();
+      const chosen = this.wayIdValue();
+      const title = this.currentWayTitle();
+      if (chosen === null || title === null) return null;
+      if (!waysOfRule(steps, waysAre).some((way) => way.id === chosen)) return null;
+      if (filledWayIds(steps, this.stepFigures(), waysAre).includes(chosen)) return null;
+      return {
+        title,
+        productHasFigure: filledWayIds(steps, this.ruleCatalogFigures(), waysAre).includes(chosen),
+      };
+    },
+  );
 
   /**
    * A product with ONE way has nothing to choose, and every surrogate program records the way
@@ -5875,17 +6405,7 @@ export class BankProgramFormPage implements OnInit {
           },
           {
             label: $localize`:@@bank_programs.review.life_insurance:Life insurance`,
-            value: v.fees.lifeInsuranceMandatory
-              ? $localize`:@@bank_programs.review.life_insurance_mandatory:${pct(v.fees.lifeInsurancePercent)}:rate: · mandatory`
-              : pct(v.fees.lifeInsurancePercent),
-          },
-          {
-            label: $localize`:@@bank_programs.review.late_fee:Late payment fee`,
-            value: pct(v.fees.latePaymentFeePercent),
-          },
-          {
-            label: $localize`:@@bank_programs.review.payoff:Payoff (cash / buyout)`,
-            value: `${pct(v.fees.payoffCashPercent)} / ${pct(v.fees.payoffBuyoutPercent)}`,
+            value: pct(v.fees.lifeInsurancePercent),
           },
         ],
       },
@@ -5906,21 +6426,24 @@ export class BankProgramFormPage implements OnInit {
             label: $localize`:@@bank_programs.review.min_job:Minimum months in job`,
             value: String(v.eligibility.minMonthsInJob),
           },
-          {
-            label: $localize`:@@bank_programs.review.employment:Employment types`,
-            value: this.labelsFor('employment_type', v.eligibility.acceptedEmploymentTypes),
-          },
-          {
-            label: $localize`:@@bank_programs.review.transfer:Transfer types`,
-            value: this.labelsFor('transfer_type', v.eligibility.acceptedTransferTypes),
-          },
+          // Read back only where the editor shows it (payslip programs).
+          ...(this.incomeSurrogateActive()
+            ? []
+            : [
+                {
+                  label: $localize`:@@bank_programs.review.transfer:Transfer types`,
+                  value: this.labelsFor('transfer_type', v.eligibility.acceptedTransferTypes),
+                },
+              ]),
           {
             label: $localize`:@@bank_programs.review.dbr:DBR cap`,
             value: v.eligibility.skipDbrCheck
               ? $localize`:@@bank_programs.review.dbr_skipped:Check skipped`
-              : bands > 0
-                ? $localize`:@@bank_programs.review.dbr_banded:${pct(v.eligibility.dbrCapPercent)}:cap: · ${bands}:bands: income bands`
-                : pct(v.eligibility.dbrCapPercent),
+              : this.dbrFollows()
+                ? $localize`:@@bank_programs.review.dbr_catalog:${pct(v.eligibility.dbrCapPercent)}:cap: · from the program catalog`
+                : bands > 0
+                  ? $localize`:@@bank_programs.review.dbr_banded:${pct(v.eligibility.dbrCapPercent)}:cap: · ${bands}:bands: income bands`
+                  : pct(v.eligibility.dbrCapPercent),
           },
           // Only when stated. It is the narrowest of the four caps and it beats the row above,
           // so a review that reads back 50% with no mention of it would be reading back a cap
@@ -5933,15 +6456,22 @@ export class BankProgramFormPage implements OnInit {
                 },
               ]
             : []),
-          // Every program type, like the editor it reads back: blank is a real answer
-          // (every score at 100%), and a table followed off the product is said to be one.
+          // v37.10.0 — only when stated: this loan's own instalment limit.
+          ...(v.eligibility.installmentCapPercent?.trim()
+            ? [
+                {
+                  label: $localize`:@@bank_programs.review.installment_cap:Limit on this loan's instalment`,
+                  value: pct(v.eligibility.installmentCapPercent),
+                },
+              ]
+            : []),
+          // Every program type, like the card it reads back: whose table the program quotes,
+          // said in words — the defaults (the product's or Manage values'), or this bank's own.
+          // An override equal to the defaults is saved as none, so it is reported as the
+          // defaults too.
           {
             label: $localize`:@@bank_programs.review.iscore:I-Score tiers`,
-            value: this.iScoreInherits()
-              ? $localize`:@@bank_programs.review.iscore_product:The product's · ${this.productIScoreTiers().length}:count: tiers`
-              : this.iScoreTiers().length > 0
-                ? $localize`:@@bank_programs.review.iscore_own:${this.iScoreTiers().length}:count: tiers`
-                : $localize`:@@bank_programs.review.iscore_none:None — every score counts at 100%`,
+            value: this.iScoreReviewText(),
           },
         ],
       },
@@ -5953,11 +6483,11 @@ export class BankProgramFormPage implements OnInit {
         rows: [
           {
             label: $localize`:@@bank_programs.review.documents:Required documents`,
-            value: this.labelsFor('required_document', v.documents.requiredDocuments),
+            value: this.labelsFor('required_document', this.splitDocuments(v.documents).required),
           },
           {
-            label: $localize`:@@bank_programs.review.notes:Notes`,
-            value: v.documents.operatorNotes ?? '',
+            label: $localize`:@@bank_programs.review.documents_optional:Optional documents`,
+            value: this.labelsFor('required_document', this.splitDocuments(v.documents).optional),
           },
         ],
       },
@@ -6096,6 +6626,8 @@ export class BankProgramFormPage implements OnInit {
    * outside this list are refused by the DTO, because a cap the engine never looks up reads
    * as configured on this screen and is dead at quote time.
    */
+  // Three rows, as the program catalog states them (v37.8.0, the operator's call): the
+  // 'retired' row is back so a bank's override reads the catalog's three rows one for one.
   readonly employmentBuckets = ['salaried', 'self_employed', 'retired'] as const;
   readonly dbrByEmployment = signal<Record<string, string>>({});
 
@@ -6126,6 +6658,7 @@ export class BankProgramFormPage implements OnInit {
 
   /** Blank REMOVES the row — an empty string would be refused, and means "no cap here". */
   protected setDbrForEmployment(bucket: string, raw: string): void {
+    this.dbrEmploymentTouched = true;
     const value = raw.trim();
     this.dbrByEmployment.update((current) => {
       const next = { ...current };
@@ -6133,6 +6666,137 @@ export class BankProgramFormPage implements OnInit {
       else next[bucket] = value;
       return next;
     });
+  }
+
+  /** Set once the operator types in a per-applicant row; the product stops filling them. */
+  private dbrEmploymentTouched = false;
+
+  // ── Whose debt-burden caps (v37.8.0) ──────────────────────────────────────────────
+  //
+  // The program catalog states them (the product's page for a no-payslip name, the name's own
+  // page otherwise) and a program FOLLOWS them until the bank overrides. The server is the
+  // authority: a save with `dbrSource: 'catalog'` has the catalog's caps written over whatever
+  // eligibility it carried, and every later catalog save rewrites them again. The form only
+  // shows them and sends the choice.
+
+  /** Whose caps this program holds. A new program follows the catalog when it states some. */
+  protected readonly dbrSource = signal<DbrSource>('own');
+
+  /** The program catalog's caps for the picked name, or `null` when it states none. */
+  protected readonly catalogDbr = computed<DbrDefaults | null>(() => {
+    const cat = this.catalogRule()?.catalogDbr ?? null;
+    return cat?.dbrCapPercent ? cat : null;
+  });
+
+  /** Following AND there is something to follow; otherwise the card is the bank's own boxes. */
+  protected readonly dbrFollows = computed<boolean>(
+    () => this.dbrSource() === 'catalog' && this.catalogDbr() !== null,
+  );
+
+  /** The catalog name, in the dashboard's language, for the card's sentences. */
+  protected readonly catalogNameLabel = computed<string>(() => {
+    const rule = this.catalogRule();
+    if (rule === null) return '';
+    return this.localeIsAr ? rule.labelAr : rule.labelEn;
+  });
+
+  /** Where the catalog's caps are typed: the product's Amount step, or the name's own page. */
+  protected readonly catalogDbrLink = computed<string[]>(() => {
+    const rule = this.catalogRule();
+    if (rule?.surrogateProduct) return ['/program-catalog/products', rule.surrogateProduct.key];
+    return ['/program-catalog', this.programNameKeyValue()];
+  });
+
+  /** Set once the operator chooses here; a name re-pick then never flips the choice back. */
+  private dbrSourceChosen = false;
+
+  protected readonly dbrOverrideAria = $localize`:@@bank_programs.dbr.override_aria:Override for this bank: debt-burden caps`;
+
+  /**
+   * "Override for this bank": the catalog's caps become this bank's own boxes, as they are,
+   * and the operator changes what differs. Nothing typed afterwards reaches the catalog.
+   */
+  protected overrideCatalogDbr(): void {
+    this.dbrSourceChosen = true;
+    this.showCatalogDbr();
+    this.dbrSource.set('own');
+    this.form.markAsDirty();
+  }
+
+  /** "Back to the program catalog's figures": follow again, income caps dropped. */
+  protected followCatalogDbr(): void {
+    if (this.catalogDbr() === null) return;
+    this.dbrSourceChosen = true;
+    this.dbrSource.set('catalog');
+    this.showCatalogDbr();
+    this.form.markAsDirty();
+  }
+
+  /**
+   * The catalog's caps into the card's controls, so the payload carries what the server will
+   * store anyway and an override starts from exactly what was followed.
+   */
+  private showCatalogDbr(): void {
+    const cat = this.catalogDbr();
+    if (cat === null) return;
+    this.form.controls.eligibility.controls.dbrCapPercent.setValue(cat.dbrCapPercent ?? '');
+    this.dbrByEmployment.set({ ...(cat.dbrCapPercentByEmploymentType ?? {}) });
+    this.dbrBands.set([]);
+  }
+
+  /**
+   * Run on every catalog read (a name pick or re-pick, and the first load). A NEW program
+   * follows when the catalog states caps and starts on the form's default when it does not;
+   * a follower shows the catalog's current figures; a follower whose new name states none
+   * keeps the figures it showed, as its own. An edit or a copy keeps what it was given.
+   */
+  private syncDbrWithCatalog(): void {
+    const isCreate = !this.editProgramCode() && !this.route.snapshot.queryParamMap.has('copy');
+    if (isCreate && !this.dbrSourceChosen) {
+      const cap = this.form.controls.eligibility.controls.dbrCapPercent;
+      if (this.catalogDbr() !== null && !cap.dirty && !this.dbrEmploymentTouched) {
+        this.dbrSource.set('catalog');
+      } else if (this.catalogDbr() === null) {
+        this.dbrSource.set('own');
+        if (!cap.dirty) cap.setValue(DEFAULT_DBR_CAP_PERCENT);
+        if (!this.dbrEmploymentTouched) this.dbrByEmployment.set({});
+      }
+    }
+    if (this.dbrSource() !== 'catalog') return;
+    if (this.catalogDbr() === null) this.dbrSource.set('own');
+    else this.showCatalogDbr();
+  }
+
+  /**
+   * A NEW car program starts its Money step from the product's Bank defaults: the loan size,
+   * the term, the rate and the plans by down payment, COPIED into this program's own fields so
+   * the bank edits its figures rather than following the product's. Same terms as the DBR
+   * seed above: a plain create only, and never over a box the operator has typed in.
+   */
+  private seedMoneyFromProduct(): void {
+    if (this.editProgramCode() || this.route.snapshot.queryParamMap.has('copy')) return;
+    if (!this.isAutoLoan()) return;
+    const product = this.catalogRule()?.surrogateProduct ?? null;
+    if (product === null) return;
+    const limits = this.form.controls.loanLimits;
+    const amounts = product.loanAmountDefaults;
+    if (amounts && !limits.controls.minAmountEGP.dirty && !limits.controls.maxAmountEGP.dirty) {
+      limits.patchValue({ minAmountEGP: amounts.minAmountEGP, maxAmountEGP: amounts.maxAmountEGP });
+    }
+    const tenor = product.tenorDefaults;
+    const t = this.form.controls.tenor;
+    if (tenor && !t.controls.minMonths.dirty && !t.controls.maxMonths.dirty) {
+      t.patchValue({ minMonths: tenor.minMonths, maxMonths: tenor.maxMonths });
+    }
+    const rate = product.rateDefaults;
+    const base = this.pricingGroup.controls.baseRatePercent;
+    if (rate && !rate.isVariableRate && rate.baseRatePercent && !base?.dirty) {
+      this.pricingGroup.patchValue({
+        baseRatePercent: rate.baseRatePercent,
+        rateBasis: rate.rateBasis ?? 'reducing',
+      });
+    }
+    if (product.planDefaults && this.ownPlans() === null) this.stateOwnPlans();
   }
 
   // ── The fourth cap on the Debt burden card: the income rule's own ──────────────────
@@ -6417,6 +7081,18 @@ export class BankProgramFormPage implements OnInit {
    */
   readonly plansSource = signal<PlansSource>(newProgramDefaults().plansSource);
 
+  /**
+   * v36.4.0 — the bank's CASES: answers that together replace a figure, or refuse. Held here
+   * and posted whole with the program, like the plans; edited on the Money step of a car
+   * program (`ProgramCasesEditorComponent`).
+   */
+  readonly cases = signal<ProgramCase[]>([]);
+
+  protected onCasesChange(next: ProgramCase[]): void {
+    this.cases.set(next);
+    this.markPlansDirty();
+  }
+
   readonly productPlans = computed<PlanDefaults | null>(
     () => this.catalogRule()?.surrogateProduct?.planDefaults ?? null,
   );
@@ -6473,6 +7149,11 @@ export class BankProgramFormPage implements OnInit {
     if (minAmount !== null) out.minAmountByFact = minAmount;
     const minMonths = this.minMonthsByFact();
     if (minMonths !== null) out.minMonthsByFact = minMonths;
+    // Only when keyed on the down payment: the plans table draws deposit rows, and a car-age
+    // table keyed on something else (ADIB's, by where the car was built) is kept and saved as
+    // it is, not drawn here — one such table would stop the whole card from drawing.
+    const ageAtEnd = this.maxCarAgeAtEndYearsByFact();
+    if (ageAtEnd !== null && keyedByDeposit(ageAtEnd)) out.maxCarAgeAtEndYearsByFact = ageAtEnd;
     return Object.keys(out).length > 0 ? out : null;
   });
 
@@ -6493,8 +7174,87 @@ export class BankProgramFormPage implements OnInit {
    * a program under no such product, or one that stated no plans, sees no change.
    */
   readonly planCardShown = computed<boolean>(
-    () => this.plansInheritable() && planRowsFrom(this.planCardGrids()) !== null,
+    () =>
+      (this.plansInheritable() || this.isAutoLoan()) &&
+      planRowsFrom(this.planCardGrids()) !== null,
   );
+
+  /**
+   * A car program with no plan table yet: one button starts it. Every car program edits its
+   * plans in the one table (2026-11-20), so the per-table editors stay hidden behind it. A
+   * program whose tables cannot be drawn as one table keeps those editors.
+   */
+  readonly planStartShown = computed<boolean>(
+    () => this.isAutoLoan() && !this.plansInherits() && this.ownPlans() === null,
+  );
+
+  /** This program's own figures today, as each new column's starting value. */
+  protected planStartFigures(): Partial<Record<PlanSlotKey, string>> {
+    const v = this.form.getRawValue();
+    const text = (x: unknown): string => (x === null || x === undefined ? '' : String(x));
+    return {
+      rateByFact: text(v.pricing.baseRatePercent),
+      maxMonthsByFact: text(v.tenor.maxMonths),
+      minMonthsByFact: text(v.tenor.minMonths),
+      ltvCeilingByFact: text(v.loanLimits.ltvCeilingPercent),
+      minAmountByFact: text(v.loanLimits.minAmountEGP),
+    };
+  }
+
+  /**
+   * Choice questions no fact reads yet, offered in the table's "which answer" list: any
+   * question can price a car (e.g. "Do you want car insurance?"). Loaded once.
+   */
+  protected readonly planQuestions = signal<ReadonlyArray<{ code: string; label: string }>>([]);
+
+  private async loadPlanQuestions(): Promise<void> {
+    try {
+      const isAr = document.documentElement.lang.startsWith('ar');
+      const rows = (await this.api.listMethodQuestions()).data;
+      this.planQuestions.set(
+        rows
+          .filter((q) => q.type === 'SINGLE_SELECT' && q.factKey === null)
+          .map((q) => ({ code: q.code, label: (isAr ? q.labelAr : q.labelEn) || q.labelEn })),
+      );
+    } catch {
+      // Not fatal: the table still offers every answer a fact already reads.
+      this.planQuestions.set([]);
+    }
+  }
+
+  /** A question picked in the table: give it a fact, so the table can key on its answers. */
+  protected async bindPlanQuestion(code: string): Promise<void> {
+    try {
+      await this.api.ensureMethodFact(code);
+      await this.enums.refresh('surrogate_fact');
+      this.planQuestions.set(this.planQuestions().filter((q) => q.code !== code));
+    } catch (err) {
+      const envelope = (err as { error?: { code?: string; meta?: Record<string, unknown> } })
+        ?.error;
+      this.message.error(
+        this.errorsService.toLocalizedMessage(
+          (envelope?.code ?? 'INTERNAL_ERROR') as never,
+          envelope?.meta,
+        ),
+      );
+    }
+  }
+
+  /** "Start the table": one row for every down payment, at this program's own rate. */
+  startPlans(): void {
+    this.onPlanCardGrids({
+      rateByFact: {
+        axes: [{ factKey: 'car_down_payment_percent' }],
+        cells: [
+          {
+            keys: [{ fromInclusive: '0', toExclusive: null }],
+            value: this.planStartFigures().rateByFact ?? '',
+          },
+        ],
+        onNoMatch: 'reject',
+      },
+    } as PlanDefaults);
+  }
 
   /** A half-typed row in this bank's own plans. The product's are checked on its own screen. */
   readonly planCardError = computed<boolean>(
@@ -6520,6 +7280,12 @@ export class BankProgramFormPage implements OnInit {
     this.ltvCeilingByFact.set(plans?.ltvCeilingByFact ?? null);
     this.minAmountByFact.set(plans?.minAmountByFact ?? null);
     this.minMonthsByFact.set(plans?.minMonthsByFact ?? null);
+    // A car-age table keyed on something other than the deposit is not on the card (see
+    // `ownPlans`), so the card never hands it back — keep it rather than read that as a removal.
+    const ageNow = this.maxCarAgeAtEndYearsByFact();
+    if (ageNow === null || keyedByDeposit(ageNow)) {
+      this.maxCarAgeAtEndYearsByFact.set(plans?.maxCarAgeAtEndYearsByFact ?? null);
+    }
     // The toggles follow the tables, or a table the card shows is one the save drops.
     this.toggles.rateGrid.set(this.rateByFact() !== null);
     this.toggles.vehicleGrid.set(this.maxMonthsByFact() !== null);
@@ -6560,6 +7326,16 @@ export class BankProgramFormPage implements OnInit {
       if (plans.carInsuranceRateByFact !== undefined) {
         this.carInsuranceRateByFact.set(structuredClone(plans.carInsuranceRateByFact));
       }
+      if (plans.maxCarAgeAtEndYearsByFact !== undefined) {
+        this.maxCarAgeAtEndYearsByFact.set(structuredClone(plans.maxCarAgeAtEndYearsByFact));
+      }
+      // The car pricing card's other two (v37.0.0).
+      if (plans.interestFreeYearsByFact !== undefined) {
+        this.interestFreeYearsByFact.set(structuredClone(plans.interestFreeYearsByFact));
+      }
+      if (plans.maxVehicleAgeYearsByFact !== undefined) {
+        this.maxVehicleAgeYearsByFact.set(structuredClone(plans.maxVehicleAgeYearsByFact));
+      }
       // The toggles follow the copy, or the tables that DO have editors are held in signals
       // nothing renders and nothing emits — a copy that saves as a delete.
       this.toggles.rateGrid.set(this.rateByFact() !== null);
@@ -6585,6 +7361,9 @@ export class BankProgramFormPage implements OnInit {
     this.ltvCeilingByFact.set(null);
     this.minAmountByFact.set(null);
     this.minMonthsByFact.set(null);
+    this.maxCarAgeAtEndYearsByFact.set(null);
+    this.interestFreeYearsByFact.set(null);
+    this.maxVehicleAgeYearsByFact.set(null);
     this.carInsuranceRateByFact.set(null);
     this.toggles.rateGrid.set(false);
     this.toggles.vehicleGrid.set(false);
@@ -6607,6 +7386,9 @@ export class BankProgramFormPage implements OnInit {
     this.ltvCeilingByFact.set(null);
     this.minAmountByFact.set(null);
     this.minMonthsByFact.set(null);
+    this.maxCarAgeAtEndYearsByFact.set(null);
+    this.interestFreeYearsByFact.set(null);
+    this.maxVehicleAgeYearsByFact.set(null);
     this.carInsuranceRateByFact.set(null);
     this.toggles.rateGrid.set(false);
     this.toggles.vehicleGrid.set(false);
@@ -6622,101 +7404,178 @@ export class BankProgramFormPage implements OnInit {
 
   /**
    * THIS BANK's I-Score tiers — the share of the worked-out figure it counts at each bureau
-   * score. Empty = it states none, and the product's apply (or 100% when neither does).
+   * score. Empty = it states none, and the defaults apply: the product's tiers when the product
+   * states some, else the I-Score classes on Manage values.
+   *
+   * When it states some they are an OVERRIDE of those defaults: always cut on the defaults'
+   * own ranges (`setIScoreFigure` writes the rows' edges, never typed ones), so the only thing
+   * a bank ever says here is a percentage per class.
    *
    * A signal rather than a form control, exactly like `dbrBands` above and for the same
-   * reason: the bands editor owns its own row-level validation and emits whole lists, and a
-   * `FormArray` of range rows would be a second statement of what the rows are.
+   * reason: the table owns its own row-level validation and emits single figures.
    */
   readonly iScoreTiers = signal<IncomeBand[]>([]);
 
   /**
-   * The RANGE column's unit is a SCORE, not money — this is the one band table on the
-   * platform whose edges are not EGP, and unlabelled it reads as pounds like every other
-   * range on every other screen.
+   * This bank's "No I-Score" figure — the share counted when the applicant gave no score.
+   * `''` while it states none. Stored beside the bands as `noScorePercent`; without it an
+   * override would quietly count a blank score at 100% where Manage values says 85.
    */
-  protected readonly iScoreRangeUnit = $localize`:@@bank_programs.eligibility.iscore.unit:score`;
-  protected readonly iScoreValueLabel = $localize`:@@bank_programs.eligibility.iscore.value:Percentage (%)`;
+  readonly iScoreNoScorePercent = signal<string>('');
 
-  /** The tiers this program would read if it stated none. */
+  /** The tiers the product states, when this program's catalog name sells one. */
   readonly productIScoreTiers = computed<IncomeBand[]>(
     () => this.catalogRule()?.surrogateProduct?.iScoreDefaults?.bands ?? [],
   );
 
-  /** Could this program read a table if it stated none? */
+  /** Does the product behind this program state a table of its own? */
   readonly iScoreInheritable = computed<boolean>(() => this.productIScoreTiers().length > 0);
 
+  /** The I-Score classes on Manage values, as rows — loaded once, `[]` if unreachable. */
+  protected readonly iScoreClasses = signal<IScoreClassRow[]>([]);
+
   /**
-   * Is it reading the product's right now — i.e. has this bank stated nothing?
+   * Whose table this program quotes while it states none — the server's own order
+   * (`effectiveIScoreTiers`): the product's, else the shared classes. `null` when neither is
+   * there to quote, and then every score counts in full.
+   */
+  readonly iScoreBaseSource = computed<'product' | 'platform' | null>(() => {
+    if (this.iScoreInheritable()) return 'product';
+    return this.iScoreClasses().length > 0 ? 'platform' : null;
+  });
+
+  /** The rows of the table: the defaults, one per class, each with its default figure. */
+  readonly iScoreBaseRows = computed<IScoreClassRow[]>(() => {
+    const source = this.iScoreBaseSource();
+    if (source === 'platform') return this.iScoreClasses();
+    if (source !== 'product') return [];
+    const product = this.catalogRule()?.surrogateProduct?.iScoreDefaults ?? null;
+    return tierRowsFor(product?.bands ?? [], product?.noScorePercent ?? null, this.iScoreClasses());
+  });
+
+  /**
+   * Is it following the defaults right now — i.e. has this bank stated nothing?
    *
    * Reads the SIGNAL and not the stored row, so the card follows the operator's two verbs
    * immediately rather than after a save, exactly as `tenorInherits` below does.
    */
   readonly iScoreInherits = computed<boolean>(
-    () => this.iScoreInheritable() && this.iScoreTiers().length === 0,
+    () => this.iScoreBaseRows().length > 0 && this.iScoreTiers().length === 0,
   );
+
+  /** The rows on screen, each carrying this bank's figure matched BY RANGE, never by position. */
+  readonly iScoreRows = computed<IScoreTableRow[]>(() => {
+    const own = new Map(this.iScoreTiers().map((band) => [bandEdgeKey(band), band.incomeEGP]));
+    return this.iScoreBaseRows().map((row) => ({
+      key: row.key,
+      label: row.label,
+      range: row.range,
+      base: row.percent,
+      value:
+        row.band === null ? this.iScoreNoScorePercent() : (own.get(bandEdgeKey(row.band)) ?? ''),
+    }));
+  });
 
   /**
-   * The RANGES are the product's and only the percentages are this bank's, when a product
-   * states a table. A bank re-cutting the score bands would be a second opinion about what
-   * a bureau score means, which is a platform fact — so the edges lock and the value column
-   * does not (the same bargain `lockedBandsFor` strikes in the rule editor).
-   *
-   * `null` when no product states one: then the bank is authoring the whole table.
+   * A stored table cut on other ranges than the rows on screen — typed before the ranges were
+   * locked, or the classes re-cut on Manage values since. Its figures cannot be placed on the
+   * rows, so the card says so rather than quietly showing the defaults in their place.
    */
-  readonly iScoreLockedEdges = computed<IncomeBand[] | null>(() =>
-    this.iScoreInheritable() ? this.productIScoreTiers() : null,
-  );
+  readonly iScoreOffClasses = computed<boolean>(() => {
+    const own = this.iScoreTiers();
+    if (own.length === 0) return false;
+    const base = this.iScoreBaseRows().flatMap((row) => (row.band === null ? [] : [row.band]));
+    return base.length > 0 && !sameRanges(own, base);
+  });
 
-  /** Take a copy of the product's tiers for this bank to edit. */
+  /**
+   * Does the override say exactly what the defaults say? Then it is no override, and the save
+   * sends nothing — so the program goes on following Manage values (or the product) instead of
+   * freezing a copy of them nobody changed.
+   */
+  readonly iScoreMatchesDefaults = computed<boolean>(() => {
+    if (this.iScoreTiers().length === 0 || this.iScoreOffClasses()) return false;
+    const rows = this.iScoreRows();
+    return (
+      rows.length > 0 &&
+      rows.every((row) => isIScorePercent(row.value) && Number(row.value) === Number(row.base))
+    );
+  });
+
+  /** The review step's line for the I-Score card. */
+  private iScoreReviewText(): string {
+    const own = this.iScoreTiers().length > 0 && !this.iScoreMatchesDefaults();
+    if (own) return $localize`:@@bank_programs.review.iscore_overridden:Overridden for this bank`;
+    switch (this.iScoreBaseSource()) {
+      case 'product':
+        return $localize`:@@bank_programs.review.iscore_product:The product's · ${this.productIScoreTiers().length}:count: tiers`;
+      case 'platform':
+        return $localize`:@@bank_programs.review.iscore_platform:The I-Score classes on Manage values`;
+      default:
+        return $localize`:@@bank_programs.review.iscore_none:None — every score counts at 100%`;
+    }
+  }
+
+  /** Take a copy of the defaults for this bank to override. */
   protected stateOwnIScoreTiers(): void {
-    const source = this.productIScoreTiers();
-    if (source.length === 0) return;
-    // A COPY, deliberately: from here the bank states its own and stops following the
-    // product, which is what the operator asked for by pressing the button.
-    this.iScoreTiers.set(source.map((band) => ({ ...band })));
+    const rows = this.iScoreBaseRows();
+    if (rows.length === 0) return;
+    // A COPY, deliberately: from here the bank states its own figures, which is what the
+    // operator asked for by pressing the button. The ranges are the rows' and stay so.
+    this.iScoreTiers.set(
+      rows.flatMap((row) => (row.band === null ? [] : [{ ...row.band, incomeEGP: row.percent }])),
+    );
+    this.iScoreNoScorePercent.set(rows.find((row) => row.band === null)?.percent ?? '');
     this.form.markAsDirty();
   }
 
-  /** Give the table back, so the product's applies again. */
-  protected backToProductIScoreTiers(): void {
+  /** Give the table back, so the defaults apply again. */
+  protected backToIScoreDefaults(): void {
     // EMPTIED, not stored as an empty array: the save omits the key entirely when this is
-    // empty, and an absent key is what makes the product's table apply.
+    // empty, and an absent key is what makes the defaults apply.
     this.iScoreTiers.set([]);
+    this.iScoreNoScorePercent.set('');
     this.form.markAsDirty();
   }
 
-  protected setIScoreTiers(bands: IncomeBand[]): void {
+  /** One figure typed: the whole table is rewritten on the rows' own ranges. */
+  protected setIScoreFigure(change: IScoreTableChange): void {
+    const shown = this.iScoreRows();
+    const bands: IncomeBand[] = [];
+    this.iScoreBaseRows().forEach((row, index) => {
+      if (row.band === null) {
+        if (row.key === change.key) this.iScoreNoScorePercent.set(change.value);
+        return;
+      }
+      const value = row.key === change.key ? change.value : (shown[index]?.value ?? '');
+      bands.push({ ...row.band, incomeEGP: value });
+    });
     this.iScoreTiers.set(bands);
     this.form.markAsDirty();
   }
 
-  /** The I-Score classes on Manage values, as a table — loaded once, `[]` if unreachable. */
-  protected readonly iScoreClassBands = signal<IncomeBand[]>([]);
-
-  /** Replace the table with the standard classes at 100% — see `bandsFromIScoreClasses`. */
-  protected useIScoreClasses(): void {
-    const bands = this.iScoreClassBands();
-    if (bands.length === 0) return;
-    this.iScoreTiers.set(bands.map((band) => ({ ...band })));
-    this.form.markAsDirty();
+  /**
+   * What the save sends for the tiers: nothing while the program follows the defaults (or its
+   * override says exactly what they say), else the bands with the "No I-Score" figure.
+   */
+  private iScoreTiersPayload(): IScoreTiers | null {
+    const bands = this.iScoreTiers();
+    if (bands.length === 0 || this.iScoreMatchesDefaults()) return null;
+    const noScore = this.iScoreNoScorePercent().trim();
+    return { bands, ...(noScore !== '' ? { noScorePercent: noScore } : {}) };
   }
 
   /**
-   * Does the table on screen have a shape error? Gates Continue and Save.
+   * Does the table on screen have a blank or out-of-range figure? Gates Continue and Save.
    *
    * The lesson of v26.2.0's defect 2, applied here from the start: judging only whether a
    * table HAS rows left Continue enabled with the editor's own error on screen and the
-   * server's refusal arriving three steps later.
+   * server's refusal arriving three steps later. Coverage needs no check: the rows are the
+   * defaults' ranges, which cover every score.
    */
   readonly iScoreTiersError = computed<boolean>(() => {
-    const bands = this.iScoreTiers();
-    if (bands.length === 0) return false;
-    // `coverAll`, and this is the one table on the platform that asks for it. Everywhere else
-    // a value past the end is `no_matching_band`, a stated reason the customer is told; on a
-    // MULTIPLIER a gap would hand that score a 100% nobody typed. Mirrors the server's own
-    // `validateIScoreTiers`, which is what actually refuses the save.
-    return incomeBandsErrorFor(bands, { coverAll: true }) !== null;
+    if (this.iScoreTiers().length === 0 || this.iScoreBaseRows().length === 0) return false;
+    return this.iScoreRows().some((row) => !isIScorePercent(row.value));
   });
 
   readonly productTenor = computed<TenorDefaults | null>(
@@ -7032,7 +7891,7 @@ export class BankProgramFormPage implements OnInit {
   // decide is the AMOUNTS, which is one radio pair.
 
   /** The catalog name's rule as the server holds it. `null` = the name states nothing. */
-  private readonly catalogRule = signal<ProgramNameIncomeRule | null>(null);
+  protected readonly catalogRule = signal<ProgramNameIncomeRule | null>(null);
   protected readonly catalogRuleLoading = signal(false);
 
   /**
@@ -7224,6 +8083,12 @@ export class BankProgramFormPage implements OnInit {
     if (this.lastPickedNameKey === null) return null;
     const m = this.programNameMembers().find((x) => x.key === this.lastPickedNameKey);
     return m ? { labelEn: m.labelEn, labelAr: m.labelAr } : null;
+  }
+
+  /** The picked catalog name's English label — what a program with no name of its own saves. */
+  private catalogLabelEn(id: { programNameKey: string | null }): string {
+    const key = id.programNameKey;
+    return this.programNameMembers().find((m) => m.key === key)?.labelEn ?? key ?? '';
   }
 
   /** Fill a display name from the catalog, unless the bank has made it its own. */
@@ -7754,12 +8619,14 @@ export class BankProgramFormPage implements OnInit {
   }
 
   ngOnInit(): void {
-    // The I-Score classes, for the "standard classes" button. A failure hides the button and
-    // nothing else: the table is still typed by hand exactly as before.
+    // The I-Score classes on Manage values: the rows of the I-Score card and the figures a
+    // program quotes until it overrides them. A failure leaves the card saying the classes are
+    // missing, and a stored override is saved back untouched.
+    const isAr = document.documentElement.lang.startsWith('ar');
     this.lookupsApi
       .list(I_SCORE_CLASS_TYPE)
-      .then((rows) => this.iScoreClassBands.set(bandsFromIScoreClasses(rows)))
-      .catch(() => this.iScoreClassBands.set([]));
+      .then((rows) => this.iScoreClasses.set(iScoreClassRows(rows, isAr)))
+      .catch(() => this.iScoreClasses.set([]));
 
     this.enums.preload([
       'transfer_type',
@@ -7779,12 +8646,24 @@ export class BankProgramFormPage implements OnInit {
     // (e.g. a new name under a no-payslip product) was missing from the picker until a
     // full page reload. The calculations ride along for the picker's group headings.
     void this.enums.refresh('program_name');
+    // The questions a car plan table can key on, for its "which answer" list.
+    void this.loadPlanQuestions();
     void this.enums.refresh('surrogate_product');
+    // Re-read as well as preloaded: a figure just created from a question (feature 012's
+    // "Use in calculation") must be pickable as a table axis without a full reload.
+    void this.enums.refresh('surrogate_fact');
+    // The car pricing card's exception pickers (v37.0.0) — re-read, the Car list may have changed.
+    void this.enums.refresh('car_category');
+    void this.enums.refresh('car_brand');
+    void this.enums.refresh('car_model');
 
-    void this.loadActiveBanks();
+    this.banksLoaded = this.loadActiveBanks();
 
+    const copyFrom = this.route.snapshot.queryParamMap.get('copy');
     if (this.isEditMode() && this.editProgramCode()) {
       void this.loadForEdit(this.editProgramCode());
+    } else if (copyFrom) {
+      void this.loadForCopy(copyFrom);
     } else {
       this.preselectCategoryFromQuery();
     }
@@ -7802,6 +8681,9 @@ export class BankProgramFormPage implements OnInit {
     const cat = this.route.snapshot.queryParamMap.get('category');
     this.form.controls.identity.controls.productCategory.setValue(isLoanCategory(cat) ? cat : '');
   }
+
+  /** Settles once the bank picker's list is in (a copy picks its source's bank from it). */
+  private banksLoaded: Promise<void> = Promise.resolve();
 
   private async loadActiveBanks(): Promise<void> {
     try {
@@ -8046,7 +8928,8 @@ export class BankProgramFormPage implements OnInit {
     path:
       | 'eligibility.acceptedEmploymentTypes'
       | 'eligibility.acceptedTransferTypes'
-      | 'documents.requiredDocuments',
+      | 'documents.documentKeys'
+      | 'documents.optionalDocuments',
     values: readonly unknown[],
   ): void {
     const ctl = this.form.get(path);
@@ -8142,9 +9025,64 @@ export class BankProgramFormPage implements OnInit {
       this.currentVersion = res.data.version;
       this.loadedProgramCode.set(res.data.programCode);
       this.autodetectToggles(res.data);
+      this.applyDeepLink();
     } catch (err) {
       this.handleError(err);
     }
+  }
+
+  /**
+   * COPY (`?copy=<programCode>`): a new program with every step filled from another one, as a
+   * template — figures, tables, rules, documents. The admin changes what differs (usually the
+   * name, or the bank: `?bankId=` puts the copy at another bank) and Create saves it as a new
+   * program; the source is never touched. Nothing is grandfathered: the copy is a new row, so
+   * its name and loan type are checked like any other create.
+   */
+  private async loadForCopy(programCode: string): Promise<void> {
+    try {
+      const res = await this.api.getByCode(programCode);
+      this.applyInitial(res.data);
+      this.grandfatheredPair.set(null);
+      this.identityGroup.controls.programCode?.setValue('');
+      // The source's basis is an answer, as it is on edit.
+      this.basisPicked.set(basisOf(res.data.programType));
+      // `?bankId=` puts the copy at another bank; otherwise it starts at the source's, found
+      // by name — a program read carries the bank's name, not its id.
+      await this.banksLoaded;
+      const bankId =
+        this.route.snapshot.queryParamMap.get('bankId') ??
+        this.activeBanks().find((b) => b.nameEnglish === res.data.bankName)?.id ??
+        null;
+      if (bankId && !this.bankFromUrl()) this.onBankPicked(bankId);
+      this.copiedFrom.set(res.data.friendlyName);
+      this.autodetectToggles(res.data);
+    } catch (err) {
+      this.handleError(err);
+    }
+  }
+
+  /** The program this one is being copied from — said under the title. */
+  protected readonly copiedFrom = signal<string | null>(null);
+
+  /**
+   * Feature 012 — a question's "What should it affect?" tile lands here with
+   * `?step=<stepId>&card=<card id>&axis=<figure key>`. Read ONCE, after the program is
+   * loaded (every step is reachable on edit), straight to the step rather than through
+   * `goTo`, whose forward gate would refuse a jump over a step the operator has not opened.
+   * A step this program does not walk falls back to the nearest earlier one. `axis` is not
+   * pre-filled here: the bank tables are keyed in place, and the figure is already pickable.
+   */
+  private applyDeepLink(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const step = params.get('step');
+    const card = params.get('card');
+    const stepId = STEP_ORDER.find((id) => id === step);
+    if (stepId === undefined) return;
+    const index = indexOfOrPreceding(this.steps(), stepId);
+    const target = this.steps()[index]?.id;
+    if (target === undefined) return;
+    this.currentStepId.set(target);
+    this.revealStepStart(card !== null && /^card-[a-z-]+$/.test(card) ? card : undefined);
   }
 
   /**
@@ -8185,6 +9123,8 @@ export class BankProgramFormPage implements OnInit {
     // the request would carry the other one — empty.
     const shape = incomeMethodShape(ia.strategy, this.incomeFacts());
     const scalarValue = ia.scalar.value;
+    // On both branches below; `null` while the program follows the defaults.
+    const iScoreTiers = this.iScoreTiersPayload();
 
     // A program on CATALOG amounts sends the proof, the policy, and no figures. The
     // server strips them anyway, but sending the pre-filled copy would make the request
@@ -8216,7 +9156,7 @@ export class BankProgramFormPage implements OnInit {
         // tables. OMITTED when empty rather than sent as `null` or `[]` — the program PUT is
         // a full replacement, so absent already IS the clear, and absent is what makes the
         // product's tiers apply again.
-        ...(this.iScoreTiers().length > 0 ? { iScoreTiers: { bands: this.iScoreTiers() } } : {}),
+        ...(iScoreTiers !== null ? { iScoreTiers } : {}),
       };
     }
 
@@ -8229,7 +9169,7 @@ export class BankProgramFormPage implements OnInit {
       // See the `catalog` branch above. NOT gated on `shape`, unlike the three policy fields
       // there: a payslip program's shape is `none` and it is exactly the program this row was
       // built to reach.
-      ...(this.iScoreTiers().length > 0 ? { iScoreTiers: { bands: this.iScoreTiers() } } : {}),
+      ...(iScoreTiers !== null ? { iScoreTiers } : {}),
       // A step pipeline sends ONLY its figures. The steps, gates and output belong to the
       // catalog name and are merged in on every read — sending a copy would make the link a
       // one-time copy, and the server strips them anyway.
@@ -8266,19 +9206,30 @@ export class BankProgramFormPage implements OnInit {
     return {
       bankName: id.bankName,
       ...(this.selectedBankId() ? { bankId: this.selectedBankId()! } : {}),
-      friendlyName: id.friendlyName,
+      // Off the form: the catalog name, unless the program already carries one of its own.
+      friendlyName: id.friendlyName.trim() !== '' ? id.friendlyName : this.catalogLabelEn(id),
       friendlyNameAr: id.friendlyNameAr ?? undefined,
       programNameKey: id.programNameKey,
       programType: id.programType,
       productCategory: id.productCategory,
       isShariaCompliant: id.isShariaCompliant,
+      ...(id.productCategory === 'car' && id.carCondition !== null
+        ? { carCondition: id.carCondition }
+        : {}),
       // Stated on every save. Omitting it would read as "this bank's own" on a
       // full-replacement PUT — right for a program that states its own tables, and WRONG for
       // one the operator has just put on the product's.
       plansSource: this.plansSource(),
+      // v37.8.0 — stated on every save, for the plans source's reason. 'catalog' has the
+      // server write the catalog's caps into eligibility, whatever this form sends there.
+      dbrSource: this.dbrFollows() ? 'catalog' : 'own',
+      // Full replacement, like the plans source: always sent, `[]` clears them.
+      cases: this.cases(),
       operatorNotes: dc.operatorNotes ?? undefined,
       operatorTips: dc.operatorTips,
-      requiredDocuments: dc.requiredDocuments,
+      requiredDocuments: this.splitDocuments(dc).required,
+      // Always sent: the PUT is a full replacement, and `[]` is "none optional".
+      optionalDocuments: this.splitDocuments(dc).optional,
       // The carried keys go FIRST so an edited one can never be overwritten by a stale
       // stored copy of itself — the spread order is the guarantee, not the key list.
       tenor: {
@@ -8300,6 +9251,12 @@ export class BankProgramFormPage implements OnInit {
         // the line above is: the mapper fills it, and a stored copy stops following.
         ...(!this.plansInherits() && this.minMonthsByFact() !== null
           ? { minMonthsByFact: this.minMonthsByFact()! }
+          : {}),
+        ...(this.maxCarAgeAtEndYearsByFact() !== null
+          ? { maxCarAgeAtEndYearsByFact: this.maxCarAgeAtEndYearsByFact()! }
+          : {}),
+        ...(!this.plansInherits() && this.maxVehicleAgeYearsByFact() !== null
+          ? { maxVehicleAgeYearsByFact: this.maxVehicleAgeYearsByFact()! }
           : {}),
       },
       loanLimits: {
@@ -8359,9 +9316,15 @@ export class BankProgramFormPage implements OnInit {
         ...(!this.plansInherits() && this.toggles.rateGrid() && this.rateByFact() !== null
           ? { rateByFact: this.rateByFact()! }
           : {}),
+        ...(!this.plansInherits() && this.interestFreeYearsByFact() !== null
+          ? { interestFreeYearsByFact: this.interestFreeYearsByFact()! }
+          : {}),
       },
       eligibility: {
-        acceptedEmploymentTypes: el.acceptedEmploymentTypes,
+        // Off the form; the API still wants one (ArrayMinSize 1), so an empty stored list
+        // goes back as the default rather than failing a save on a field nobody can see.
+        acceptedEmploymentTypes:
+          el.acceptedEmploymentTypes.length > 0 ? el.acceptedEmploymentTypes : ['salaried'],
         ageMin: el.ageMin,
         ageMax: el.ageMax,
         minMonthlyIncomeEGP: el.minMonthlyIncomeEGP,
@@ -8376,6 +9339,9 @@ export class BankProgramFormPage implements OnInit {
         ...(Object.keys(this.dbrByEmployment()).length > 0
           ? { dbrCapPercentByEmploymentType: this.dbrByEmployment() }
           : {}),
+        // Sent on every save, blank as null: the server stores `eligibility` whole, so a save
+        // that left it out would quietly drop the limit a mortgage program states.
+        installmentCapPercent: el.installmentCapPercent?.trim() ? el.installmentCapPercent.trim() : null,
         skipDbrCheck: el.skipDbrCheck,
         acceptedTransferTypes: el.acceptedTransferTypes,
         requiresCD: el.requiresCD,
@@ -8469,6 +9435,7 @@ export class BankProgramFormPage implements OnInit {
       programType: initial.programType,
       productCategory: initial.productCategory,
       isShariaCompliant: initial.isShariaCompliant === true,
+      carCondition: initial.carCondition ?? 'any',
     });
     // The baseline for a later re-pick: which catalog name these display fields were last
     // seeded from. Stated here rather than left to the picker's subscription, which fires
@@ -8542,9 +9509,17 @@ export class BankProgramFormPage implements OnInit {
     this.minMonthsByFact.set(
       (initial.tenor as { minMonthsByFact?: FactGridConfig }).minMonthsByFact ?? null,
     );
+    this.maxCarAgeAtEndYearsByFact.set(initial.tenor.maxCarAgeAtEndYearsByFact ?? null);
+    this.interestFreeYearsByFact.set(initial.pricing.interestFreeYearsByFact ?? null);
+    this.maxVehicleAgeYearsByFact.set(initial.tenor.maxVehicleAgeYearsByFact ?? null);
+    // The car card starts from the stored grids (`carPricingStart`).
+    this.carPricingEdited.set(null);
     // Whose plan tables this program reads. ABSENT READS AS `'own'` — every program written
     // before the field existed carries its own figures.
     this.plansSource.set(initial.plansSource === 'product' ? 'product' : 'own');
+    // Whose DBR caps (v37.8.0). An absent value — an older server — reads as own.
+    this.dbrSource.set(initial.dbrSource === 'catalog' ? 'catalog' : 'own');
+    this.cases.set(structuredClone(initial.cases ?? []));
     this.toggles.vehicleGrid.set(storedVehicleGrid !== undefined);
     // Presence on the stored row IS the state, exactly as it is for the two above. The signal
     // itself was seeded from `initial.fees` beside `carriedFees`.
@@ -8581,6 +9556,9 @@ export class BankProgramFormPage implements OnInit {
       minMonthlyIncomeEGP: initial.eligibility.minMonthlyIncomeEGP,
       minMonthsInJob: initial.eligibility.minMonthsInJob,
       dbrCapPercent: trimZeros(initial.eligibility.dbrCapPercent),
+      installmentCapPercent: initial.eligibility.installmentCapPercent
+        ? trimZeros(initial.eligibility.installmentCapPercent)
+        : null,
       skipDbrCheck: initial.eligibility.skipDbrCheck,
       requiresCD: initial.eligibility.requiresCD,
       requiresAutoLoanAtABK: initial.eligibility.requiresAutoLoanAtABK,
@@ -8607,6 +9585,7 @@ export class BankProgramFormPage implements OnInit {
     this.iScoreTiers.set(
       (initial.incomeAssumption?.iScoreTiers?.bands ?? []).map((band) => ({ ...band })),
     );
+    this.iScoreNoScorePercent.set(initial.incomeAssumption?.iScoreTiers?.noScorePercent ?? '');
     this.dbrByEmployment.set({ ...(initial.eligibility.dbrCapPercentByEmploymentType ?? {}) });
     this.setArr('eligibility.acceptedEmploymentTypes', initial.eligibility.acceptedEmploymentTypes);
     this.setArr('eligibility.acceptedTransferTypes', initial.eligibility.acceptedTransferTypes);
@@ -8659,7 +9638,12 @@ export class BankProgramFormPage implements OnInit {
       payoffBuyoutPercent: trimZeros(initial.fees.payoffBuyoutPercent),
     });
     this.documentsGroup.patchValue({ operatorNotes: initial.operatorNotes ?? null });
-    this.setArr('documents.requiredDocuments', initial.requiredDocuments);
+    // One picked list, required first then optional; the marks come from the optional list.
+    this.setArr('documents.documentKeys', [
+      ...initial.requiredDocuments,
+      ...(initial.optionalDocuments ?? []),
+    ]);
+    this.setArr('documents.optionalDocuments', initial.optionalDocuments ?? []);
   }
 
   /**
@@ -8856,8 +9840,56 @@ function money(raw: string | null | undefined): string {
  * Thunks: `$localize` resolves at call time, so a map built at module load would freeze the
  * first locale the bundle saw.
  */
+/** The flat DBR cap a new program opens on when its product states none of its own. */
+const DEFAULT_DBR_CAP_PERCENT = '50.0';
+
 const EMPLOYMENT_BUCKET_LABELS: Readonly<Record<string, () => string>> = {
   salaried: () => $localize`:@@bank_programs.employment.salaried:Salaried`,
   self_employed: () => $localize`:@@bank_programs.employment.self_employed:Self-employed`,
   retired: () => $localize`:@@bank_programs.employment.retired:Retired`,
 };
+
+/** Two bands are the same range when both edges match — trimmed, since the boxes are text. */
+function bandEdgeKey(band: IncomeBand): string {
+  return `${(band.fromInclusive ?? '').trim()}→${(band.toExclusive ?? '').trim()}`;
+}
+
+/**
+ * A product's I-Score tiers as rows of the I-Score card. A tier starting where a Manage values
+ * class starts carries that class's name; any other is named by its place.
+ */
+function tierRowsFor(
+  bands: readonly IncomeBand[],
+  noScorePercent: string | null,
+  classes: readonly IScoreClassRow[],
+): IScoreClassRow[] {
+  const classAt = new Map(
+    classes.flatMap((cls) => (cls.band === null ? [] : [[cls.band.fromInclusive, cls.label]])),
+  );
+  const rows: IScoreClassRow[] = bands.map((band, index) => {
+    const from = band.fromInclusive;
+    const to = band.toExclusive;
+    const top = to === null ? null : Number(to) - 1;
+    return {
+      key: `tier-${from}`,
+      label:
+        classAt.get(from) ??
+        $localize`:@@bank_programs.eligibility.iscore.tier:Tier ${index + 1}:n:`,
+      range: top === null || !Number.isFinite(top) ? `${from}+` : `${from}–${top}`,
+      band: { ...band },
+      percent: band.incomeEGP,
+    };
+  });
+  if (noScorePercent === null || noScorePercent.trim() === '') return rows;
+  const noScore = classes.find((cls) => cls.band === null);
+  return [
+    {
+      key: 'no_score',
+      label: noScore?.label ?? $localize`:@@bank_programs.eligibility.iscore.no_score:No I-Score`,
+      range: null,
+      band: null,
+      percent: noScorePercent,
+    },
+    ...rows,
+  ];
+}

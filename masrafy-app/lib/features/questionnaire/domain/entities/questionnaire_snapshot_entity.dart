@@ -23,6 +23,64 @@ class QuestionnaireSnapshotEntity {
 
   /// Groups in display order (sorted at the data boundary).
   final List<QuestionGroupEntity> groups;
+
+  /// This snapshot with each single-choice question in [questionCodes] on a
+  /// screen of its own — the mortgage "I have a unit / I need a unit" pick is
+  /// drawn as two full cards, not a field among others.
+  ///
+  /// Nothing is reordered: the group is cut AT the question, so what came before
+  /// it stays a step before it and what came after a step after it, in the
+  /// order the program serves. Every question stays in the pool, so visibility
+  /// rules, required checks and the submitted answers are untouched. A code
+  /// the snapshot does not serve, or a question that is not single choice,
+  /// changes nothing.
+  ///
+  /// A question in [answeredBefore] — answered on loan setup, before the program
+  /// was known — is lifted the same way but marked
+  /// [QuestionGroupEntity.isAnsweredBefore]: still in the pool, so its answer is
+  /// sent when the program serves it (and dropped when it does not), but never
+  /// a step, so it is not asked twice.
+  QuestionnaireSnapshotEntity withOwnScreens(
+    Set<String> questionCodes, {
+    Set<String> answeredBefore = const {},
+  }) {
+    if (questionCodes.isEmpty && answeredBefore.isEmpty) return this;
+    final out = <QuestionGroupEntity>[];
+    for (final group in groups) {
+      if (group.isOwnScreen || group.isAnsweredBefore) {
+        out.add(group);
+        continue;
+      }
+      var pending = <QuestionEntity>[];
+      var part = 0;
+      void flush() {
+        if (pending.isEmpty) return;
+        out.add(group._part(
+            part == 0 ? group.code : '${group.code}#$part', pending));
+        part++;
+        pending = <QuestionEntity>[];
+      }
+
+      for (final question in group.questions) {
+        final before = answeredBefore.contains(question.code);
+        final ownScreen = !before &&
+            questionCodes.contains(question.code) &&
+            question.type == QuestionType.singleSelect;
+        if (!ownScreen && !before) {
+          pending.add(question);
+          continue;
+        }
+        flush();
+        out.add(group._part('${group.code}#${question.code}', [question],
+            isOwnScreen: ownScreen, isAnsweredBefore: before));
+      }
+      flush();
+    }
+    return QuestionnaireSnapshotEntity(
+      versionNumber: versionNumber,
+      groups: List.unmodifiable(out),
+    );
+  }
 }
 
 class QuestionGroupEntity {
@@ -32,6 +90,8 @@ class QuestionGroupEntity {
     required this.titleEn,
     required this.displayOrder,
     required this.questions,
+    this.isOwnScreen = false,
+    this.isAnsweredBefore = false,
   });
 
   final String code;
@@ -41,6 +101,32 @@ class QuestionGroupEntity {
 
   /// Questions in display order (sorted at the data boundary).
   final List<QuestionEntity> questions;
+
+  /// True for a single question lifted onto a screen of its own
+  /// ([QuestionnaireSnapshotEntity.withOwnScreens]) and drawn as choice cards.
+  /// Never on the wire — the server pages by group only.
+  final bool isOwnScreen;
+
+  /// True for a question already answered before the questionnaire (loan
+  /// setup). Kept so its answer is submitted; never drawn as a step.
+  final bool isAnsweredBefore;
+
+  /// A slice of this group under its own [code], same title and order.
+  QuestionGroupEntity _part(
+    String code,
+    List<QuestionEntity> questions, {
+    bool isOwnScreen = false,
+    bool isAnsweredBefore = false,
+  }) =>
+      QuestionGroupEntity(
+        code: code,
+        titleAr: titleAr,
+        titleEn: titleEn,
+        displayOrder: displayOrder,
+        questions: List.unmodifiable(questions),
+        isOwnScreen: isOwnScreen,
+        isAnsweredBefore: isAnsweredBefore,
+      );
 
   String title(bool isAr) => isAr ? titleAr : titleEn;
 }
@@ -59,6 +145,7 @@ class QuestionEntity {
     this.enabledWhen,
     this.numeric,
     this.text,
+    this.optionsDependOn,
   });
 
   final String code;
@@ -80,8 +167,51 @@ class QuestionEntity {
   /// Length cap, present only on [QuestionType.text] questions.
   final TextRulesEntity? text;
 
+  /// The earlier question whose answer this one's options are filed under
+  /// (v36.4.0 — car brand ← car category, car model ← brand). Null when every
+  /// option is always offered.
+  final String? optionsDependOn;
+
   String label(bool isAr) => isAr ? questionAr : questionEn;
   String? helper(bool isAr) => isAr ? helperTextAr : helperTextEn;
+
+  /// This question as drawn with [question] and [helper] in place of the
+  /// server's wording — already in the screen's language, so both locales get
+  /// it. For display only: the copy never goes back into the cubit, so code,
+  /// answers and rules stay the server's.
+  QuestionEntity reworded({required String question, String? helper}) =>
+      QuestionEntity(
+        code: code,
+        type: type,
+        questionAr: question,
+        questionEn: question,
+        isRequired: isRequired,
+        displayOrder: displayOrder,
+        options: options,
+        helperTextAr: helper,
+        helperTextEn: helper,
+        enabledWhen: enabledWhen,
+        numeric: numeric,
+        text: text,
+        optionsDependOn: optionsDependOn,
+      );
+
+  /// The options to offer given [answers] — the server's rule, also what the
+  /// admin's matching simulator shows: those whose [QuestionOptionEntity.parentCode]
+  /// is what was picked on [optionsDependOn]; ALL of them while that question is
+  /// unanswered or has nothing filed under its pick.
+  List<QuestionOptionEntity> optionsFor(Map<String, QuestionAnswer> answers) {
+    final parent = optionsDependOn;
+    if (parent == null) return options;
+    final picked = answers[parent]?.pickedOptionCodes ?? const <String>[];
+    if (picked.isEmpty) return options;
+    final under = [
+      for (final option in options)
+        if (option.parentCode != null && picked.contains(option.parentCode))
+          option,
+    ];
+    return under.isEmpty ? options : under;
+  }
 }
 
 /// CONTENT rules for a NUMERIC question — the admin-set bounds mirrored from
@@ -204,12 +334,17 @@ class QuestionOptionEntity {
     required this.labelAr,
     required this.labelEn,
     required this.displayOrder,
+    this.parentCode,
   });
 
   final String code;
   final String labelAr;
   final String labelEn;
   final int displayOrder;
+
+  /// The answer of the question's `optionsDependOn` this option is filed under
+  /// (a model's brand, a brand's car category). Null on an ordinary question.
+  final String? parentCode;
 
   String label(bool isAr) => isAr ? labelAr : labelEn;
 }

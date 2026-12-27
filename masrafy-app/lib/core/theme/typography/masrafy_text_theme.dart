@@ -39,29 +39,54 @@ class MasrafyTextTheme extends ThemeExtension<MasrafyTextTheme> {
     required double height,
     required FontWeight weight,
     String? family,
+    double? tracking,
   }) {
     return TextStyle(
       fontFamily: family ?? fontFamily.main,
+      fontFamilyFallback: fontFamily.fallback,
       fontSize: size.sp,
       height: height / size,
       fontWeight: weight,
+      // Tracking is given in em, as the design system states it, and turned
+      // into logical pixels at the size it applies to.
+      letterSpacing: tracking == null ? null : tracking * size.sp,
     );
   }
+
+  /// Screen title — "Title 30 / 800" of the Fresh design system: the one big
+  /// line a screen opens with (Home, Saved offers, Account, a wizard step).
+  TextStyle get display => _style(
+        size: fontSize.heading2,
+        height: lineHeight.heading2,
+        weight: FontWeight.w800,
+        tracking: -0.02,
+      );
+
+  /// Uppercase eyebrow / section label — "Label 12 / 700", tracked 0.1em.
+  TextStyle get eyebrow => _style(
+        size: fontSize.sm,
+        height: lineHeight.sm,
+        weight: FontWeight.w700,
+        tracking: 0.1,
+      );
 
   TextStyle get heading1 => _style(
         size: fontSize.heading1,
         height: lineHeight.heading1,
-        weight: fontWeight.strong,
+        weight: FontWeight.w800,
+        tracking: -0.02,
       );
   TextStyle get heading2 => _style(
         size: fontSize.heading2,
         height: lineHeight.heading2,
-        weight: fontWeight.strong,
+        weight: FontWeight.w800,
+        tracking: -0.02,
       );
   TextStyle get heading3 => _style(
         size: fontSize.heading3,
         height: lineHeight.heading3,
-        weight: fontWeight.strong,
+        weight: FontWeight.w800,
+        tracking: -0.01,
       );
   TextStyle get heading4 => _style(
         size: fontSize.heading4,
@@ -130,6 +155,7 @@ class MasrafyTextTheme extends ThemeExtension<MasrafyTextTheme> {
 }
 
 extension TextStyleWeightX on TextStyle {
+  TextStyle extraBold() => copyWith(fontWeight: FontWeight.w800);
   TextStyle bold() => copyWith(fontWeight: FontWeight.w700);
   TextStyle semiBold() => copyWith(fontWeight: FontWeight.w600);
   TextStyle medium() => copyWith(fontWeight: FontWeight.w500);

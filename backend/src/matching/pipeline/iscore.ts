@@ -247,9 +247,18 @@ function decimalOrNull(value: string | null | undefined): Decimal | null {
  */
 export function asIScoreTiers(raw: unknown): IScoreTiers | undefined {
   if (raw === null || typeof raw !== 'object') return undefined;
-  const { bands } = raw as { bands?: unknown };
+  const { bands, noScorePercent } = raw as { bands?: unknown; noScorePercent?: unknown };
   if (!Array.isArray(bands) || bands.length === 0) return undefined;
-  return { bands: bands as readonly IncomeBand[] };
+  // The "No I-Score" figure rides along when the table states one: a bank that overrides the
+  // shared classes states that row too, and dropping it here would price a blank score at 100%.
+  return {
+    bands: bands as readonly IncomeBand[],
+    // Only a plain decimal: `resolveIScoreFactor` builds a Decimal from it, and a hand-edited
+    // row must cost the blank score its figure, never throw (Principle V).
+    ...(typeof noScorePercent === 'string' && /^\d+(\.\d+)?$/.test(noScorePercent.trim())
+      ? { noScorePercent: noScorePercent.trim() }
+      : {}),
+  };
 }
 
 /**

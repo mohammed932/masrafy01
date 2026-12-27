@@ -1,4 +1,5 @@
 import type { FactGridConfig } from '@shared/ui/fact-grid.rules';
+import type { ProgramCase } from './form/program-cases.rules';
 /**
  * TypeScript types mirroring the backend bank-program contract.
  * Decimals transported as canonical strings (research.md R1).
@@ -49,6 +50,8 @@ export interface TenorConfig {
    * actually in the object, rather than silently narrower than the runtime blob.
    */
   maxVehicleAgeYearsByFact?: FactGridConfig;
+  /** The oldest the car may be when the loan ends, in years — cuts the term to fit. */
+  maxCarAgeAtEndYearsByFact?: FactGridConfig;
 }
 
 export interface LoanLimitsConfig {
@@ -103,6 +106,9 @@ export interface LoanLimitsConfig {
       rowKey?: string;
       fromInclusive?: string;
       toExclusive?: string | null;
+      /** Feature 013 (Loan Engine): "more than" / "at most" edges. */
+      fromExclusive?: string;
+      toInclusive?: string;
       columnKey?: string;
       maxAmountEGP: string;
     }>;
@@ -137,6 +143,8 @@ export type RateBasis = 'reducing' | 'flat';
 
 export interface PricingConfig {
   isVariableRate: boolean;
+  /** Interest-free years, on the car pricing card's axes (v37.0.0). */
+  interestFreeYearsByFact?: FactGridConfig;
   rateBasis?: RateBasis;
   baseRatePercent?: string;
   currentEffectiveRatePercent?: string;
@@ -189,6 +197,12 @@ export interface EligibilityConfig {
    * answer into, never the questionnaire's own vocabulary.
    */
   dbrCapPercentByEmploymentType?: Record<string, string>;
+  /**
+   * v37.10.0 — THIS loan's own instalment as a share of income, beside the debt-burden cap
+   * that counts every instalment ("installment ≤ 40% of income, all installments ≤ 50%").
+   * Absent = no such limit. Stated on the mortgage programs.
+   */
+  installmentCapPercent?: string | null;
   skipDbrCheck: boolean;
   acceptedTransferTypes: string[];
   requiresCD: boolean;
@@ -635,6 +649,10 @@ export interface RuleStep {
    * the heading renders as a raw slug unless the class list is consulted instead.
    */
   branchOn?: 'answer' | 'parentClass';
+  /** A product's own groups name their columns here (v36.1.0); screens only. */
+  branchLabels?: Readonly<Record<string, { labelEn: string; labelAr: string }>>;
+  /** A product's own groups name the rows of a `factParentTable` here (v37.0.0); screens only. */
+  rowLabels?: Readonly<Record<string, { labelEn: string; labelAr: string }>>;
 }
 
 export interface ProductRuleOutput {
@@ -959,6 +977,16 @@ export interface TenorDefaults {
 }
 
 /**
+ * The debt-burden caps a NEW bank program under a surrogate product starts from — the bank
+ * program's own `eligibility` field names. COPIED into the form on a create only; the engine
+ * never reads them. Percentages as decimal strings.
+ */
+export interface DbrDefaults {
+  dbrCapPercent?: string;
+  dbrCapPercentByEmploymentType?: Record<string, string>;
+}
+
+/**
  * The loan SIZE a program under this product falls back to when it states none.
  *
  * The sibling of `TenorDefaults`: both amounts or neither, inherited live rather than copied
@@ -1040,6 +1068,9 @@ export interface ProgramUnderName {
  * demands on the car. One plan is a row across them — "20% down, 10%, 6-60 months, we
  * finance 80%, not under a million, insure it at 1% a year".
  */
+/** v37.1.0 — what a car program finances. */
+export type CarCondition = 'new' | 'used' | 'any';
+
 export interface PlanDefaults {
   rateByFact?: FactGridConfig;
   minMonthsByFact?: FactGridConfig;
@@ -1047,6 +1078,12 @@ export interface PlanDefaults {
   ltvCeilingByFact?: FactGridConfig;
   minAmountByFact?: FactGridConfig;
   carInsuranceRateByFact?: FactGridConfig;
+  /** A bank program's own only (2026-11-20): the oldest the car may be when the loan ends. */
+  maxCarAgeAtEndYearsByFact?: FactGridConfig;
+  /** Interest-free years by deposit (v37.0.0). */
+  interestFreeYearsByFact?: FactGridConfig;
+  /** The oldest the car may be today, years (v37.0.0). */
+  maxVehicleAgeYearsByFact?: FactGridConfig;
 }
 
 /**
@@ -1054,6 +1091,13 @@ export interface PlanDefaults {
  * the field existed carries its own figures, so absence must change nothing.
  */
 export type PlansSource = 'product' | 'own';
+
+/**
+ * v37.8.0 — whose debt-burden caps a bank program holds: `'catalog'` mirrors the program
+ * catalog's (the product's when the name sells one, the name's own otherwise) and is rewritten
+ * on every catalog save; `'own'` is this bank's override.
+ */
+export type DbrSource = 'catalog' | 'own';
 
 export interface ProgramNameIncomeRule {
   programNameKey: string;
@@ -1063,6 +1107,15 @@ export interface ProgramNameIncomeRule {
   incomeRule: IncomeAssumptionConfig | null;
   valueSources: ValueSourceMap;
   programs: ProgramUnderName[];
+  /** v37.8.0 — the name's own DBR caps; the catalog's only while it sells no product. */
+  dbrDefaults?: DbrDefaults | null;
+  /**
+   * v37.8.0 — the program catalog's DBR caps for this name, as a bank program mirrors them
+   * (the product's when the name sells one). `null` = no flat cap stated; nothing can follow.
+   */
+  catalogDbr?: DbrDefaults | null;
+  /** v37.8.0 — every bank program under the name, by whose caps it holds. */
+  dbrPrograms?: { following: string[]; own: string[] };
   /**
    * The surrogate product this name takes its calculation from, or `null` when it states
    * its own rule.
@@ -1094,6 +1147,8 @@ export interface ProgramNameIncomeRule {
      * is the state every product ships in.
      */
     capDefaults: MaxLoanByFactRow[] | null;
+    /** The DBR caps a new program starts from, copied on a create like the amounts above. */
+    dbrDefaults: DbrDefaults | null;
     /**
      * The loan duration a program under this name falls back to when it states none.
      *
@@ -1127,6 +1182,11 @@ export interface SurrogateProductSummary {
   labelAr: string;
   labelEn: string;
   active: boolean;
+  /** v36.5.0 — the loan type it is for; `null` = not said yet. */
+  loanCategory?: LoanCategory | null;
+  /** ISO timestamps — on the list only (the catalog card shows them). */
+  createdAt?: string;
+  updatedAt?: string;
   /** The proof it reads. `null` = it states no calculation yet. */
   strategy: string | null;
   /** What the calculation arrives at: an assumed income, or a borrowing ceiling. */
@@ -1163,7 +1223,64 @@ export interface SurrogateProductSummary {
    * answer instead. Optional on the wire, absent reads as `false`.
    */
   capOnly?: boolean;
+  /**
+   * What stops it going live, `[]` when nothing does (v33.0.0). An OFF product with reasons
+   * is a DRAFT. Optional on the wire; absent reads as ready.
+   */
+  notReady?: SurrogateProductNotReadyReason[];
+  /** How many answers it reads. */
+  askCount?: number;
 }
+
+export type SurrogateProductNotReadyReason = 'no_calculation' | 'asks_nothing';
+
+// ---------------------------------------------------------------------------
+// Product lifecycle (v33.0.0)
+// ---------------------------------------------------------------------------
+
+export type ProductStartFrom = 'blank' | 'starter' | 'copy' | 'cap';
+
+export interface CreateSurrogateProductRequest {
+  labelEn: string;
+  labelAr: string;
+  startFrom: ProductStartFrom;
+  /** v36.5.0 — the loan type it is for. A label, never a restriction. */
+  loanCategory?: LoanCategory;
+  blueprintKey?: string;
+  sourceKey?: string;
+}
+
+export interface SurrogateProductDeleted {
+  key: string;
+  deletedFacts: string[];
+  keptFacts: string[];
+}
+
+export interface SurrogateProductCheckInput {
+  factKey: string;
+  questionCode: string | null;
+  labelEn: string;
+  labelAr: string;
+  type: 'choice' | 'number';
+  options: { code: string; labelEn: string; labelAr: string }[];
+}
+
+export interface SurrogateProductCheckInputs {
+  key: string;
+  outputKind: 'monthlyIncome' | 'maxAmount' | null;
+  ways: string[];
+  inputs: SurrogateProductCheckInput[];
+}
+
+export interface SurrogateProductCheckAnswer {
+  factKey: string;
+  optionCode?: string;
+  value?: string;
+}
+
+export type SurrogateProductCheckResult =
+  | { ok: true; kind: 'monthlyIncome' | 'maxAmount'; valueEGP: string }
+  | { ok: false; reason: string; factKey?: string; gateId?: string; gateReasonCode?: string };
 
 // ---------------------------------------------------------------------------
 // The friendly form
@@ -1189,11 +1306,78 @@ export interface TemplateColumn {
   fact: string;
   branches: string[];
   branchOn?: 'answer' | 'parentClass';
+  /** The product's own groups, one per branch in branch order (v36.1.0). */
+  groups?: TemplateGroup[];
+  /** The Manage values list its answers are read from (v37.0.0). */
+  listType?: string;
+  /** Answers read through another list (v37.0.0): answer code → list value code. */
+  valueMap?: Record<string, string>;
+  /** Per group of list values: value code → group key. */
+  valueGroups?: Record<string, string>;
+  mappedAs?: 'value' | 'group';
+}
+
+/** One of a product's own groups. `key` never changes on a rename: figures hang off it. */
+/**
+ * A ready method (v37.0.0): one way of working out a product's amount, picked on the product
+ * page and COPIED into it. `figures` is keyed by column: `''` = the first, else a branch key.
+ */
+export interface MethodTemplate {
+  key: string;
+  labelEn: string;
+  labelAr: string;
+  mechanism: TemplateMechanism;
+  figures: Record<string, StepFigures>;
+  /** Its own groups' members, per question. */
+  placements: Record<string, Array<{ valueId: string; code: string; group: string }>>;
+  /** `seed` = shipped with the platform, `operator` = added on the dashboard. */
+  source: string;
+  sortOrder: number;
+  updatedAt: string;
+  /** Products with a method linked to it: a save changes them, and a delete is refused. */
+  usedBy: Array<{ key: string; labelEn: string; labelAr: string }>;
+}
+
+/** A question a surrogate method may be built on (v37.0.0). */
+export interface MethodQuestion {
+  code: string;
+  labelAr: string;
+  labelEn: string;
+  type: string;
+  /** The Manage values list whose values are its answers, or null. */
+  listType: string | null;
+  /** Every list whose values cover all of its answers. */
+  listTypes: string[];
+  /** The fact bound to it, or null when picking it binds one. */
+  factKey: string | null;
+}
+
+/** A save, and what it did to the products linked to the method. */
+export interface MethodTemplateSaved extends MethodTemplate {
+  propagation: {
+    updated: string[];
+    refused: Array<{ key: string; code: string; meta?: Record<string, unknown> }>;
+  };
+}
+
+export interface MethodTemplateWrite {
+  labelEn: string;
+  labelAr: string;
+  mechanism: TemplateMechanism;
+  figures: Record<string, StepFigures>;
+  placements?: Record<string, Array<{ valueId: string; code: string; group: string }>>;
+}
+
+export interface TemplateGroup {
+  key: string;
+  labelEn: string;
+  labelAr: string;
 }
 
 type MechanismShape =
   | { kind: 'choiceTable'; fact: string }
-  | { kind: 'classTable'; fact: string }
+  /** `groups`: the product's own groups, one row each (v37.0.0). */
+  | { kind: 'classTable'; fact: string; groups?: TemplateGroup[] }
   | { kind: 'numberBand'; fact: string }
   | { kind: 'shareOf'; fact: string }
   | { kind: 'multipleOf'; fact: string }
@@ -1204,7 +1388,18 @@ type MechanismShape =
  * One way, optionally split into columns of its own. `column` is carried by the form and
  * never authored there yet — see `product-template.page.ts` `wayGroup`.
  */
-export type TemplateMechanism = MechanismShape & { column?: TemplateColumn };
+export type TemplateMechanism = MechanismShape & {
+  column?: TemplateColumn;
+  /** The ready method this way is linked to (v37.0.0); saving that method rewrites the way. */
+  methodKey?: string;
+  /** The Manage values list its answers are read from (v37.0.0); absent = the one that matches. */
+  listType?: string;
+  /** Answers read through another list (v37.0.0): answer code → list value code. */
+  valueMap?: Record<string, string>;
+  /** Per group of list values: value code → group key. */
+  valueGroups?: Record<string, string>;
+  mappedAs?: 'value' | 'group';
+};
 
 export type ConditionMeasure = { of: 'fact'; fact: string } | { of: 'answer' };
 
@@ -1243,6 +1438,8 @@ export interface ProductTemplate {
   /** Every other way to reach the figure. Each bank fills in the ones it sells. */
   alternatives?: TemplateMechanism[];
   combine?: 'lower' | 'higher';
+  /** Two ways or more: alternatives (one is read) or summed. Absent reads as `exclusive`. */
+  waysAre?: 'exclusive' | 'combined';
   secondColumn?: TemplateColumn;
   uplift?: {
     fact: string;
@@ -1343,6 +1540,12 @@ export const I_SCORE_FACT_KEY = 'i_score';
  */
 export interface IScoreTiers {
   bands: IncomeBand[];
+  /**
+   * The percentage a blank score counts — the "No I-Score" class. The shared table states it
+   * (the class with no range on Manage values), and a bank program that overrides the classes
+   * states it with the rest. Absent = a blank score counts 100%.
+   */
+  noScorePercent?: string;
 }
 
 /** A surrogate product's own workspace: the calculation, and everything reachable from it. */
@@ -1358,6 +1561,8 @@ export interface SurrogateProductDetail extends SurrogateProductSummary {
   cap: ProductCapShape | null;
   /** The amounts every new program starts that grid from. `null` = none stated yet. */
   capDefaults: MaxLoanByFactRow[] | null;
+  /** The DBR caps every new program starts from. `null` = none stated yet. */
+  dbrDefaults: DbrDefaults | null;
   /**
    * The loan duration every program under this product falls back to. `null` = none, and
    * each program must then state its own.
@@ -1709,11 +1914,19 @@ export interface BankProgramCreatePayload {
   programType: ProgramType;
   productCategory: string;
   isShariaCompliant?: boolean;
+  /** v37.1.0 — car programs: what kind of car it finances. */
+  carCondition?: CarCondition;
   /** Whose plan tables this program reads. Omit for this bank's own. */
   plansSource?: PlansSource;
+  /** v37.8.0 — `'catalog'`: the server writes the catalog's DBR caps into `eligibility`. */
+  dbrSource?: DbrSource;
+  /** v36.4.0 — the bank's cases; `[]` clears them (full replacement). */
+  cases?: ProgramCase[];
   operatorNotes?: string;
   operatorTips?: string[];
   requiredDocuments?: string[];
+  /** v37.6.0 — documents the bank accepts but does not insist on. */
+  optionalDocuments?: string[];
   tenor: TenorConfig;
   loanLimits: LoanLimitsConfig;
   pricing: PricingConfig;
@@ -1753,12 +1966,20 @@ export interface BankProgramResponse {
   productCategory: string;
   active: boolean;
   isShariaCompliant: boolean;
+  /** v37.1.0 — `new` / `used` / `any` on a car program, null otherwise. */
+  carCondition?: CarCondition | null;
   /** Whose plan tables this program reads. Absent reads as `'own'`. */
   plansSource?: PlansSource | null;
+  /** v37.8.0 — whose DBR caps `eligibility` holds. Absent (older server) reads as `'own'`. */
+  dbrSource?: DbrSource;
+  /** v36.4.0 — the bank's cases, first match wins. Absent on an older server. */
+  cases?: ProgramCase[];
   version: number;
   operatorNotes?: string | null;
   operatorTips: string[];
   requiredDocuments: string[];
+  /** v37.6.0 — absent on a server older than the column. */
+  optionalDocuments?: string[];
   tenor: TenorConfig;
   loanLimits: LoanLimitsConfig;
   /**

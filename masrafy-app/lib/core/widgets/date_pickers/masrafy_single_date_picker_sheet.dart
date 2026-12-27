@@ -91,7 +91,7 @@ class _MasrafySingleDatePickerSheetState
             child: Center(
               child: Text(
                 'Today',
-                style: texts.bodySmall.copyWith(color: colors.primary.main),
+                style: texts.bodySmall.copyWith(color: colors.primary.text),
               ),
             ),
           ),

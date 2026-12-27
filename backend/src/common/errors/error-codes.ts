@@ -324,19 +324,23 @@ export const ERROR_CODES = {
    */
   SURROGATE_PRODUCT_REQUIRED: 'SURROGATE_PRODUCT_REQUIRED',
   /**
-   * RETIRED BUT RETAINED — nothing throws this any more, and nothing should.
+   * A product cannot be DELETED while anything still quotes from it (v33.0.0): a catalog
+   * name linked to it, a bank program filed under one of those names, or a bank program
+   * capping its maximum by one of its answers. `names` / `programCodes` / `capPrograms` say
+   * which, so the screen confirms against a list; `count` is what the sentence interpolates.
    *
-   * It refused two things, and both are now allowed on purpose. Switching a product off
-   * while catalog names still link to it is the operator's one lifecycle action on a
-   * product, and its whole point is that those names stop quoting: the calculation is
-   * withheld and every affected program comes back listed with
-   * `SURROGATE_PRODUCT_RETIRED`. Deleting a product is no longer an admin action at all.
-   *
-   * Kept rather than deleted because it has SHIPPED: a client on an older bundle would
-   * render a raw code, and the parity check is bidirectional, so removing it would force a
-   * same-commit frontend and translation change for no gain.
+   * Switching a product OFF never throws this: OFF is how an operator stops a product while
+   * names still link to it, and every affected program comes back listed with
+   * `SURROGATE_PRODUCT_RETIRED`.
    */
   SURROGATE_PRODUCT_IN_USE: 'SURROGATE_PRODUCT_IN_USE',
+  /**
+   * A product cannot go live yet (v33.0.0). `reasons` lists what is missing:
+   * `no_calculation` (an income or ceiling product with no calculation saved) and
+   * `asks_nothing` (it reads no answer at all). A product an operator creates starts OFF and
+   * goes live only once both are in place, so a half-built product never quotes.
+   */
+  SURROGATE_PRODUCT_NOT_READY: 'SURROGATE_PRODUCT_NOT_READY',
   /**
    * A rule was written onto a catalog program name that takes its calculation from a
    * surrogate product.
@@ -360,6 +364,12 @@ export const ERROR_CODES = {
    * product's own URL when this fires.
    */
   SURROGATE_PRODUCT_NOT_FOUND: 'SURROGATE_PRODUCT_NOT_FOUND',
+  /** A ready method (v37.0.0) that does not exist, or was deleted. */
+  METHOD_TEMPLATE_NOT_FOUND: 'METHOD_TEMPLATE_NOT_FOUND',
+  /** Another ready method already has that English name. */
+  METHOD_TEMPLATE_NAME_TAKEN: 'METHOD_TEMPLATE_NAME_TAKEN',
+  /** A ready method products are linked to: unlink them first (meta.products). */
+  METHOD_TEMPLATE_IN_USE: 'METHOD_TEMPLATE_IN_USE',
   /**
    * A catalog program name was linked to a product that guesses NO income — one of the
    * cap-only products, which ask their question and leave the maximum to each bank's own
@@ -455,6 +465,30 @@ export const ERROR_CODES = {
    * would have to look at to decide.
    */
   SURROGATE_FACT_KEY_TAKEN: 'SURROGATE_FACT_KEY_TAKEN',
+  /**
+   * Feature 012 — linking a question to a calculation figure when the question already
+   * answers one. A question answers at most one figure: two keys over one answer would file
+   * two banks' tables under two names for one number. Unlink first, or link the figure the
+   * question already answers. `meta.factKey` names it.
+   */
+  QUESTION_FACT_ALREADY_LINKED: 'QUESTION_FACT_ALREADY_LINKED',
+  /**
+   * Feature 012 — the figure a question would answer is already READ by a bank table in a
+   * shape this question cannot give: a band table over a number, but the question is a pick,
+   * or a key table over options, but the question is a number or free text. Linking it would
+   * make every one of those tables miss. `meta.expected` is `number` or `choice`.
+   */
+  SURROGATE_FACT_SHAPE_MISMATCH: 'SURROGATE_FACT_SHAPE_MISMATCH',
+  /**
+   * Feature 013 — a Loan Engine rule cannot be written as stated. `meta.problem` says why:
+   * `both_edges` (one band edge given twice), `empty_band` (no number can fall in it),
+   * `unknown_option` (not one of the question's options), `engine_input` (a condition on an
+   * amount / term / income / debt / employment / age / I-Score input — A33), `shape` (the
+   * wrong kind of criterion for the question type), `read_only_surface` (the table is owned
+   * elsewhere: inherited from a product, keyed on another fact or on more than one), or
+   * `not_linked` (the question answers no figure yet). Admin-only, so no ARB.
+   */
+  LOAN_ENGINE_RULE_INVALID: 'LOAN_ENGINE_RULE_INVALID',
   /**
    * The fact key a tick would mint is one the platform computes for itself.
    *
@@ -605,6 +639,9 @@ export const ERROR_CODES = {
   SUPPORT_REQUEST_NOT_FOUND: 'SUPPORT_REQUEST_NOT_FOUND',
   SUPPORT_REQUEST_ALREADY_RESOLVED: 'SUPPORT_REQUEST_ALREADY_RESOLVED',
   SUPPORT_CONFIG_NOT_FOUND: 'SUPPORT_CONFIG_NOT_FOUND',
+
+  // --- Business leads (v37.11.0) ---
+  BUSINESS_LEAD_NOT_FOUND: 'BUSINESS_LEAD_NOT_FOUND',
 
   // --- Onboarding (v1.7.0) ---
   ONBOARDING_SCREEN_NOT_FOUND: 'ONBOARDING_SCREEN_NOT_FOUND',
@@ -889,6 +926,14 @@ export const ERROR_CODES = {
    * deliberately instead of discovering it from a customer.
    */
   PRODUCT_TEMPLATE_ORPHANS_FIGURES: 'PRODUCT_TEMPLATE_ORPHANS_FIGURES',
+  /**
+   * The form would give a box a bank has already filled a DIFFERENT meaning — the quiet twin of
+   * `PRODUCT_TEMPLATE_ORPHANS_FIGURES`. A way's figures are filed by its position, so removing
+   * way 2 moves way 3 into way 2's place and way 2's figures would be read against way 3's
+   * calculation; changing what a way reads does the same in place. Refused, naming the
+   * programs (`meta.programCodes`) and the boxes (`meta.keys`).
+   */
+  PRODUCT_TEMPLATE_REDEFINES_FIGURES: 'PRODUCT_TEMPLATE_REDEFINES_FIGURES',
   /**
    * This product's calculation was authored through the raw step editor, so there is no form
    * to edit.
@@ -1184,6 +1229,10 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   SURROGATE_PRODUCT_REQUIRED: 422,
   // 409, like the two above: state, not shape.
   SURROGATE_PRODUCT_IN_USE: 409,
+  METHOD_TEMPLATE_NOT_FOUND: 404,
+  METHOD_TEMPLATE_NAME_TAKEN: 409,
+  METHOD_TEMPLATE_IN_USE: 409,
+  SURROGATE_PRODUCT_NOT_READY: 409,
   PROGRAM_NAME_RULE_LINKED: 422,
   SURROGATE_PRODUCT_NOT_FOUND: 404,
   SURROGATE_PRODUCT_CAP_ONLY: 422,
@@ -1198,6 +1247,9 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   // shape that has no single right answer, and only an operator can pick one.
   SURROGATE_FACT_AMBIGUOUS_FOR_QUESTION: 409,
   SURROGATE_FACT_KEY_TAKEN: 409,
+  QUESTION_FACT_ALREADY_LINKED: 409,
+  SURROGATE_FACT_SHAPE_MISMATCH: 422,
+  LOAN_ENGINE_RULE_INVALID: 422,
   SURROGATE_FACT_KEY_RESERVED: 422,
   SURROGATE_FACT_QUESTION_INACTIVE: 422,
   SURROGATE_FACT_QUESTION_NOT_ELIGIBLE: 422,
@@ -1269,6 +1321,8 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   SUPPORT_REQUEST_ALREADY_RESOLVED: 409,
   SUPPORT_CONFIG_NOT_FOUND: 404,
 
+  BUSINESS_LEAD_NOT_FOUND: 404,
+
   ONBOARDING_SCREEN_NOT_FOUND: 404,
   ONBOARDING_ORDER_DUPLICATE: 409,
 
@@ -1336,6 +1390,7 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   PRODUCT_TEMPLATE_INVALID: 422,
   PRODUCT_BLUEPRINT_UNKNOWN: 422,
   PRODUCT_TEMPLATE_ORPHANS_FIGURES: 409,
+  PRODUCT_TEMPLATE_REDEFINES_FIGURES: 409,
   PRODUCT_TEMPLATE_NOT_EDITABLE: 409,
   PROGRAM_NAME_INCOME_PROOF_MISMATCH: 422,
   PROGRAM_NAME_INCOME_PROOF_MISSING: 422,

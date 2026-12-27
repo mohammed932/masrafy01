@@ -49,7 +49,8 @@ import {
   type CatalogIncomeBasis,
 } from './data/program-catalog-matrix';
 import { incomeRuleValidationContext } from './data/income-rule-validation-context';
-import { CAR_QUESTION_CODES } from '../src/questionnaire/car-questions';
+import { carQuestionCodesFor } from '../src/questionnaire/car-questions';
+import { MORTGAGE_QUESTION_CODES } from '../src/questionnaire/mortgage-questions';
 import { stableJson } from '../src/common/stable-json.util';
 
 const prisma = new PrismaClient();
@@ -161,7 +162,16 @@ export async function seedProgramCatalog(): Promise<void> {
     const carTicks =
       next.includes('car') && !before.includes('car')
         ? await prisma.question.findMany({
-            where: { code: { in: [...CAR_QUESTION_CODES] }, isActive: true },
+            where: { code: { in: [...carQuestionCodesFor(key)] }, isActive: true },
+            select: { id: true },
+          })
+        : [];
+    // Mortgage likewise (v37.10.0): the situation, the unit's value and its type, as the
+    // migration `20261224110000_mortgage_questions` ticked every mortgage name then.
+    const mortgageTicks =
+      next.includes('mortgage') && !before.includes('mortgage')
+        ? await prisma.question.findMany({
+            where: { code: { in: [...MORTGAGE_QUESTION_CODES] }, isActive: true },
             select: { id: true },
           })
         : [];
@@ -184,11 +194,18 @@ export async function seedProgramCatalog(): Promise<void> {
         where: { enumerationId: name.id, category: { notIn: next as LoanCategory[] } },
       }),
       prisma.programNameQuestionAddition.createMany({
-        data: carTicks.map((q) => ({
-          enumerationId: name.id,
-          category: 'car' as LoanCategory,
-          questionId: q.id,
-        })),
+        data: [
+          ...carTicks.map((q) => ({
+            enumerationId: name.id,
+            category: 'car' as LoanCategory,
+            questionId: q.id,
+          })),
+          ...mortgageTicks.map((q) => ({
+            enumerationId: name.id,
+            category: 'mortgage' as LoanCategory,
+            questionId: q.id,
+          })),
+        ],
         skipDuplicates: true,
       }),
     ]);

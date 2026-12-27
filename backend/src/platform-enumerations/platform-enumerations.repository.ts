@@ -58,7 +58,17 @@ export type EnumerationType =
    * NOT in `CATEGORISED_ENUMERATION_TYPES` either: which loan types a product may be
    * offered under is a property of the NAME that sells it, not of the calculation.
    */
-  | 'surrogate_product';
+  | 'surrogate_product'
+  /**
+   * v37.11.0 — the business-loan form's lists (`business-leads/business-lead-lists.ts`):
+   * what the company does, its yearly revenues, and the company SIZE each revenue band is
+   * filed under. The form reads them by these keys; the operator edits their values on
+   * Manage values. Not on the customer allow-list below — the app reads them through
+   * `GET /v1/business-leads/form`, which leaves the size out.
+   */
+  | 'business_activity'
+  | 'business_size'
+  | 'business_revenue';
 
 /**
  * Types whose members carry no scoping PARENT. `parentKey` is force-nulled on
@@ -654,6 +664,22 @@ export abstract class PlatformEnumerationsRepository {
     actorId: string | null,
   ): Promise<{ before: readonly string[] } | null>;
 
+  /** Every product's own groups (v36.1.0): product key → (value key → class key). */
+  abstract productParentKeyMaps(): Promise<Map<string, Record<string, string>>>;
+
+  /** One product's own groups for one value list: value key → class key. */
+  abstract productParentKeys(
+    productKey: string,
+    valueType: string,
+  ): Promise<Record<string, string>>;
+
+  /** File values in a class for one product; `null` = back to the shared class. */
+  abstract setProductParentKeys(
+    productId: string,
+    assignments: readonly { valueId: string; parentKey: string | null }[],
+    actorId: string | null,
+  ): Promise<number>;
+
   /**
    * The name's own question ORDER under one loan type (`program_name_question_order`), as
    * question ids in position order. Empty = never ordered: the pool's order applies.
@@ -810,6 +836,29 @@ export abstract class PlatformEnumerationsRepository {
   ): Promise<ProgramNameIncomeRuleRow>;
 
   /**
+   * Write (or clear, with `null`) a surrogate product's debt-burden caps.
+   *
+   * Only the product's row: the bank programs that mirror it (v37.8.0) are rewritten by the
+   * bank-programs service, in its own transaction, after this returns.
+   */
+  abstract setSurrogateProductDbrDefaults(
+    key: string,
+    dbr: DbrDefaults | null,
+    updatedBy: string,
+  ): Promise<ProgramNameIncomeRuleRow>;
+
+  /**
+   * Write (or clear, with `null`) a catalog PROGRAM NAME's own debt-burden caps (v37.8.0) —
+   * the catalog's figure for a name that sells no surrogate product. Only the name's row, on
+   * the terms of `setSurrogateProductDbrDefaults` above.
+   */
+  abstract setProgramNameDbrDefaults(
+    key: string,
+    dbr: DbrDefaults | null,
+    updatedBy: string,
+  ): Promise<ProgramNameIncomeRuleRow>;
+
+  /**
    * Write (or clear, with `null`) a surrogate product's default loan duration.
    *
    * Its own method for the reason the cap defaults have one: a term is not part of the
@@ -951,6 +1000,19 @@ export abstract class PlatformEnumerationsRepository {
 }
 
 /**
+ * The program catalog's debt-burden caps (`platform_enumeration.dbrDefaults`) — a surrogate
+ * product's, or (v37.8.0) a program name's own.
+ *
+ * The bank program's own `eligibility` field names, so the bank form copies them as they are.
+ * Both halves optional: a product may state only the flat cap, only per-applicant caps, or
+ * both. Percentages travel as decimal strings in `(0, 100]` (Principle I).
+ */
+export interface DbrDefaults {
+  dbrCapPercent?: string;
+  dbrCapPercentByEmploymentType?: Record<string, string>;
+}
+
+/**
  * A row that CARRIES an income rule, as the rule endpoints read it — a catalog program
  * name or a surrogate product. One shape for both, because they hold the same columns:
  * the archetype and the name that links to it store the calculation identically, which is
@@ -980,6 +1042,14 @@ export interface ProgramNameIncomeRuleRow {
    * disagree with the file that declares it.
    */
   capDefaults: MaxLoanByFactRow[] | null;
+  /**
+   * `surrogate_product` only — the debt-burden caps every NEW bank program starts from.
+   * `null` when the product states none, which is the state every product ships in.
+   *
+   * COPIED, not inherited, on `capDefaults`' terms: the bank form fills its own fields from
+   * these once, at creation, and the engine never reads them.
+   */
+  dbrDefaults: DbrDefaults | null;
   /**
    * `surrogate_product` only — the loan duration every bank program under it falls back to.
    * `null` when the product states none, which is the state every product ships in.
@@ -1027,6 +1097,10 @@ export interface ProgramNameIncomeRuleRow {
    * those apart.
    */
   surrogateProductKey: string | null;
+  /** `surrogate_product` only — stored cap-only marker (v33.1.0); `false` on a name. */
+  capOnly: boolean;
+  /** `surrogate_product` only (v36.5.0) — the loan type it is for; `null` = not said. */
+  productLoanCategory: LoanCategory | null;
 }
 
 /** One member whose parent actually changed — what a bulk re-file audits. */
@@ -1062,6 +1136,13 @@ export interface SurrogateProductListRow {
   templateSpec: ProductTemplate | null;
   /** Catalog names taking their calculation from it. Empty = nothing sells it yet. */
   usedBy: string[];
+  /** Stored cap-only marker (v33.1.0). Read through `isCapOnlyProduct`, never alone. */
+  capOnly: boolean;
+  /** The loan type it is for (v36.5.0); `null` = not said. */
+  productLoanCategory: LoanCategory | null;
+  /** When the product was created and last changed — shown on its catalog card. */
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 /** One surrogate bank program filed under a catalog name. */

@@ -181,11 +181,21 @@ export function calculateMaxLoanFromDbr(args: {
    * `pmt.ts`, and inverting the other formula misstates the loan by 22–29%.
    */
   rateBasis?: RateBasis;
+  /**
+   * v37.10.0 — the program's cap on THIS loan's instalment alone, as a percentage of income
+   * (`eligibility.installmentCapPercent`). The instalment allowed is the LOWER of the two
+   * allowances; omitted, the debt-burden cap alone decides, exactly as before.
+   */
+  installmentCapPercent?: Decimal;
 }): Decimal {
-  const maxEmi = args.monthlyIncomeEGP
-    .mul(args.dbrCapPercent)
-    .div(100)
-    .minus(args.existingMonthlyObligationsEGP);
+  const maxEmi = maxInstallmentAllowed({
+    monthlyIncomeEGP: args.monthlyIncomeEGP,
+    existingMonthlyObligationsEGP: args.existingMonthlyObligationsEGP,
+    dbrCapPercent: args.dbrCapPercent,
+    ...(args.installmentCapPercent !== undefined
+      ? { installmentCapPercent: args.installmentCapPercent }
+      : {}),
+  });
 
   if (maxEmi.lessThanOrEqualTo(0)) return new Decimal(0);
 
@@ -208,4 +218,49 @@ export function calculateMaxLoanFromDbr(args: {
   }
 
   return maxPrincipal.toDecimalPlaces(2, ROUND_BANKERS);
+}
+
+/**
+ * The largest new instalment the income allows: the debt-burden allowance (cap × income less
+ * what the applicant already pays) and, when the program states one, the cap on this loan's
+ * instalment alone (cap × income). The LOWER wins. May be zero or negative — the caller reads
+ * that as "no room".
+ */
+export function maxInstallmentAllowed(args: {
+  monthlyIncomeEGP: Decimal;
+  existingMonthlyObligationsEGP: Decimal;
+  dbrCapPercent: Decimal;
+  installmentCapPercent?: Decimal;
+}): Decimal {
+  const byDbr = args.monthlyIncomeEGP
+    .mul(args.dbrCapPercent)
+    .div(100)
+    .minus(args.existingMonthlyObligationsEGP);
+  if (args.installmentCapPercent === undefined) return byDbr;
+  const byInstallment = args.monthlyIncomeEGP.mul(args.installmentCapPercent).div(100);
+  return Decimal.min(byDbr, byInstallment);
+}
+
+/**
+ * This loan's instalment as a percentage of income, two decimals — the "this instalment" half
+ * of the pair `calculateDbr` is the "all instalments" half of. `null` when the income is not
+ * positive: there is no ratio to state.
+ */
+export function installmentPercentOf(
+  installmentEGP: Decimal,
+  monthlyIncomeEGP: Decimal,
+): Decimal | null {
+  if (monthlyIncomeEGP.lessThanOrEqualTo(0)) return null;
+  return installmentEGP.mul(100).div(monthlyIncomeEGP).toDecimalPlaces(2, ROUND_BANKERS);
+}
+
+/**
+ * The program's cap on this loan's instalment, or `undefined` when it states none or one
+ * outside (0, 100]. Tolerant like `resolveDbrCap`: a hand-edited `0` must not cap an applicant
+ * at no instalment at all (Principle V — bad config never fails the match).
+ */
+export function installmentCapOf(raw: string | number | null | undefined): Decimal | undefined {
+  const cap = toDecimalOrNull(raw);
+  if (cap === null || cap.lessThanOrEqualTo(0) || cap.greaterThan(100)) return undefined;
+  return cap;
 }

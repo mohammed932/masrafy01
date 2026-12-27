@@ -1,8 +1,13 @@
+import type { LoanCategory } from '@core/loan-category';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import type {
+  MethodQuestion,
+  MethodTemplate,
+  MethodTemplateSaved,
+  MethodTemplateWrite,
   BankProgramCreatePayload,
   BankProgramListRow,
   BankProgramResponse,
@@ -23,11 +28,18 @@ import type {
   LoanAmountDefaults,
   RateDefaults,
   TenorDefaults,
+  DbrDefaults,
   IScoreTiers,
   PlanDefaults,
   SurrogateProductTemplateResponse,
   ProductBlueprint,
   ValueSourceMap,
+  CreateSurrogateProductRequest,
+  ProductStartFrom,
+  SurrogateProductDeleted,
+  SurrogateProductCheckInputs,
+  SurrogateProductCheckAnswer,
+  SurrogateProductCheckResult,
 } from './bank-programs.types';
 import type { MaxLoanByFactRow } from '@shared/ui/max-loan-by-fact.rules';
 
@@ -217,6 +229,66 @@ export class BankProgramsApiService {
     );
   }
 
+  // --- Product lifecycle (v33.0.0) -------------------------------------------
+
+  /** A new product — blank, from a starter, or a copy. Created OFF. */
+  async createSurrogateProduct(
+    body: CreateSurrogateProductRequest,
+  ): Promise<SuccessEnvelope<{ key: string; startFrom: ProductStartFrom }>> {
+    return firstValueFrom(
+      this.http.post<SuccessEnvelope<{ key: string; startFrom: ProductStartFrom }>>(
+        `${this.base}/surrogate-products`,
+        body,
+      ),
+    );
+  }
+
+  /** Both names; the key never changes. Answers with the product's page. */
+  async renameSurrogateProduct(
+    key: string,
+    labels: { labelEn: string; labelAr: string; loanCategory?: LoanCategory },
+  ): Promise<SuccessEnvelope<SurrogateProductDetail>> {
+    return firstValueFrom(
+      this.http.put<SuccessEnvelope<SurrogateProductDetail>>(
+        `${this.base}/surrogate-products/${encodeURIComponent(key)}/labels`,
+        labels,
+      ),
+    );
+  }
+
+  /** Refused with `SURROGATE_PRODUCT_IN_USE` while anything quotes from it. */
+  async deleteSurrogateProduct(key: string): Promise<SuccessEnvelope<SurrogateProductDeleted>> {
+    return firstValueFrom(
+      this.http.delete<SuccessEnvelope<SurrogateProductDeleted>>(
+        `${this.base}/surrogate-products/${encodeURIComponent(key)}`,
+      ),
+    );
+  }
+
+  /** What the test panel asks. */
+  async getSurrogateProductCheckInputs(
+    key: string,
+  ): Promise<SuccessEnvelope<SurrogateProductCheckInputs>> {
+    return firstValueFrom(
+      this.http.get<SuccessEnvelope<SurrogateProductCheckInputs>>(
+        `${this.base}/surrogate-products/${encodeURIComponent(key)}/check`,
+      ),
+    );
+  }
+
+  /** Sample answers through the product's calculation. Persists nothing. */
+  async checkSurrogateProduct(
+    key: string,
+    body: { wayId?: string; answers: SurrogateProductCheckAnswer[] },
+  ): Promise<SuccessEnvelope<SurrogateProductCheckResult>> {
+    return firstValueFrom(
+      this.http.post<SuccessEnvelope<SurrogateProductCheckResult>>(
+        `${this.base}/surrogate-products/${encodeURIComponent(key)}/check`,
+        body,
+      ),
+    );
+  }
+
   /**
    * WHAT THIS PRODUCT ASKS — the board step ① renders, in one response.
    *
@@ -349,6 +421,85 @@ export class BankProgramsApiService {
     );
   }
 
+  // --- Ready methods (v37.0.0) ---------------------------------------------------
+
+  /** Every ready method, in list order. */
+  async listMethodTemplates(): Promise<SuccessEnvelope<MethodTemplate[]>> {
+    return firstValueFrom(
+      this.http.get<SuccessEnvelope<MethodTemplate[]>>(`${this.base}/method-templates`),
+    );
+  }
+
+  /** Every question a method may read, with the fact bound to it when it has one. */
+  async listMethodQuestions(): Promise<SuccessEnvelope<MethodQuestion[]>> {
+    return firstValueFrom(
+      this.http.get<SuccessEnvelope<MethodQuestion[]>>(`${this.base}/method-templates/questions`),
+    );
+  }
+
+  /** A list's own question (its answers are the list's values): found, or created and linked. */
+  async ensureMethodListQuestion(
+    type: string,
+  ): Promise<SuccessEnvelope<{ factKey: string; questionCode: string; created: boolean }>> {
+    return firstValueFrom(
+      this.http.post<SuccessEnvelope<{ factKey: string; questionCode: string; created: boolean }>>(
+        `${this.base}/method-templates/lists/${encodeURIComponent(type)}/question`,
+        {},
+      ),
+    );
+  }
+
+  /** The fact a method reads a question by; binds one when the question has none yet. */
+  async ensureMethodFact(code: string): Promise<SuccessEnvelope<{ factKey: string }>> {
+    return firstValueFrom(
+      this.http.post<SuccessEnvelope<{ factKey: string }>>(
+        `${this.base}/method-templates/questions/${encodeURIComponent(code)}/fact`,
+        {},
+      ),
+    );
+  }
+
+  async createMethodTemplate(body: MethodTemplateWrite): Promise<SuccessEnvelope<MethodTemplate>> {
+    return firstValueFrom(
+      this.http.post<SuccessEnvelope<MethodTemplate>>(`${this.base}/method-templates`, body),
+    );
+  }
+
+  /** Rewrites the method on every product linked to it; the response says which. */
+  async updateMethodTemplate(
+    key: string,
+    body: Partial<MethodTemplateWrite>,
+  ): Promise<SuccessEnvelope<MethodTemplateSaved>> {
+    return firstValueFrom(
+      this.http.put<SuccessEnvelope<MethodTemplateSaved>>(
+        `${this.base}/method-templates/${encodeURIComponent(key)}`,
+        body,
+      ),
+    );
+  }
+
+  async deleteMethodTemplate(key: string): Promise<SuccessEnvelope<{ key: string }>> {
+    return firstValueFrom(
+      this.http.delete<SuccessEnvelope<{ key: string }>>(
+        `${this.base}/method-templates/${encodeURIComponent(key)}`,
+      ),
+    );
+  }
+
+  /** What the form would compile to, with these figures pruned to it. Nothing is saved. */
+  async previewSurrogateProductTemplate(
+    key: string,
+    payload: { template: ProductTemplate; stepParams?: Record<string, unknown> },
+  ): Promise<
+    SuccessEnvelope<{ compiled: NonNullable<SurrogateProductTemplateResponse['compiled']> }>
+  > {
+    return firstValueFrom(
+      this.http.post<
+        SuccessEnvelope<{ compiled: NonNullable<SurrogateProductTemplateResponse['compiled']> }>
+      >(`${this.base}/surrogate-products/${encodeURIComponent(key)}/template/preview`, payload),
+    );
+  }
+
   async setSurrogateProductIncomeRule(
     key: string,
     payload: { incomeRule: IncomeAssumptionConfig | null; valueSources?: ValueSourceMap },
@@ -374,6 +525,40 @@ export class BankProgramsApiService {
     return firstValueFrom(
       this.http.put<SuccessEnvelope<SurrogateProductDetail>>(
         `${this.base}/surrogate-products/${encodeURIComponent(key)}/cap-defaults`,
+        payload,
+      ),
+    );
+  }
+
+  /**
+   * The product's debt-burden caps — the program catalog's for every name selling it. MIRRORED
+   * (v37.8.0): each bank program that follows the catalog is rewritten to them in the same
+   * save, so a change moves their live quotes. The flat cap is REQUIRED; the per-applicant caps
+   * are optional.
+   */
+  async setSurrogateProductDbrDefaults(
+    key: string,
+    payload: { dbr: DbrDefaults & { dbrCapPercent: string } },
+  ): Promise<SuccessEnvelope<SurrogateProductDetail>> {
+    return firstValueFrom(
+      this.http.put<SuccessEnvelope<SurrogateProductDetail>>(
+        `${this.base}/surrogate-products/${encodeURIComponent(key)}/dbr-defaults`,
+        payload,
+      ),
+    );
+  }
+
+  /**
+   * v37.8.0 — a program NAME's own debt-burden caps (a name selling no product), mirrored into
+   * every bank program under it that follows the catalog. Same body as the product's.
+   */
+  async setProgramNameDbrDefaults(
+    programNameKey: string,
+    payload: { dbr: DbrDefaults & { dbrCapPercent: string } },
+  ): Promise<SuccessEnvelope<ProgramNameIncomeRule>> {
+    return firstValueFrom(
+      this.http.put<SuccessEnvelope<ProgramNameIncomeRule>>(
+        `${this.base}/program-names/${encodeURIComponent(programNameKey)}/dbr-defaults`,
         payload,
       ),
     );

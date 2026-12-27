@@ -1,5 +1,9 @@
 part of 'matching_results_cubit.dart';
 
+/// How many offers the results screen shows: the best three, in the engine's
+/// order. Every offer stays on the application for the admin.
+const int kMaxOffersShown = 3;
+
 /// Results-screen state. `matched` distinguishes a genuine no-match (backend
 /// `NO_MATCHING_PROGRAMS`) from a matched result that happened to yield zero
 /// offers; both render the empty state. Data shape lives here (Principle XXXI).

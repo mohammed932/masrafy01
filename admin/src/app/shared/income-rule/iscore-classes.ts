@@ -5,36 +5,83 @@ import type { EnumerationRow } from '@features/lookups/lookups.api.service';
 export const I_SCORE_CLASS_TYPE = 'i_score_class';
 
 /**
- * An I-Score tier table built from the class lookup: one band per active class, in score
- * order, at the class's income percentage — the SHARED table every program reads when it
- * states none (v30.4.0). A class with no percentage yet reads 100%.
+ * One row of an I-Score table as the bank-program form draws it: a class, the scores it
+ * covers, and the percentage it counts.
  *
- * The ends are opened (the first band from 0, the last with no top) because a tier table must
- * cover every score (the server's `coverAll`): a score outside the bureau's range reads as the
- * nearest class instead of refusing the quote. A class with no range is skipped; so is one
- * whose range starts inside the previous one, which the list would otherwise turn into a band
- * that ends before it begins. `[]` when nothing usable is left.
+ * `band` is the row's edges as the ENGINE reads them, `[from, to)`: the lowest class opened to
+ * 0 and the highest left with no top, as the server's shared table is
+ * (`platformIScoreTiers`). `null` on the one "No I-Score" row — a blank score has no edges and
+ * is stored as the table's `noScorePercent`, not as a band.
  */
-export function bandsFromIScoreClasses(rows: readonly EnumerationRow[]): IncomeBand[] {
-  const classes = rows
-    .filter((r) => r.active && typeof r.rangeFrom === 'number' && typeof r.rangeTo === 'number')
-    .sort((a, b) => (a.rangeFrom as number) - (b.rangeFrom as number));
-  const kept: Array<{ from: number; percent: string }> = [];
-  for (const cls of classes) {
-    const from = cls.rangeFrom as number;
-    const previous = kept[kept.length - 1];
-    if (previous === undefined || from > previous.from) {
-      kept.push({ from, percent: percentText(cls.incomePercent) });
+export interface IScoreClassRow {
+  /** Stable per row: the class key, or the band's lower edge when there is no class. */
+  readonly key: string;
+  /** The class's name, in the page's language. */
+  readonly label: string;
+  /** The scores it covers as Manage values states them (`300–399`), `null` for No I-Score. */
+  readonly range: string | null;
+  readonly band: IncomeBand | null;
+  /** The percentage this class counts, as Manage values states it (`'85'`). */
+  readonly percent: string;
+}
+
+/**
+ * The SHARED I-Score table, as rows: the I-Score classes on Manage values, the "No I-Score"
+ * class first and the rest in score order.
+ *
+ * Mirrors the server's `platformIScoreTiers` exactly, refusals included: an active class with
+ * no percentage, half a range, two classes starting on one score or two classes with no range
+ * leave the server with NO shared table (every score then counts 100%), and this returns `[]`
+ * for the same lists so the screen never shows a policy the engine is not quoting.
+ */
+export function iScoreClassRows(rows: readonly EnumerationRow[], isAr: boolean): IScoreClassRow[] {
+  const active = rows.filter((r) => r.active);
+  if (active.length === 0) return [];
+  let noScore: IScoreClassRow | null = null;
+  const ranged: Array<{ row: EnumerationRow; from: number; to: number | null }> = [];
+  for (const row of active) {
+    const percent = row.incomePercent;
+    if (percent === null || percent === undefined || percent.trim() === '') return [];
+    const from = row.rangeFrom ?? null;
+    const to = row.rangeTo ?? null;
+    if (from === null && to === null) {
+      if (noScore !== null) return [];
+      noScore = {
+        key: row.key,
+        label: labelOf(row, isAr),
+        range: null,
+        band: null,
+        percent: percentText(percent),
+      };
+      continue;
     }
+    if (from === null) return [];
+    ranged.push({ row, from, to });
   }
-  return kept.map((cls, index) => {
-    const next = kept[index + 1];
+  ranged.sort((a, b) => a.from - b.from);
+  for (let i = 1; i < ranged.length; i += 1) {
+    if ((ranged[i]?.from ?? 0) <= (ranged[i - 1]?.from ?? 0)) return [];
+  }
+  const classes = ranged.map((cls, index): IScoreClassRow => {
+    const next = ranged[index + 1];
     return {
-      fromInclusive: index === 0 ? '0' : String(cls.from),
-      toExclusive: next === undefined ? null : String(next.from),
-      incomeEGP: cls.percent,
+      key: cls.row.key,
+      label: labelOf(cls.row, isAr),
+      range: cls.to === null ? `${cls.from}+` : `${cls.from}–${cls.to}`,
+      band: {
+        fromInclusive: index === 0 ? '0' : String(cls.from),
+        toExclusive: next === undefined ? null : String(next.from),
+        incomeEGP: percentText(cls.row.incomePercent),
+      },
+      percent: percentText(cls.row.incomePercent),
     };
   });
+  if (classes.length === 0) return [];
+  return noScore === null ? classes : [noScore, ...classes];
+}
+
+function labelOf(row: EnumerationRow, isAr: boolean): string {
+  return (isAr ? row.labelAr : row.labelEn) || row.labelEn || row.key;
 }
 
 /** `'110.0000'` → `'110'`; absent → `'100'`. The table editor shows what it is given. */

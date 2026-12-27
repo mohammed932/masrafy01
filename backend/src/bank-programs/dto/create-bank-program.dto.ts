@@ -22,9 +22,15 @@ import { PerformanceCriteriaConfigDto } from './sub-configs/performance-criteria
 import { IncomeAssumptionConfigDto } from './sub-configs/income-assumption-config.dto';
 import { FeesConfigDto } from './sub-configs/fees-config.dto';
 import { PLANS_SOURCES, type PlansSource } from '../../matching/pipeline/plan-inherit';
+import { DBR_SOURCES, type DbrSource } from '../dbr-mirror';
+import { ProgramCaseDto } from './program-case.dto';
 
 const PROGRAM_TYPES = ['income_proof', 'income_surrogate'] as const;
 export type ProgramType = (typeof PROGRAM_TYPES)[number];
+
+/** v37.1.0 — what a car program finances. */
+export const CAR_CONDITIONS = ['new', 'used', 'any'] as const;
+export type CarCondition = (typeof CAR_CONDITIONS)[number];
 
 export class CreateBankProgramDto {
   /**
@@ -70,6 +76,27 @@ export class CreateBankProgramDto {
    * the save is a full replacement and absent already IS `'own'`.
    */
   @IsOptional() @IsIn(PLANS_SOURCES) plansSource?: PlansSource;
+  /**
+   * v37.8.0 — whose DEBT-BURDEN caps this program holds. `'catalog'`: the server writes the
+   * program catalog's caps into `eligibility` (whatever the request carried there) and keeps
+   * them in step with every later catalog save. `'own'` / absent: the bank's figures as sent.
+   * `'catalog'` under a name whose catalog states no caps is stored as own.
+   */
+  @IsOptional() @IsIn(DBR_SOURCES) dbrSource?: DbrSource;
+  /** v37.1.0 — car programs only: the kind of car financed. Absent on a car program = `any`. */
+  @IsOptional() @IsIn(CAR_CONDITIONS) carCondition?: CarCondition;
+
+  /**
+   * v36.4.0 — the bank's CASES: combinations of answers that replace a figure or refuse,
+   * first match wins. Absent or `[]` = none (a full-replacement save clears them).
+   */
+  @ApiPropertyOptional({ type: [ProgramCaseDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => ProgramCaseDto)
+  cases?: ProgramCaseDto[];
 
   @IsOptional() @IsString() @MaxLength(4000) operatorNotes?: string;
 
@@ -84,6 +111,17 @@ export class CreateBankProgramDto {
   @ArrayMaxSize(50)
   @IsString({ each: true })
   requiredDocuments?: string[];
+
+  /**
+   * v37.6.0 — `required_document` keys the bank accepts but does not insist on: the app
+   * marks them "Optional" and sends the application without them. A key also in
+   * `requiredDocuments` is dropped from here on save (required wins).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  optionalDocuments?: string[];
 
   @ValidateNested() @Type(() => TenorConfigDto) tenor!: TenorConfigDto;
   @ValidateNested() @Type(() => LoanLimitsConfigDto) loanLimits!: LoanLimitsConfigDto;

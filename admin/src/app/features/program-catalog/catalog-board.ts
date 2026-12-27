@@ -134,6 +134,14 @@ export interface CatalogBoard {
    * types is counted under each, so the four can sum past `all`.
    */
   readonly proofCategoryCounts: Readonly<Record<CategoryFilter, number>>;
+  /**
+   * The loan types the no-payslip panel offers a chip for: those some product (or some
+   * no-payslip name taking no product's calculation) is sold under, read from EVERY live
+   * row, not the searched set — so typing in the search box never makes a chip disappear.
+   * Data, not a list: a no-payslip product made under Mortgage tomorrow brings its chip
+   * back with it (no hardcoded capable-category list — Principle II / A26).
+   */
+  readonly surrogateCategories: readonly LoanCategory[];
 }
 
 export interface BuildBoardInput {
@@ -245,18 +253,33 @@ function cardCategories(names: readonly EnumerationRow[]): readonly LoanCategory
  * both segments' chips for a loan type where it is only sold one way. `'all'` asks the plain
  * question: sold that way anywhere.
  */
-export function soldWith(row: EnumerationRow, basis: IncomeBasis, category: CategoryFilter): boolean {
+export function soldWith(
+  row: EnumerationRow,
+  basis: IncomeBasis,
+  category: CategoryFilter,
+): boolean {
   if (category === 'all') return basesOf(row).includes(basis);
   if (!rowCategories(row).includes(category)) return false;
   const per = row.incomeBasesByCategory?.[category];
   return per && per.length > 0 ? per.includes(basis) : basesOf(row).includes(basis);
 }
 
-function matchesCategory(
-  categories: readonly LoanCategory[],
-  filter: CategoryFilter,
-): boolean {
+function matchesCategory(categories: readonly LoanCategory[], filter: CategoryFilter): boolean {
   return filter === 'all' || categories.includes(filter);
+}
+
+/**
+ * Is this product filed under `cat`? Its own loan type when it has one (v36.5.0) — a new
+ * product is listed where it belongs before anything sells it; otherwise, as before, the
+ * loan types the names selling it are sold under without a payslip.
+ */
+function productIsFor(
+  card: { product: { loanCategory?: LoanCategory | null }; names: readonly EnumerationRow[] },
+  cat: LoanCategory,
+): boolean {
+  const own = card.product.loanCategory ?? null;
+  if (own !== null) return own === cat;
+  return card.names.some((r) => soldWith(r, 'no_payslip', cat));
 }
 
 export function buildBoard(input: BuildBoardInput): CatalogBoard {
@@ -310,6 +333,11 @@ export function buildBoard(input: BuildBoardInput): CatalogBoard {
   ).sort(byLabel(input.isAr));
 
   const linked = new Set(input.products.flatMap((p) => p.usedBy));
+  const surrogateCategories = LOAN_CATEGORIES.filter(
+    (cat) =>
+      cards.some((c) => productIsFor(c, cat)) ||
+      live.some((r) => isNoPayslip(r) && !linked.has(r.key) && soldWith(r, 'no_payslip', cat)),
+  );
   const searchedUnlinked: UnlinkedName[] = liveMatching
     .filter((r) => isNoPayslip(r) && !linked.has(r.key))
     .map((row) => ({
@@ -328,7 +356,7 @@ export function buildBoard(input: BuildBoardInput): CatalogBoard {
   const products =
     categoryFilter === 'all'
       ? searchedProducts
-      : searchedProducts.filter((c) => c.names.some((r) => soldWith(r, 'no_payslip', categoryFilter)));
+      : searchedProducts.filter((c) => productIsFor(c, categoryFilter));
   const unlinked = searchedUnlinked.filter((u) => soldWith(u.row, 'no_payslip', categoryFilter));
 
   const deprecated = q
@@ -346,12 +374,8 @@ export function buildBoard(input: BuildBoardInput): CatalogBoard {
   const categoryCounts = { all: noPayslip } as Record<CategoryFilter, number>;
   const proofCategoryCounts = { all: payslip } as Record<CategoryFilter, number>;
   for (const cat of LOAN_CATEGORIES) {
-    categoryCounts[cat] = searchedProducts.filter((c) =>
-      c.names.some((r) => soldWith(r, 'no_payslip', cat)),
-    ).length;
-    proofCategoryCounts[cat] = searchedProofNames.filter((r) =>
-      soldWith(r, 'payslip', cat),
-    ).length;
+    categoryCounts[cat] = searchedProducts.filter((c) => productIsFor(c, cat)).length;
+    proofCategoryCounts[cat] = searchedProofNames.filter((r) => soldWith(r, 'payslip', cat)).length;
   }
 
   return {
@@ -362,5 +386,6 @@ export function buildBoard(input: BuildBoardInput): CatalogBoard {
     counts: { payslip, no_payslip: noPayslip },
     categoryCounts,
     proofCategoryCounts,
+    surrogateCategories,
   };
 }

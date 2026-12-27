@@ -10,12 +10,16 @@ import {
   FileTextOutline,
   FundOutline,
   ControlOutline,
+  CarOutline,
   ReadOutline,
   FormOutline,
   AuditOutline,
   ExperimentOutline,
   AppstoreOutline,
+  FunctionOutline,
   ClockCircleOutline,
+  CalculatorOutline,
+  ShopOutline,
 } from '@ant-design/icons-angular/icons';
 import { AuthService } from '@core/auth/auth.service';
 import { CanDirective } from '../../shared/can.directive';
@@ -38,12 +42,16 @@ import { CanDirective } from '../../shared/can.directive';
       FileTextOutline,
       FundOutline,
       ControlOutline,
+  CarOutline,
       ReadOutline,
       FormOutline,
       AuditOutline,
       ExperimentOutline,
       AppstoreOutline,
+      FunctionOutline,
       ClockCircleOutline,
+      CalculatorOutline,
+      ShopOutline,
     ]),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,6 +103,11 @@ import { CanDirective } from '../../shared/can.directive';
           <span class="item-label" i18n="@@sidebar.applications">Applications</span>
         </a>
 
+        <a routerLink="/business-leads" routerLinkActive="active" class="item">
+          <span nz-icon nzType="shop" nzTheme="outline" class="item-icon" aria-hidden="true"></span>
+          <span class="item-label" i18n="@@sidebar.business_leads">Business leads</span>
+        </a>
+
         <a
           *can="['super_admin', 'sales_manager']"
           routerLink="/questionnaire"
@@ -103,6 +116,22 @@ import { CanDirective } from '../../shared/can.directive';
         >
           <span nz-icon nzType="form" nzTheme="outline" class="item-icon" aria-hidden="true"></span>
           <span class="item-label" i18n="@@sidebar.questionnaire">Questionnaires</span>
+        </a>
+
+        <a
+          *can="['super_admin', 'sales_manager']"
+          routerLink="/loan-engine"
+          routerLinkActive="active"
+          class="item"
+        >
+          <span
+            nz-icon
+            nzType="calculator"
+            nzTheme="outline"
+            class="item-icon"
+            aria-hidden="true"
+          ></span>
+          <span class="item-label" i18n="@@sidebar.loan_engine">Loan Engine</span>
         </a>
 
         <a
@@ -144,6 +173,26 @@ import { CanDirective } from '../../shared/can.directive';
               aria-hidden="true"
             ></span>
             <span class="item-label" i18n="@@sidebar.program_catalog">Program catalog</span>
+          </a>
+          <a routerLink="/car-list" routerLinkActive="active" class="item">
+            <span
+              nz-icon
+              nzType="car"
+              nzTheme="outline"
+              class="item-icon"
+              aria-hidden="true"
+            ></span>
+            <span class="item-label" i18n="@@sidebar.car_list">Car list</span>
+          </a>
+          <a routerLink="/surrogate-methods" routerLinkActive="active" class="item">
+            <span
+              nz-icon
+              nzType="function"
+              nzTheme="outline"
+              class="item-icon"
+              aria-hidden="true"
+            ></span>
+            <span class="item-label" i18n="@@sidebar.ready_methods">Surrogate methods</span>
           </a>
         </nav>
       }

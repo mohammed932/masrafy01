@@ -104,11 +104,15 @@ export interface ServedQuestion {
   readonly isRequired: boolean;
   readonly displayOrder: number;
   readonly enabledWhen: EnabledWhenLike | null;
+  /** v36.4.0 — the question whose answer filters these (the car list: brand ← country). */
+  readonly optionsDependOn?: string;
   readonly options: readonly {
     readonly code: string;
     readonly labelAr: string;
     readonly labelEn: string;
     readonly displayOrder: number;
+    /** The answer of `optionsDependOn` this one is filed under. */
+    readonly parentCode?: string;
   }[];
 }
 
@@ -166,15 +170,17 @@ const MONEY_CORE: readonly string[] = [
  *
  * `car`: price and down payment cap the loan by the share the bank finances. Since v32.0.0 they
  * are not fixed: a car program asks them because it TICKED them (or because a bank program
- * under it reads them), so a new car program is held until both are ticked. `personal` and
- * `mortgage` need only the money four. `business` is deliberately not validated here — nothing
+ * under it reads them), so a new car program is held until both are ticked. `mortgage`
+ * (v37.10.0): the unit's value, the price a bank's financed share is a share of, held the same
+ * way (a new mortgage program is ticked it with the situation and the unit type). `personal`
+ * needs only the money four. `business` is deliberately not validated here — nothing
  * on the platform sells a business program off a checklist this short, and inventing one would
  * refuse a name over a rule nobody stated.
  */
 export const CORE_QUESTION_CODES: Readonly<Partial<Record<LoanCategory, readonly string[]>>> = {
   personal: MONEY_CORE,
   car: [...MONEY_CORE, 'car_price', 'car_down_payment'],
-  mortgage: MONEY_CORE,
+  mortgage: [...MONEY_CORE, 'mortgage_unit_value'],
 };
 
 export type CoreState =

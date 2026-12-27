@@ -12,6 +12,10 @@ export interface AdminApplicationRow {
   priority: string;
   requestedAmountEGP: string;
   loanPurpose: string;
+  /** The loan type applied under; null on legacy rows. */
+  category?: string | null;
+  /** v37.10.0 — a mortgage lead's answer: owns a unit ('have') or wants one ('need'). */
+  mortgageSituation?: string | null;
   age: number;
   createdAt: string;
   eligibleProgramsCount: number;
@@ -71,6 +75,8 @@ export interface AdminApplicationOffer {
    */
   rankIndex?: number;
   requiredDocuments: string[];
+  /** v37.6.0 — documents the bank accepted but did not insist on. */
+  optionalDocuments?: string[];
   matchReasons: string[];
   cascadeTrace: unknown;
   qualitativeReviewBadge: boolean;
@@ -78,6 +84,11 @@ export interface AdminApplicationOffer {
   maxLoanAvailableEGP?: string;
   dbrPercent: string | null;
   dbrCapPercent: string | null;
+  /** v37.10.0 — the most this bank finances, as a share of the car's price or the unit's value. */
+  ltvCeilingPercent?: string | null;
+  /** v37.10.0 — THIS loan's instalment as a share of income, and the bank's limit on it. */
+  installmentPercent?: string | null;
+  installmentCapPercent?: string | null;
   decision: OfferDecision | null;
 }
 

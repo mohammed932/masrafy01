@@ -27,9 +27,13 @@ class QuestionnaireState with _$QuestionnaireState {
   /// merges a question into the FIRST group claiming its code, so a later group
   /// arrives empty, and `enabledWhen` can hide a group's last question for THIS
   /// applicant. Either way it must not occupy a blank step with a live Next.
+  /// Nor does a question answered before the questionnaire (loan setup): it
+  /// stays in [groups], so its answer is sent, but it is not asked again.
   List<QuestionGroupEntity> get steps {
     final byCode = _questionsByCode;
-    return groups.where((g) => _visible(g, byCode).isNotEmpty).toList();
+    return groups
+        .where((g) => !g.isAnsweredBefore && _visible(g, byCode).isNotEmpty)
+        .toList();
   }
 
   int get totalSteps => steps.length;
@@ -113,6 +117,46 @@ class QuestionnaireState with _$QuestionnaireState {
       if (!isAnswerAcceptable(q, answers[q.code])) return false;
     }
     return true;
+  }
+
+  /// [answers] minus any pick no longer offered because the answer it follows
+  /// changed — a car model left behind when the brand moves, and the brand when
+  /// the car category does. Repeated to a fixpoint so a cleared brand clears its
+  /// model too — so a model is never sent beside a brand it does not belong to,
+  /// and the field asks again instead of keeping a pick it no longer lists.
+  Map<String, QuestionAnswer> withoutStaleDependentPicks(
+    Map<String, QuestionAnswer> answers,
+  ) {
+    final dependents = [
+      for (final group in groups)
+        for (final question in group.questions)
+          if (question.optionsDependOn != null) question,
+    ];
+    if (dependents.isEmpty) return answers;
+    final out = {...answers};
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final question in dependents) {
+        final answer = out[question.code];
+        if (answer == null) continue;
+        final offered = {
+          for (final option in question.optionsFor(out)) option.code,
+        };
+        final kept = [
+          for (final code in answer.pickedOptionCodes)
+            if (offered.contains(code)) code,
+        ];
+        if (kept.length == answer.pickedOptionCodes.length) continue;
+        changed = true;
+        if (answer is MultiChoiceAnswer && kept.isNotEmpty) {
+          out[question.code] = MultiChoiceAnswer(List.unmodifiable(kept));
+        } else {
+          out.remove(question.code);
+        }
+      }
+    }
+    return out;
   }
 
   /// Answers restricted to currently-visible questions across all groups, so a

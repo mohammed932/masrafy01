@@ -24,9 +24,11 @@ class MasrafySecondaryButton extends MasrafyButtonBase {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         foregroundColor: colors.text.heading,
-        side: BorderSide(color: colors.border.main),
+        // Fresh quiet button: a navy wash with a slightly firmer edge.
+        backgroundColor: colors.fill.quaternary,
+        side: BorderSide(color: colors.fill.main),
         padding: EdgeInsets.symmetric(horizontal: 16.w),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15.r)),
       ),
       child: child,
     );

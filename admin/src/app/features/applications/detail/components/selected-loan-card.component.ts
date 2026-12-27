@@ -83,6 +83,10 @@ interface FeeLine {
                 <!-- prettier-ignore -->
                 <span class="why" i18n="@@app.detail.selected.cutByDbr">Reduced so all monthly debts stay within the bank's limit of {{ percent(o.dbrCapPercent) }}% of income.</span>
               }
+              @if (cutByInstallmentCap() && o.installmentCapPercent) {
+                <!-- prettier-ignore -->
+                <span class="why" i18n="@@app.detail.selected.cutByInstallmentCap">Reduced so this loan's instalment stays within the bank's limit of {{ percent(o.installmentCapPercent) }}% of income.</span>
+              }
             </p>
           } @else {
             <p class="principal-note">
@@ -163,6 +167,30 @@ interface FeeLine {
             </dd>
           </div>
         }
+        <!-- v37.10.0: only where the bank states the limit (a mortgage's 40%). -->
+        @if (o.installmentPercent && o.installmentCapPercent) {
+          <div class="stat">
+            <dt i18n="@@app.detail.selected.installmentShare">This loan vs. income</dt>
+            <dd>
+              {{ percent(o.installmentPercent) }}%
+              <span class="stat-sub" i18n="@@app.detail.selected.dbrCap"
+                >limit {{ percent(o.installmentCapPercent) }}%</span
+              >
+              @if (cutByInstallmentCap()) {
+                <span class="at-limit" i18n="@@app.detail.selected.atLimit">At limit</span>
+              }
+            </dd>
+          </div>
+        }
+        @if (o.ltvCeilingPercent) {
+          <div class="stat">
+            <dt i18n="@@app.detail.selected.ltv">Bank finances up to</dt>
+            <dd>
+              {{ percent(o.ltvCeilingPercent) }}%
+              <span class="stat-sub" i18n="@@app.detail.selected.ltvOfPrice">of the price</span>
+            </dd>
+          </div>
+        }
       </dl>
 
       <!-- 4. Fees are financed: inside the loan amount, not paid on top -->
@@ -230,6 +258,14 @@ interface FeeLine {
         <p class="docs">
           <span class="docs-title" i18n="@@app.detail.selected.docs">Documents needed</span>
           <span class="docs-list">{{ o.requiredDocuments | humanize }}</span>
+        </p>
+      }
+      @if ((o.optionalDocuments ?? []).length > 0) {
+        <p class="docs">
+          <span class="docs-title" i18n="@@app.detail.selected.docs_optional"
+            >Optional documents</span
+          >
+          <span class="docs-list">{{ o.optionalDocuments ?? [] | humanize }}</span>
         </p>
       }
     </section>
@@ -401,6 +437,8 @@ interface FeeLine {
       .stats {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        /* Equal boxes in every row. */
+        grid-auto-rows: 1fr;
         gap: var(--space-3) var(--space-4);
         margin: 0;
       }
@@ -609,6 +647,11 @@ export class SelectedLoanCardComponent {
   /** True when the debt-burden limit is what sized the loan — see `dbrIsAtCap`. */
   protected readonly cutByDbr = computed<boolean>(() =>
     dbrIsAtCap(this.offer().dbrPercent, this.offer().dbrCapPercent),
+  );
+
+  /** True when this loan's own instalment limit (v37.10.0) is what sized the loan. */
+  protected readonly cutByInstallmentCap = computed<boolean>(() =>
+    dbrIsAtCap(this.offer().installmentPercent ?? null, this.offer().installmentCapPercent ?? null),
   );
 
   /** The cash line, shown only when financed fees make it differ from the headline. */

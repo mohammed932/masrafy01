@@ -172,6 +172,20 @@ export class CustomerAccountRepository {
   }
 
   /**
+   * v37.11.0 — the name and verified mobile only, for a form that offers them as a starting
+   * value (the business-loan request). Narrower than `findById`, which carries the password
+   * hash a prefill has no business loading.
+   */
+  async findContact(
+    id: string,
+  ): Promise<{ phone: string | null; firstName: string; lastName: string } | null> {
+    return this.prisma.customerAccount.findUnique({
+      where: { id },
+      select: { phone: true, firstName: true, lastName: true },
+    });
+  }
+
+  /**
    * v4.0.0 — PHONE-path signup. Mobile + OTP already verified by the caller,
    * so the row is created LITE (mobileVerifiedAt stamped, profile empty) and
    * the mandatory profile-completion step fills firstName/lastName/birthday/

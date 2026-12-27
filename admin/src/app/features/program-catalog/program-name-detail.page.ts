@@ -20,6 +20,7 @@ import {
   ArrowLeftOutline,
   ArrowRightOutline,
   CloseCircleOutline,
+  CopyOutline,
   LockOutline,
   OrderedListOutline,
   PlusOutline,
@@ -51,6 +52,9 @@ import {
   type PageMove,
 } from '@shared/questions/question-order';
 import { QuestionnaireApiService } from '@features/questionnaire/questionnaire.api.service';
+import { BankProgramsApiService } from '@features/bank-programs/bank-programs.api.service';
+import type { ProgramNameIncomeRule } from '@features/bank-programs/bank-programs.types';
+import { DbrCapsComponent } from '@shared/income-rule/dbr-caps.component';
 import { ErrorCodeService } from '@core/errors/error-code.service';
 import { LOAN_CATEGORIES, categoryLabel, type LoanCategory } from '@core/loan-category';
 import type { IncomeBasis } from '@core/income-basis';
@@ -76,9 +80,9 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
  *   bank-program builder filters its Program name picker on it and the API rejects
  *   an unassigned pair. Saved on every tap.
  * - **What applicants are asked** — the questions the app shows someone who picks this name,
- *   page by page, filterable to the fixed set or the rest; Add opens a side sheet, Remove sits
- *   on each row this name ticked (v31.6.0), and Change order moves a question on its page
- *   (v32.0.0: each program keeps its own order). A question carries no loan type — this is the
+ *   as one flat list (no page titles, 2026-12-17), filterable to the fixed set or the rest; Add
+ *   opens a side sheet, Remove sits on each row this name ticked (v31.6.0), and Change order
+ *   moves a question within its app screen (v32.0.0: each program keeps its own order). A question carries no loan type — this is the
  *   one place a program's questions are set. Fixed questions are edited on Questionnaire.
  *
  * The screen used to open on a third step, "How the income is worked out": the
@@ -90,6 +94,7 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
   selector: 'app-program-name-detail-page',
   standalone: true,
   imports: [
+    DbrCapsComponent,
     RouterLink,
     NzButtonModule,
     NzIconModule,
@@ -107,6 +112,7 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
       ArrowLeftOutline,
       ArrowRightOutline,
       CloseCircleOutline,
+      CopyOutline,
       LockOutline,
       OrderedListOutline,
       PlusOutline,
@@ -127,11 +133,9 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
              only legal on a PRIMARY @if. -->
         @if (name(); as n) {
           <app-page-header
-            eyebrow="Program catalog"
-            i18n-eyebrow="@@pnd.eyebrow"
             [title]="nameOf(n)"
-            subtitle="Two steps: which loan types banks may sell it under, and what its applicants are asked. Every change saves as you tap."
-            i18n-subtitle="@@pnd.sub3"
+            subtitle="Which loan types banks may sell it under, what its applicants are asked, and the debt burden its bank programs follow."
+            i18n-subtitle="@@pnd.sub4"
           >
             <div class="header-aside">
               <span class="usage">
@@ -141,6 +145,20 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
                   {{ usageLabel(n) }}
                 }
               </span>
+              <!-- COPY: Add program with every step filled from this one (loan types,
+                   ticked questions, order) — a payslip name only; a no-payslip name is
+                   made from its product ("Sell it as a program"). -->
+              @if (!soldWithoutPayslip(n)) {
+                <a
+                  nz-button
+                  nzSize="small"
+                  [routerLink]="['/program-catalog/new']"
+                  [queryParams]="{ copy: n.key }"
+                >
+                  <span nz-icon nzType="copy" nzTheme="outline" aria-hidden="true"></span>
+                  <span i18n="@@pnd.copy">Copy</span>
+                </a>
+              }
               @if (stepIndex() === 0) {
                 <span class="autosave" i18n="@@pnd.autosave_offer"
                   >Turning a loan type on or off saves at once</span
@@ -206,7 +224,7 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
 
             @case (1) {
               <!-- ── STEP 2 · What applicants are asked ────────────────────────
-                   The list the app shows someone who picks this name, page by page, the
+                   The list the app shows someone who picks this name, in one flat list, the
                    questions this name ticks for its own applicants, and the order it asks them
                    in. A fixed question is drawn as is, with a lock: it is asked on every
                    program, and only Questionnaire changes it. Every Add / Remove / move writes
@@ -267,8 +285,8 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
                     <div class="asks-bar">
                       @if (ordering()) {
                         <p class="order-lede" i18n="@@pnd.order_lede">
-                          Drag a question, or use its arrows, to move it on its page. Each move
-                          saves at once, for this program only.
+                          Drag a question, or use its arrows, to move it. Each move saves at once,
+                          for this program only.
                         </p>
                         <button nz-button nzType="primary" type="button" (click)="stopOrdering()">
                           <span i18n="@@pnd.add_sheet_done">Done</span>
@@ -356,6 +374,89 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
                     <div class="loading"><nz-spin nzSimple></nz-spin></div>
                   }
                 </div>
+              </section>
+            }
+
+            @case (2) {
+              <!-- ── STEP 3 · Debt burden (v37.8.0) ───────────────────────────────
+                   The program catalog's caps for this name: every bank program under it
+                   FOLLOWS them (its own caps are rewritten on Save) until the bank overrides
+                   them on its own program. A name that sells a no-payslip product states them
+                   on the product instead, so this step only points there. -->
+              <section class="card is-bare stage-card">
+                <header class="stage-head">
+                  <h2 class="stage-title" i18n="@@bank_programs.form.dbr.title">Debt burden</h2>
+                  <p class="stage-sub" i18n="@@bank_programs.form.dbr.sub">
+                    Share of monthly income that may go to instalments.
+                  </p>
+                </header>
+
+                @if (dbrLoading()) {
+                  <div class="loading"><nz-spin nzSimple></nz-spin></div>
+                } @else if (dbrLoadError()) {
+                  <p class="stage-warn" role="alert">
+                    <span nz-icon nzType="close-circle" nzTheme="outline" aria-hidden="true"></span>
+                    <span>{{ dbrLoadError() }}</span>
+                  </p>
+                } @else {
+                  @if (dbrRule(); as r) {
+                    @if (r.surrogateProduct; as product) {
+                      <p class="stage-sub" i18n="@@pnd.dbr_on_product">
+                        This name sells the no-payslip product {{ productName(product) }}, so its
+                        debt burden is set on the product, and every bank program under this name
+                        follows it there.
+                      </p>
+                      <p>
+                        <a
+                          nz-button
+                          [routerLink]="['/program-catalog/products', product.key]"
+                          [queryParams]="{ step: 3 }"
+                          i18n="@@pnd.dbr_open_product"
+                          >Open the product</a
+                        >
+                      </p>
+                    } @else {
+                      <div class="dbr-card">
+                        <p class="stage-sub" i18n="@@pnd.dbr_follow_note">
+                          Every bank program under this name follows these figures unless the bank
+                          overrides them on its own program. An override never changes them here.
+                        </p>
+                        <app-dbr-caps
+                          idPrefix="pndDbr"
+                          [cap]="dbrCap()"
+                          [byEmployment]="dbrRows()"
+                          (capChange)="setDbrCap($event)"
+                          (rowChange)="setDbrRow($event.bucket, $event.value)"
+                        />
+                        @if (dbrError(); as e) {
+                          <p class="stage-warn" role="alert">
+                            <span
+                              nz-icon
+                              nzType="close-circle"
+                              nzTheme="outline"
+                              aria-hidden="true"
+                            ></span>
+                            <span>{{ e }}</span>
+                          </p>
+                        }
+                        <div class="dbr-foot">
+                          <p class="dbr-readers" role="status">{{ dbrReadersText(r) }}</p>
+                          <button
+                            nz-button
+                            nzType="primary"
+                            type="button"
+                            [nzLoading]="dbrSaving()"
+                            [disabled]="!dbrDirty() || dbrError() !== null || dbrCap() === ''"
+                            (click)="saveDbr()"
+                            i18n="@@pnd.dbr_save"
+                          >
+                            Save debt burden
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  }
+                }
               </section>
             }
           }
@@ -521,6 +622,32 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
         display: flex;
         flex-direction: column;
         gap: var(--space-4);
+      }
+      /* Step 3: the catalog's caps as the product page draws them, on a filled card because
+         the fields inside do not draw one of their own. */
+      .dbr-card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-5);
+        padding: var(--space-5);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface-default);
+        min-inline-size: 0;
+      }
+      .dbr-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding-block-start: var(--space-4);
+        border-block-start: 1px solid var(--color-border-default);
+      }
+      .dbr-readers {
+        margin: 0;
+        font-size: var(--text-sm);
+        color: var(--color-text-secondary);
       }
       .stage-head {
         display: flex;
@@ -854,6 +981,11 @@ export class ProgramNameDetailPage implements OnInit {
   protected readonly routeKey = signal<string>(this.route.snapshot.paramMap.get('key') ?? '');
   protected readonly name = signal<ProgramNameRow | null>(null);
 
+  /** Sold without a payslip under any loan type — made from its product, so not copied here. */
+  protected soldWithoutPayslip(n: ProgramNameRow): boolean {
+    return Object.values(n.bases).some((b) => b.includes('no_payslip'));
+  }
+
   protected readonly loading = signal(true);
   protected readonly savingOffer = signal(false);
 
@@ -878,6 +1010,7 @@ export class ProgramNameDetailPage implements OnInit {
   protected readonly stepLabels: readonly string[] = [
     $localize`:@@pnd.step_offered:Where it is offered`,
     $localize`:@@pnd.step_asks:What applicants are asked`,
+    $localize`:@@bank_programs.form.dbr.title:Debt burden`,
   ];
 
   protected readonly stepIndex = signal<number>(this.initialStep());
@@ -906,6 +1039,13 @@ export class ProgramNameDetailPage implements OnInit {
       status: 'done',
       disabled: this.offeredCount() === 0,
     },
+    {
+      id: 'dbr',
+      label: this.stepLabels[2] ?? '',
+      // Done once the catalog states a cap (or the product does, for a no-payslip name).
+      // Before the first read it reports nothing it does not know.
+      status: this.dbrStated() ? 'done' : 'todo',
+    },
   ]);
 
   /** One sentence under the rail: what this step decides, and what it does not. */
@@ -913,7 +1053,10 @@ export class ProgramNameDetailPage implements OnInit {
     if (this.stepIndex() === 0) {
       return $localize`:@@pnd.step_offered_cap:${this.offeredCount()}:OFFERED: of ${this.categories.length}:TOTAL: loan types are on. This is what a bank's program picker filters on.`;
     }
-    return $localize`:@@pnd.step_asks_cap2:What the app asks someone who picks this program, page by page.`;
+    if (this.stepIndex() === 1) {
+      return $localize`:@@pnd.step_asks_cap2:What the app asks someone who picks this program.`;
+    }
+    return $localize`:@@pnd.step_dbr_cap:The caps every bank program under this name follows, unless the bank overrides them.`;
   });
 
   protected nextStepLabel(): string {
@@ -923,6 +1066,7 @@ export class ProgramNameDetailPage implements OnInit {
   protected goToStep(index: number): void {
     const next = Math.min(Math.max(index, 0), this.stepLabels.length - 1);
     if (next === 1) this.loadAsks();
+    if (next === 2) void this.loadDbr();
     if (next === this.stepIndex()) return;
     this.stepIndex.set(next);
     void this.router.navigate([], {
@@ -1084,7 +1228,7 @@ export class ProgramNameDetailPage implements OnInit {
   private readonly addSheet = viewChild.required<TemplateRef<unknown>>('addSheet');
   private addSheetRef: NzDrawerRef | null = null;
 
-  protected readonly addSheetSub = $localize`:@@pnd.add_sheet_sub:Asked only of this program's applicants, on the page the question sits in.`;
+  protected readonly addSheetSub = $localize`:@@pnd.add_sheet_sub:Asked only of this program's applicants.`;
   protected readonly addSheetHint = $localize`:@@pnd.add_sheet_hint:Each question saves as soon as you add it.`;
   protected readonly doneLabel = $localize`:@@pnd.add_sheet_done:Done`;
 
@@ -1180,14 +1324,9 @@ export class ProgramNameDetailPage implements OnInit {
     if (category !== undefined) this.askTab.set(category);
   }
 
-  /** "23 questions on 3 pages · all required". */
+  /** "23 questions · all required" — one flat list, so no page count (see `app-served-pages`). */
   protected askSummary(sv: ServedCount): string {
-    const pages = (sv.pages ?? []).filter((p) => p.questions.length > 0).length;
-    const questions = this.questionsLabel(sv.servedTotal);
-    const head =
-      pages === 1
-        ? $localize`:@@pnd.asks_summary_one:${questions}:QUESTIONS: on 1 page`
-        : $localize`:@@pnd.asks_summary:${questions}:QUESTIONS: on ${pages}:PAGES: pages`;
+    const head = this.questionsLabel(sv.servedTotal);
     const required =
       sv.servedRequired === sv.servedTotal
         ? $localize`:@@pnd.asks_all_required:all required`
@@ -1323,8 +1462,9 @@ export class ProgramNameDetailPage implements OnInit {
       return;
     }
     const byCode = this.poolByCode();
+    const order = servedOrder(after.pages);
     const ids: string[] = [];
-    for (const code of servedOrder(after.pages)) {
+    for (const code of order) {
       const q = byCode.get(code);
       // A code the pool does not know (a question switched off since the read): save nothing
       // rather than an order that leaves it out.
@@ -1340,11 +1480,12 @@ export class ProgramNameDetailPage implements OnInit {
     try {
       await this.api.setProgramNameQuestionOrder(this.routeKey(), category, ids);
       const moved = rows.find((q) => q.code === after.movedCode);
-      if (moved !== undefined && page !== undefined) {
+      if (moved !== undefined) {
         const label = this.isAr ? moved.questionAr : moved.questionEn;
-        const title = this.isAr ? page.titleAr : page.titleEn;
+        // Its number in the one flat list the screen draws, not its place on a page.
+        const pos = order.indexOf(moved.code) + 1;
         this.orderStatus.set(
-          $localize`:@@pnd.order_status:“${label}:QUESTION:” is now ${move.to + 1}:POS: of ${rows.length}:TOTAL: on “${title}:PAGE:”`,
+          $localize`:@@pnd.order_status:“${label}:QUESTION:” is now ${pos}:POS: of ${order.length}:TOTAL:`,
         );
       }
     } catch (err) {
@@ -1417,6 +1558,8 @@ export class ProgramNameDetailPage implements OnInit {
     // A deep link can land straight on step 2 — `newNameLanding` sends every freshly
     // created name there — so the reads cannot wait for a click on the rail.
     if (this.stepIndex() === 1) this.loadAsks();
+    // The rail's third mark says whether the catalog states a cap, so it is read on arrival.
+    void this.loadDbr();
     void this.load();
   }
 
@@ -1428,6 +1571,115 @@ export class ProgramNameDetailPage implements OnInit {
 
   protected usageLabel(row: ProgramNameRow): string {
     return $localize`:@@pnd.usage_value:${row.usage.programs}:PROGRAMS: bank programs · ${row.usage.banks}:BANKS: banks`;
+  }
+
+  // --- Step 3 · debt burden (v37.8.0) -----------------------------------------
+  //
+  // The name's own caps, held until Save like the product page's. A save writes them to the
+  // name AND rewrites every bank program under it that follows the catalog, in one request,
+  // so the readers line under the card is what the save moves.
+
+  private readonly bankPrograms = inject(BankProgramsApiService);
+  protected readonly dbrRule = signal<ProgramNameIncomeRule | null>(null);
+  protected readonly dbrLoading = signal(false);
+  protected readonly dbrLoadError = signal<string | null>(null);
+  protected readonly dbrSaving = signal(false);
+  protected readonly dbrCap = signal('');
+  protected readonly dbrRows = signal<Record<string, string>>({});
+  protected readonly dbrDirty = signal(false);
+
+  /** Whether the catalog states a cap for this name — its own, or its product's. */
+  protected readonly dbrStated = computed<boolean>(
+    () => !!this.dbrRule()?.catalogDbr?.dbrCapPercent,
+  );
+
+  /** The server's own bounds, said before Save: a percentage above 0 and at most 100. */
+  protected readonly dbrError = computed<string | null>(() => {
+    const bad = (v: string) => {
+      if (v === '') return false;
+      const n = Number(v);
+      return !/^\d+(\.\d{1,4})?$/.test(v) || !(n > 0 && n <= 100);
+    };
+    if (bad(this.dbrCap()) || Object.values(this.dbrRows()).some(bad)) {
+      return $localize`:@@ps.dbr_range:A DBR cap is a percentage above 0 and up to 100.`;
+    }
+    return null;
+  });
+
+  private dbrRequested = false;
+
+  private async loadDbr(opts: { force?: boolean } = {}): Promise<void> {
+    if (this.dbrRequested && !opts.force) return;
+    this.dbrRequested = true;
+    this.dbrLoading.set(this.dbrRule() === null);
+    this.dbrLoadError.set(null);
+    try {
+      const { data } = await this.bankPrograms.getProgramNameIncomeRule(this.routeKey());
+      this.absorbDbr(data);
+    } catch (err) {
+      this.dbrLoadError.set(this.localizedError(err));
+      this.dbrRequested = false;
+    } finally {
+      this.dbrLoading.set(false);
+    }
+  }
+
+  private absorbDbr(rule: ProgramNameIncomeRule): void {
+    this.dbrRule.set(rule);
+    this.dbrCap.set(rule.dbrDefaults?.dbrCapPercent ?? '');
+    this.dbrRows.set({ ...(rule.dbrDefaults?.dbrCapPercentByEmploymentType ?? {}) });
+    this.dbrDirty.set(false);
+  }
+
+  protected setDbrCap(raw: string): void {
+    this.dbrCap.set(raw.replace(/,/g, '').trim());
+    this.dbrDirty.set(true);
+  }
+
+  /** Blank REMOVES the row — "no cap of its own", so the cap above applies. */
+  protected setDbrRow(bucket: string, raw: string): void {
+    const value = raw.replace(/,/g, '').trim();
+    this.dbrRows.update((current) => {
+      const next = { ...current };
+      if (value === '') delete next[bucket];
+      else next[bucket] = value;
+      return next;
+    });
+    this.dbrDirty.set(true);
+  }
+
+  protected async saveDbr(): Promise<void> {
+    if (this.dbrSaving() || this.dbrCap() === '' || this.dbrError() !== null) return;
+    const rows = this.dbrRows();
+    this.dbrSaving.set(true);
+    try {
+      const { data } = await this.bankPrograms.setProgramNameDbrDefaults(this.routeKey(), {
+        dbr: {
+          dbrCapPercent: this.dbrCap(),
+          ...(Object.keys(rows).length > 0 ? { dbrCapPercentByEmploymentType: rows } : {}),
+        },
+      });
+      this.absorbDbr(data);
+      const moved = data.dbrPrograms?.following.length ?? 0;
+      this.message.success(
+        $localize`:@@pnd.dbr_saved:Saved. Bank programs following these figures: ${moved}:COUNT:.`,
+      );
+    } catch {
+      // The toast interceptor already surfaced the typed code (A22).
+    } finally {
+      this.dbrSaving.set(false);
+    }
+  }
+
+  /** "2 bank programs follow these figures · 1 sets its own" — what a save moves. */
+  protected dbrReadersText(rule: ProgramNameIncomeRule): string {
+    const following = rule.dbrPrograms?.following.length ?? 0;
+    const own = rule.dbrPrograms?.own.length ?? 0;
+    return $localize`:@@pnd.dbr_readers:Bank programs following these figures: ${following}:FOLLOWING: · with their own: ${own}:OWN:`;
+  }
+
+  protected productName(product: { labelEn: string; labelAr: string }): string {
+    return this.isAr ? product.labelAr : product.labelEn;
   }
 
   // --- Writes ----------------------------------------------------------------

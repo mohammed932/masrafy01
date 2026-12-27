@@ -44,6 +44,8 @@
  * unreadable blob must count as NO reader rather than throw on a list read — the posture
  * `readsAFactWithNoTable` already takes in the repository.
  */
+import { asProgramConditions, factsReadByConditions } from './program-conditions';
+import { asProgramCases, factsReadByCases } from './program-cases';
 import { additionalIncomeFactKeys } from './additional-income';
 import { factsReadBy } from './product-rule';
 import type { ProductRule } from './product-rule';
@@ -55,6 +57,7 @@ import {
   DERIVED_FACT_INPUTS,
   isGridOnlyFactKey,
 } from './car-details';
+import { MORTGAGE_UNIT_VALUE_FACT_KEY } from './mortgage-details';
 import { factKeyOf } from '../types';
 
 /** Where a fact key was found, and what an operator would have to open to remove it. */
@@ -69,6 +72,11 @@ export type FactReaderSource =
    * on the pricing and requirements steps rather than the income one.
    */
   | 'bank_program_grid'
+  /**
+   * Feature 013 — one of the program's own eligibility conditions. Take the answer away and
+   * the condition fails for everyone: every applicant is refused by this bank.
+   */
+  | 'bank_program_condition'
   | 'surrogate_product'
   | 'program_name';
 
@@ -102,7 +110,21 @@ export interface FactReaderProgramRow {
    * every cell miss, which reads as "no cover required" — a disclosure that silently stops
    * being made is worse than one that errors.
    */
-  fees: unknown;
+  fees: unknown; /**
+   * Feature 013 — the program's eligibility conditions. REQUIRED for the reason the three
+   * above are: a call site that forgets to SELECT it would report a fact no program reads
+   * while a condition on it refuses every applicant who cannot answer it.
+   */
+  conditions: unknown;
+  /** v36.4.0 — the program's cases; asked, never required. Optional: absent = none. */
+  cases?: unknown;
+  /**
+   * v37.10.0 — the program's loan category. Read for ONE thing: what a financed share is a
+   * share OF — the unit's value on a mortgage program, the car's price on every other
+   * (`financedShareInputs`). Absent reads as "not a mortgage", which is what every row was
+   * before the field existed.
+   */
+  productCategory?: string;
 }
 
 export interface FactReaderRuleRow {
@@ -172,7 +194,7 @@ export function factsReadByIncomeRule(raw: unknown): Set<string> {
  * Separate from the rule because it is a separate column and, for a cap-only product,
  * the only one: nothing about `loanLimits` passes through an income rule.
  */
-export function factsReadByLoanLimits(raw: unknown): Set<string> {
+export function factsReadByLoanLimits(raw: unknown, productCategory?: string): Set<string> {
   const keys = new Set<string>();
   if (!isRecord(raw)) return keys;
 
@@ -205,16 +227,28 @@ export function factsReadByLoanLimits(raw: unknown): Set<string> {
   // amount it caps is the price less the deposit. Until v32.0.0 both were fixed questions, asked
   // on every car program, so nothing had to say a programme read them; since then a car program
   // asks them because it ticked them or because a programme reads them — and this is the read.
-  if (raw.ltvCeilingPercent !== undefined && raw.ltvCeilingPercent !== null) {
-    keys.add(CAR_PRICE_FACT_KEY);
-    keys.add(CAR_DOWN_PAYMENT_FACT_KEY);
-  }
-  if (isRecord(raw.ltvCeilingByFact)) {
-    keys.add(CAR_PRICE_FACT_KEY);
-    keys.add(CAR_DOWN_PAYMENT_FACT_KEY);
+  //
+  // v37.10.0 — on a MORTGAGE program the share is of the unit's value instead, and the amount
+  // it caps is the amount asked: the unit's value is the one answer it reads.
+  if (
+    (raw.ltvCeilingPercent !== undefined && raw.ltvCeilingPercent !== null) ||
+    isRecord(raw.ltvCeilingByFact)
+  ) {
+    for (const key of financedShareInputs(productCategory)) keys.add(key);
   }
 
   return keys;
+}
+
+/**
+ * The answers a financed share reads, by what the program finances: the unit's value on a
+ * mortgage program (v37.10.0), the car's price and deposit on every other. One place, so the
+ * question-scope rule, the check script and the delete/untick guards agree on it.
+ */
+export function financedShareInputs(productCategory: string | undefined): readonly string[] {
+  return productCategory === 'mortgage'
+    ? [MORTGAGE_UNIT_VALUE_FACT_KEY]
+    : [CAR_PRICE_FACT_KEY, CAR_DOWN_PAYMENT_FACT_KEY];
 }
 
 /**
@@ -232,7 +266,9 @@ export function factsReadByLoanLimits(raw: unknown): Set<string> {
  */
 export function factsReadByPricing(raw: unknown): Set<string> {
   if (!isRecord(raw)) return new Set<string>();
-  return gridAxisKeys(raw.rateByFact);
+  const keys = gridAxisKeys(raw.rateByFact);
+  for (const key of gridAxisKeys(raw.interestFreeYearsByFact)) keys.add(key);
+  return keys;
 }
 
 /** Every fact key a bank program's TENOR ceiling, floor and vehicle-age refusal read. */
@@ -241,10 +277,13 @@ export function factsReadByTenor(raw: unknown): Set<string> {
   const keys = gridAxisKeys(raw.maxMonthsByFact);
   for (const key of gridAxisKeys(raw.minMonthsByFact)) keys.add(key);
   for (const key of gridAxisKeys(raw.maxVehicleAgeYearsByFact)) keys.add(key);
+  for (const key of gridAxisKeys(raw.maxCarAgeAtEndYearsByFact)) keys.add(key);
   // The age table's VALUE is compared with the car's age, which the engine derives from the
   // model year — no axis names it, so without this line the model year was invisible to every
   // guard and the refusal quietly skipped for anyone who left it blank.
-  if (isRecord(raw.maxVehicleAgeYearsByFact)) keys.add(CAR_MODEL_YEAR_FACT_KEY);
+  if (isRecord(raw.maxVehicleAgeYearsByFact) || isRecord(raw.maxCarAgeAtEndYearsByFact)) {
+    keys.add(CAR_MODEL_YEAR_FACT_KEY);
+  }
   return keys;
 }
 
@@ -284,10 +323,18 @@ export function factsReadByFees(raw: unknown): Set<string> {
 function gridAxisKeys(raw: unknown): Set<string> {
   const keys = new Set<string>();
   if (!isRecord(raw) || !Array.isArray(raw.axes)) return keys;
-  for (const axis of raw.axes) {
+  const cells = Array.isArray(raw.cells) ? raw.cells : [];
+  for (const [index, axis] of raw.axes.entries()) {
     if (!isRecord(axis)) continue;
     const key = axis.factKey;
     if (typeof key !== 'string' || key === '') continue;
+    // An axis no cell keys is never consulted — every cell is a wildcard there — so it reads
+    // nothing (v37.0.0: the car pricing card carries the fuel axis on every grid, and a card
+    // with no electric exception must not make "gas or electric?" asked).
+    const keyed = cells.some(
+      (cell) => isRecord(cell) && Array.isArray(cell.keys) && cell.keys[index] !== null && cell.keys[index] !== undefined,
+    );
+    if (!keyed) continue;
     if (isGridOnlyFactKey(key)) {
       for (const input of DERIVED_FACT_INPUTS[key] ?? []) keys.add(input);
       continue;
@@ -305,12 +352,146 @@ export function factsReadByProgram(row: {
   pricing: unknown;
   tenor: unknown;
   fees: unknown;
+  /** What the financed share is a share of (`financedShareInputs`). */
+  productCategory?: string;
 }): Set<string> {
   const keys = factsReadByIncomeRule(row.incomeAssumption);
-  for (const key of factsReadByLoanLimits(row.loanLimits)) keys.add(key);
+  for (const key of factsReadByLoanLimits(row.loanLimits, row.productCategory)) keys.add(key);
   for (const key of factsReadByPricing(row.pricing)) keys.add(key);
   for (const key of factsReadByTenor(row.tenor)) keys.add(key);
   for (const key of factsReadByFees(row.fees)) keys.add(key);
+  return keys;
+}
+
+/**
+ * Feature 012 — WHERE in a bank programme each fact is read, one surface per table.
+ *
+ * The finer-grained sibling of `factsReadByProgram`, for the question screen's "Used by"
+ * readout and the required-if-read rule. It does not replace the coarse readers above: the
+ * delete and untick guards keep their own, unchanged, so this file's four-guard property is
+ * not re-derived by a second walk. Pass the programme's EFFECTIVE tables (after
+ * `effectivePlan*`), exactly as `narrowingScopeFor` and `surrogateFactReaders` do.
+ */
+export type FactSurface =
+  | 'income_rule'
+  | 'additional_income'
+  | 'cap'
+  | 'cap_adjustment'
+  | 'financed_share'
+  | 'min_amount'
+  | 'rate_grid'
+  | 'max_term'
+  | 'min_term'
+  | 'vehicle_age'
+  | 'car_cover'
+  /** Feature 013 — a program eligibility condition. Always refuses when unanswered. */
+  | 'condition';
+
+export interface FactSurfaceRead {
+  readonly surface: FactSurface;
+  /**
+   * TRUE when an UNANSWERED fact refuses the quote outright: a table whose bank chose
+   * `onNoMatch: 'reject'`. A missing answer there is a `fact_not_answered` miss, and the
+   * miss is the bank's refusal — so leaving an optional question blank silently loses the
+   * applicant every such programme (feature 012, audit gap G4).
+   */
+  readonly refusesWhenUnanswered: boolean;
+}
+
+export function factSurfacesOfProgram(row: FactReaderProgramRow): Map<string, FactSurfaceRead[]> {
+  const out = new Map<string, FactSurfaceRead[]>();
+  const add = (key: string, surface: FactSurface, refusesWhenUnanswered = false): void => {
+    const list = out.get(key) ?? [];
+    if (!list.some((r) => r.surface === surface)) list.push({ surface, refusesWhenUnanswered });
+    else if (refusesWhenUnanswered) {
+      const i = list.findIndex((r) => r.surface === surface);
+      list[i] = { surface, refusesWhenUnanswered: true };
+    }
+    out.set(key, list);
+  };
+  const grid = (raw: unknown, surface: FactSurface): void => {
+    const refuses = isRecord(raw) && raw.onNoMatch === 'reject';
+    for (const key of gridAxisKeys(raw)) add(key, surface, refuses);
+    // An engine-DERIVED axis (the deposit share, the car's age) is read through the answers
+    // it is computed from, so those are the questions this table needs. Not a refusal on a
+    // blank: the inputs behind a derived key are asked as their own required questions.
+    if (isRecord(raw) && Array.isArray(raw.axes)) {
+      const cells = Array.isArray(raw.cells) ? raw.cells : [];
+      for (const [index, axis] of raw.axes.entries()) {
+        if (!isRecord(axis) || typeof axis.factKey !== 'string') continue;
+        const keyed = cells.some(
+          (cell) => isRecord(cell) && Array.isArray(cell.keys) && cell.keys[index] !== null && cell.keys[index] !== undefined,
+        );
+        if (!keyed) continue;
+        for (const input of DERIVED_FACT_INPUTS[axis.factKey] ?? []) add(input, surface);
+      }
+    }
+  };
+
+  const additional = isRecord(row.incomeAssumption)
+    ? factsReadByIncomeRule({ additionalIncome: row.incomeAssumption.additionalIncome })
+    : new Set<string>();
+  for (const key of factsReadByIncomeRule(row.incomeAssumption)) {
+    add(key, additional.has(key) ? 'additional_income' : 'income_rule');
+  }
+
+  if (isRecord(row.loanLimits)) {
+    const limits = row.loanLimits;
+    const table = limits.maxLoanByFact;
+    if (isRecord(table)) {
+      const refuses = table.onNoMatch === 'reject';
+      for (const k of [table.factKey, table.columnFactKey]) {
+        if (typeof k === 'string' && k !== '') add(k, 'cap', refuses);
+      }
+    }
+    if (Array.isArray(limits.maxLoanAdjustments)) {
+      for (const adjustment of limits.maxLoanAdjustments) {
+        if (
+          isRecord(adjustment) &&
+          typeof adjustment.whenFactKey === 'string' &&
+          adjustment.whenFactKey !== ''
+        ) {
+          add(adjustment.whenFactKey, 'cap_adjustment');
+        }
+      }
+    }
+    grid(limits.ltvCeilingByFact, 'financed_share');
+    // The flat financed share is a share OF THE PRICE the applicant states — the unit's value
+    // on a mortgage program (v37.10.0).
+    if (typeof limits.ltvCeilingPercent === 'string' && limits.ltvCeilingPercent !== '') {
+      for (const input of financedShareInputs(row.productCategory)) {
+        add(input, 'financed_share');
+      }
+    }
+    grid(limits.minAmountByFact, 'min_amount');
+  }
+  if (isRecord(row.pricing)) {
+    grid(row.pricing.rateByFact, 'rate_grid');
+    grid(row.pricing.interestFreeYearsByFact, 'rate_grid');
+  }
+  if (isRecord(row.tenor)) {
+    grid(row.tenor.maxMonthsByFact, 'max_term');
+    grid(row.tenor.minMonthsByFact, 'min_term');
+    grid(row.tenor.maxVehicleAgeYearsByFact, 'vehicle_age');
+    if (isRecord(row.tenor.maxVehicleAgeYearsByFact)) add(CAR_MODEL_YEAR_FACT_KEY, 'vehicle_age');
+  }
+  if (isRecord(row.fees)) grid(row.fees.carInsuranceRateByFact, 'car_cover');
+  // An unanswered criterion does not match, so a condition always refuses on a blank.
+  for (const key of factsReadByConditions(asProgramConditions(row.conditions))) {
+    add(key, 'condition', true);
+  }
+  // A case never refuses on a blank: an applicant who skips its question is priced by the
+  // program. Asked, not required.
+  for (const key of factsReadByCases(asProgramCases(row.cases))) add(key, 'condition');
+  return out;
+}
+
+/** The facts whose absence refuses this programme's quote — see `refusesWhenUnanswered`. */
+export function factsRefusingWhenUnanswered(row: FactReaderProgramRow): Set<string> {
+  const keys = new Set<string>();
+  for (const [key, reads] of factSurfacesOfProgram(row)) {
+    if (reads.some((r) => r.refusesWhenUnanswered)) keys.add(key);
+  }
   return keys;
 }
 
@@ -335,7 +516,7 @@ export function factReaders(
     if (factsReadByIncomeRule(program.incomeAssumption).has(factKey)) {
       readers.push({ source: 'bank_program', ref: program.programCode });
     }
-    if (factsReadByLoanLimits(program.loanLimits).has(factKey)) {
+    if (factsReadByLoanLimits(program.loanLimits, program.productCategory).has(factKey)) {
       readers.push({ source: 'bank_program_cap', ref: program.programCode });
     }
     if (
@@ -344,6 +525,12 @@ export function factReaders(
       factsReadByFees(program.fees).has(factKey)
     ) {
       readers.push({ source: 'bank_program_grid', ref: program.programCode });
+    }
+    if (factsReadByConditions(asProgramConditions(program.conditions)).includes(factKey)) {
+      readers.push({ source: 'bank_program_condition', ref: program.programCode });
+    }
+    if (factsReadByCases(asProgramCases(program.cases)).includes(factKey)) {
+      readers.push({ source: 'bank_program_condition', ref: program.programCode });
     }
   }
 

@@ -2,90 +2,90 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:app/core/theme/colors/masrafy_color_theme.dart';
-import 'package:app/core/widgets/common/masrafy_avatar.dart';
-import 'package:app/core/widgets/common/masrafy_customer_avatar.dart';
 
-/// Editable avatar (Figma `4028:4573`): the circular profile photo with an
-/// azure camera badge pinned to its bottom edge. Tapping picks + uploads a new
-/// photo; [imageBytes] shows the freshly-picked image and [uploading] overlays
-/// a spinner while the upload runs. Flow-local (Principle XXXII).
+import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/widgets/common/masrafy_pressable.dart';
+
+import 'profile_avatar.dart';
+
+/// Editable avatar (Fresh Edit profile): the ringed [ProfileAvatar] with a
+/// 40px blue camera button over its bottom-end edge, cut out of [plateColor]
+/// (the card it sits on). Tapping picks + uploads a new photo; [uploading]
+/// covers the picture with a spinner while the upload runs. Flow-local
+/// (Principle XXXII).
 class ProfileAvatarEditor extends StatelessWidget {
   const ProfileAvatarEditor({
     super.key,
+    required this.onTap,
+    required this.semanticLabel,
+    required this.plateColor,
     this.imageUrl,
     this.imageBytes,
     this.uploading = false,
-    required this.onTap,
-    this.size = 104,
+    this.size = 72,
   });
 
+  final VoidCallback onTap;
+  final String semanticLabel;
+  final Color plateColor;
   final String? imageUrl;
   final Uint8List? imageBytes;
   final bool uploading;
-  final VoidCallback onTap;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
+    final side = size.r;
+    final button = 40.r;
 
-    return Center(
-      child: GestureDetector(
-        onTap: uploading ? null : onTap,
-        behavior: HitTestBehavior.opaque,
+    return MasrafyPressable(
+      onTap: uploading ? null : onTap,
+      scale: 0.95,
+      semanticLabel: semanticLabel,
+      child: SizedBox(
+        width: side,
+        height: side,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Store-backed like every other avatar, so a photo uploaded on
-            // another screen (e.g. Complete Profile) is already the one shown
-            // here. [imageBytes] still wins while it is set locally.
-            if (imageBytes != null)
-              MasrafyAvatar(
-                size: size.r,
-                imageBytes: imageBytes,
-                borderColor: colors.secondary.main.withValues(alpha: 0.4),
-                borderWidth: 2,
-              )
-            else
-              MasrafyCustomerAvatar(
-                size: size.r,
-                fallbackUrl: imageUrl,
-                borderColor: colors.secondary.main.withValues(alpha: 0.4),
-                borderWidth: 2,
-              ),
+            ProfileAvatar(
+              size: side,
+              fallbackUrl: imageUrl,
+              imageBytes: imageBytes,
+            ),
             if (uploading)
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: colors.bg.mask.withValues(alpha: 0.45),
+                    color: colors.bg.mask,
                   ),
                   alignment: Alignment.center,
                   child: SizedBox(
-                    width: 26.r,
-                    height: 26.r,
+                    width: 22.r,
+                    height: 22.r,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
+                      strokeWidth: 2.4,
                       color: colors.white,
                     ),
                   ),
                 ),
               ),
             PositionedDirectional(
-              bottom: 0,
-              end: 0,
+              bottom: -6.r,
+              end: -6.r,
               child: Container(
-                width: 32.r,
-                height: 32.r,
+                width: button,
+                height: button,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colors.secondary.main,
-                  border: Border.all(color: colors.bg.layout, width: 2),
+                  color: colors.primary.main,
+                  border: Border.all(color: plateColor, width: 3),
                 ),
                 child: Icon(
                   Icons.photo_camera_outlined,
-                  size: 16.r,
+                  size: 18.r,
                   color: colors.white,
                 ),
               ),

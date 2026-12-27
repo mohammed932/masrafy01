@@ -17,8 +17,15 @@
 /** Partial bank-program shape the seed composes a program from. */
 export interface ProgramBaseline {
   tenor?: { minMonths?: number; maxMonths?: number };
-  loanLimits?: { minAmountEGP?: string; maxAmountEGP?: string };
+  loanLimits?: {
+    minAmountEGP?: string;
+    maxAmountEGP?: string;
+    /** The most the bank lends, as a share of the asset's price (v37.10.0: the unit's value). */
+    ltvCeilingPercent?: string;
+  };
   eligibility?: {
+    /** This loan's own instalment, as a share of income (v37.10.0, mortgage: 40%). */
+    installmentCapPercent?: string;
     ageMin?: number;
     ageMax?: number;
     minMonthlyIncomeEGP?: string;
@@ -56,8 +63,20 @@ const STANDARD_DBR_BANDS = [
   { upToIncomeEGP: null, capPercent: '55.0000' },
 ];
 
-const SALARIED_DOCS = ['national_id', 'salary_certificate', 'hr_letter', 'bank_statement'];
-const SELF_EMPLOYED_DOCS = ['national_id', 'commercial_register', 'tax_card', 'bank_statement'];
+const SALARIED_DOCS = [
+  'NATIONAL_ID_FRONT',
+  'NATIONAL_ID_BACK',
+  'salary_certificate',
+  'hr_letter',
+  'bank_statement',
+];
+const SELF_EMPLOYED_DOCS = [
+  'NATIONAL_ID_FRONT',
+  'NATIONAL_ID_BACK',
+  'commercial_register',
+  'tax_card',
+  'bank_statement',
+];
 
 /** Baseline every personal-loan archetype starts from, then overrides. */
 const PERSONAL_BASE: ProgramBaseline = {
@@ -126,7 +145,7 @@ export const PROGRAM_BASELINES: Record<string, ProgramBaseline> = {
     loanLimits: egp('10000.00', '300000.00'),
     eligibility: { ageMin: 50, ageMax: 70, minMonthlyIncomeEGP: '4000.00' },
     pricing: { baseRatePercent: '27.0000' },
-    requiredDocuments: ['national_id', 'bank_statement'],
+    requiredDocuments: ['NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK', 'bank_statement'],
   }),
   youth: extend(PERSONAL_BASE, {
     tenor: { maxMonths: 48 },
@@ -204,8 +223,11 @@ export const PROGRAM_BASELINES: Record<string, ProgramBaseline> = {
   // --- property archetypes --------------------------------------------------
   home_purchase: {
     tenor: { minMonths: 60, maxMonths: 240 },
-    loanLimits: egp('300000.00', '10000000.00'),
+    // The client's mortgage calculator (v37.10.0): up to 80% of the unit, and this loan's
+    // instalment at most 40% of income — inside the 45% the debts together may take.
+    loanLimits: { ...egp('300000.00', '10000000.00'), ltvCeilingPercent: '80.0000' },
     eligibility: {
+      installmentCapPercent: '40.0000',
       ageMin: 25,
       ageMax: 65,
       minMonthlyIncomeEGP: '20000.00',
@@ -220,8 +242,11 @@ export const PROGRAM_BASELINES: Record<string, ProgramBaseline> = {
   },
   home_finishing: {
     tenor: { minMonths: 24, maxMonths: 120 },
-    loanLimits: egp('100000.00', '2000000.00'),
+    // The client's mortgage calculator (v37.10.0): up to 80% of the unit, and this loan's
+    // instalment at most 40% of income — inside the 45% the debts together may take.
+    loanLimits: { ...egp('100000.00', '2000000.00'), ltvCeilingPercent: '80.0000' },
     eligibility: {
+      installmentCapPercent: '40.0000',
       ageMin: 25,
       ageMax: 65,
       minMonthlyIncomeEGP: '15000.00',

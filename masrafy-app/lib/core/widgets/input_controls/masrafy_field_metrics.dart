@@ -1,4 +1,4 @@
-import 'package:flutter/painting.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 
@@ -13,19 +13,21 @@ import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 /// to outlined boxes. They all read these values instead: one raised family,
 /// [fillFor] plate + hairline outline + [shadowFor] lift, [height] tall.
 abstract final class MasrafyFieldMetrics {
-  /// Outer height of a single-line field, border included. 48 is the Material
-  /// minimum tap target.
-  static double get height => 48.h;
+  /// Outer height of a single-line field, border included — the Fresh field
+  /// is 56 tall (Material's 48 minimum, plus room to breathe).
+  static double get height => 56.h;
 
   /// Inset from the field's border to its text / icons.
-  static double get horizontalPadding => 14.w;
+  static double get horizontalPadding => 16.w;
 
-  /// Corner radius of the field box.
-  static double get radius => 12.r;
+  /// Corner radius of the field box — Fresh "16 fields".
+  static double get radius => 16.r;
 
-  /// Stroke width of the MEANING-carrying states only — focus and error. There
-  /// is no resting outline: the [fillFor] plate + [shadowFor] lift draw the box,
-  /// so a resting stroke would only add noise to a long form.
+  /// The 1px edge a resting field carries (Fresh: fields and cards share it).
+  static Color restingBorder(MasrafyColorTheme colors) => colors.border.main;
+
+  /// Stroke width of every state — the resting edge ([restingBorder]), focus
+  /// and error. Fresh fields and cards share the same 1px edge.
   ///
   /// One width across the states that do stroke: `OutlineInputBorder` strokes
   /// centred on the box edge, so a thicker focus ring visibly grows the field
@@ -33,7 +35,7 @@ abstract final class MasrafyFieldMetrics {
   static double get borderWidth => 1;
 
   /// Gap between a field's label and the field itself.
-  static double get labelGap => 6.h;
+  static double get labelGap => 8.h;
 
   /// Plate a field sits on: the opaque container tone (white in light, the navy
   /// container in dark), so a control reads as a raised surface on the tinted
@@ -54,23 +56,20 @@ abstract final class MasrafyFieldMetrics {
     MasrafyColorTheme colors, {
     bool focused = false,
   }) {
-    final tint = colors.bg.mask;
+    // Fresh "glass": `0 1px 3px rgba(15,27,61,.05)`; focus adds a blue ring.
+    final isDark = colors.brightness == Brightness.dark;
     return [
       BoxShadow(
-        color: tint.withValues(alpha: 0.06),
-        blurRadius: 2,
+        color: (isDark ? Colors.black : colors.text.heading)
+            .withValues(alpha: isDark ? 0.25 : 0.05),
+        blurRadius: 3,
         offset: const Offset(0, 1),
-      ),
-      BoxShadow(
-        color: tint.withValues(alpha: focused ? 0.09 : 0.07),
-        blurRadius: focused ? 16 : 10,
-        offset: Offset(0, focused ? 5 : 3),
       ),
       if (focused)
         BoxShadow(
-          color: colors.primary.main.withValues(alpha: 0.13),
-          blurRadius: 14,
-          offset: const Offset(0, 4),
+          color: colors.primary.main.withValues(alpha: 0.16),
+          blurRadius: 0,
+          spreadRadius: 3,
         ),
     ];
   }
@@ -87,9 +86,10 @@ abstract final class MasrafyFieldMetrics {
   }) =>
       BoxDecoration(
         color: fillFor(colors, enabled: enabled),
-        border: borderColor == null
-            ? null
-            : Border.all(color: borderColor, width: borderWidth),
+        border: Border.all(
+          color: borderColor ?? restingBorder(colors),
+          width: borderWidth,
+        ),
         borderRadius: BorderRadius.circular(radius),
         boxShadow: enabled ? shadowFor(colors, focused: focused) : null,
       );

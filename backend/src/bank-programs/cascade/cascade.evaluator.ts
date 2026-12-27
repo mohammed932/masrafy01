@@ -106,6 +106,8 @@ export function evaluatePricing(config: BankProgramConfig, ctx: ApplicantContext
         config: grid,
         facts: ctx.facts ?? {},
         parentKeyByValue: ctx.parentKeyByValue,
+        // A 0% cell is the bank's 0% (v37.2.0), not a cell left blank.
+        zeroIsAFigure: true,
       });
       if (hit.matched) {
         trace.push({

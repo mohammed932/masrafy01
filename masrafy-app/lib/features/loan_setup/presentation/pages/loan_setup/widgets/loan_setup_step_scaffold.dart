@@ -3,19 +3,28 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gap/gap.dart';
 
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
+import 'package:app/core/theme/masrafy_fresh.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/widgets/common/masrafy_gradient_header.dart';
+import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/core/widgets/slivers/masrafy_sliver_gradient_header_delegate.dart';
 import 'package:app/core/widgets/steppers/masrafy_segmented_progress.dart';
+import 'package:app/l10n/generated/app_localizations.dart';
 
-/// Collapse-on-scroll host for one loan-setup step.
+/// Collapse-on-scroll host for one loan-setup step (Fresh).
 ///
 /// Same shape as `QuestionnaireStepScaffold`, and deliberately so: the wizard the
 /// customer is about to enter looks exactly like this one, so the two must not
 /// read as different products. Each step is its OWN [CustomScrollView] with a
-/// pinned gradient hero over a rounded sheet — per-step scroll views give each
-/// step its own collapse offset, so a short step always opens fully expanded
-/// (Principle XXXIII / A35; a shared `NestedScrollView` would pre-collapse them).
+/// pinned flat header — glass back button, "Step n of N" top-end, the question
+/// as the title, a one-line subtitle and the segmented progress — then the
+/// choices on the same Mist page. Per-step scroll views give each step its own
+/// collapse offset, so a short step always opens fully expanded (Principle
+/// XXXIII / A35; a shared `NestedScrollView` would pre-collapse them).
+///
+/// [chips] are the choices already made ("Personal · Surrogate"), as small
+/// pills above the list, so a step says what it is narrowing without the
+/// customer walking back to check.
 ///
 /// No keyboard handling here, unlike the questionnaire: every step of this wizard
 /// is a tap-to-select list with no text input, so there is no inset to ride.
@@ -28,26 +37,25 @@ class LoanSetupStepScaffold extends StatelessWidget {
     required this.totalSteps,
     required this.onBack,
     required this.child,
-    this.heading,
-    this.helper,
+    this.chips = const [],
+    this.note,
   });
 
-  /// Hero title for this step.
+  /// The step's question, as the header title.
   final String title;
 
-  /// Hero subtitle — the choices made so far, so the customer can see what this
-  /// step is narrowing without walking back to check.
+  /// One line under the title — what the answer is used for.
   final String subtitle;
 
   final int stepIndex;
   final int totalSteps;
   final VoidCallback onBack;
 
-  /// Optional in-sheet heading above the choices.
-  final String? heading;
+  /// The choices made on earlier steps.
+  final List<String> chips;
 
-  /// Optional one-liner under the heading.
-  final String? helper;
+  /// A warning above the choices (e.g. "nothing is on offer for this type").
+  final String? note;
 
   final Widget child;
 
@@ -55,6 +63,7 @@ class LoanSetupStepScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
+    final l = AppLocalizations.of(context);
     final topInset = MediaQuery.viewPaddingOf(context).top;
     final collapsedHeight = topInset + kToolbarHeight + 14;
 
@@ -69,6 +78,7 @@ class LoanSetupStepScaffold extends StatelessWidget {
             title: title,
             subtitle: subtitle,
             onBack: onBack,
+            stepLabel: l.common_step_of(stepIndex + 1, totalSteps),
             bottom: MasrafySegmentedProgress(
               total: totalSteps,
               current: stepIndex,
@@ -79,57 +89,100 @@ class LoanSetupStepScaffold extends StatelessWidget {
               subtitle: subtitle,
               hasBack: true,
               bottomExtent: 18.h + 4.h, // Gap(18) + progress bar height
-              minHeight: 180.h,
             ),
             collapsedHeight: collapsedHeight,
           ),
         ),
-        SliverToBoxAdapter(
-          // Pull the rounded sheet up over the hero's bottom edge, leaving a
-          // small breathing band above the first choice.
-          child: Transform.translate(
-            offset: Offset(0, -28.h),
-            child: Container(
-              width: double.infinity,
-              constraints: BoxConstraints(minHeight: 220.h),
-              decoration: BoxDecoration(
-                color: colors.bg.layout,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: Radius.circular(28.r),
-                  topEnd: Radius.circular(28.r),
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(24.w, 32.h, 24.w, 24.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (heading != null) ...[
-                      Text(
-                        heading!,
-                        style: text.bodyLarge.bold().copyWith(
-                              color: colors.text.heading,
-                            ),
-                      ),
-                      if (helper != null) ...[
-                        Gap(6.h),
-                        Text(
-                          helper!,
-                          style: text.bodySmall.regular().copyWith(
-                                color: colors.text.secondary,
-                              ),
+        SliverPadding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            MasrafyFresh.screenEdge,
+            6.h,
+            MasrafyFresh.screenEdge,
+            24.h,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (chips.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 8.h,
+                    children: [
+                      for (var i = 0; i < chips.length; i++)
+                        MasrafyStaggerIn(
+                          index: i,
+                          child: _ChoiceChip(label: chips[i]),
+                        ),
+                    ],
+                  ),
+                  Gap(14.h),
+                ],
+                if (note != null) ...[
+                  Container(
+                    padding: EdgeInsetsDirectional.fromSTEB(14.w, 12.h, 14.w, 12.h),
+                    decoration: BoxDecoration(
+                      color: colors.warning.bg,
+                      borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
+                      border: Border.all(color: colors.warning.border),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 18.r,
+                          color: colors.warning.text,
+                        ),
+                        Gap(10.w),
+                        Expanded(
+                          child: Text(
+                            note!,
+                            style: text.bodySmall.semiBold().copyWith(
+                                  color: colors.warning.text,
+                                  height: 1.45,
+                                ),
+                          ),
                         ),
                       ],
-                      Gap(18.h),
-                    ],
-                    child,
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                  Gap(14.h),
+                ],
+                child,
+              ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One earlier choice, as a white pill with a hairline edge.
+class _ChoiceChip extends StatelessWidget {
+  const _ChoiceChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    return Container(
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 12.w, vertical: 7.h),
+      decoration: BoxDecoration(
+        color: colors.bg.container,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.border.main),
+      ),
+      child: Text(
+        label,
+        style: text.caption.semiBold().copyWith(
+              fontSize: 13.sp,
+              color: colors.text.label,
+            ),
+      ),
     );
   }
 }

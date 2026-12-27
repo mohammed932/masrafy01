@@ -100,7 +100,7 @@ class _CompleteProfileViewState extends State<_CompleteProfileView> {
     );
 
     return Scaffold(
-      backgroundColor: colors.bg.container,
+      backgroundColor: colors.bg.layout,
       resizeToAvoidBottomInset: true,
       body: BlocConsumer<CompleteProfileCubit, CompleteProfileState>(
         listenWhen: (p, c) =>
@@ -145,148 +145,138 @@ class _CompleteProfileViewState extends State<_CompleteProfileView> {
                 ),
               ),
               SliverToBoxAdapter(
-                child: Transform.translate(
-                  offset: Offset(0, -28.h),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: colors.bg.container,
-                      borderRadius: BorderRadiusDirectional.only(
-                        topStart: Radius.circular(28.r),
-                        topEnd: Radius.circular(28.r),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                          24.w, 40.h, 24.w, 30.h),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          MasrafyPhotoUpload(
-                            label: l.signup_photo_upload,
-                            // Optional since v9.0.0 — it is not part of the
-                            // completeness gate, so say so rather than leaving
-                            // an empty circle that looks unfinished.
-                            caption: l.signup_photo_optional,
-                            imageBytes: state.photoBytes,
-                            imageUrl: state.photoUrl,
-                            uploading: state.photoUploading,
-                            uploaded: state.photoUploaded,
-                            onTap: cubit.pickAndUploadPhoto,
-                          ),
-                          Gap(20.h),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: MasrafyLabeledField(
-                                  label: l.signup_first_name_label,
-                                  controller: _firstName,
-                                  hint: l.signup_first_name_hint,
-                                  showStatusDot: true,
-                                  status: state.firstName.trim().isEmpty
-                                      ? MasrafyFieldStatus.neutral
-                                      : MasrafyFieldStatus.valid,
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (v) => cubit.updateField(
-                                      CompleteProfileField.firstName, v),
-                                ),
-                              ),
-                              Gap(10.w),
-                              Expanded(
-                                child: MasrafyLabeledField(
-                                  label: l.signup_last_name_label,
-                                  controller: _lastName,
-                                  hint: l.signup_last_name_hint,
-                                  showStatusDot: true,
-                                  status: state.lastName.trim().isEmpty
-                                      ? MasrafyFieldStatus.neutral
-                                      : MasrafyFieldStatus.valid,
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (v) => cubit.updateField(
-                                      CompleteProfileField.lastName, v),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Gap(16.h),
-                          MasrafyDobSelector(
-                            label: l.signup_dob_label,
-                            hint: l.signup_dob_hint,
-                            value: state.birthday,
-                            ageVerifiedText: state.age != null
-                                ? l.signup_age_verified(state.age!)
-                                : null,
-                            onTap: () =>
-                                _pickBirthday(ctx, cubit, state.birthday),
-                          ),
-                          if (state.requiresPassword) ...[
-                            Gap(16.h),
-                            MasrafyLabeledField(
-                              label: l.signup_password_label,
-                              controller: _password,
-                              hint: l.signup_password_hint,
-                              obscure: state.obscure,
-                              showStatusDot: true,
-                              status: state.password.isEmpty
-                                  ? MasrafyFieldStatus.neutral
-                                  : (Validators.strongPassword(
-                                              state.password) ==
-                                          null
-                                      ? MasrafyFieldStatus.valid
-                                      : MasrafyFieldStatus.error),
-                              onChanged: (v) => cubit.updateField(
-                                  CompleteProfileField.password, v),
-                              suffix: _ObscureToggle(
-                                obscured: state.obscure,
-                                onTap: cubit.toggleObscure,
+                child: Container(
+                  width: double.infinity,
+                  color: colors.bg.layout,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(24.w, 8.h, 24.w, 30.h),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        MasrafyPhotoUpload(
+                          label: l.signup_photo_upload,
+                          // Optional since v9.0.0 — it is not part of the
+                          // completeness gate, so say so rather than leaving
+                          // an empty circle that looks unfinished.
+                          caption: l.signup_photo_optional,
+                          imageBytes: state.photoBytes,
+                          imageUrl: state.photoUrl,
+                          uploading: state.photoUploading,
+                          uploaded: state.photoUploaded,
+                          onTap: cubit.pickAndUploadPhoto,
+                        ),
+                        Gap(20.h),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: MasrafyLabeledField(
+                                label: l.signup_first_name_label,
+                                controller: _firstName,
+                                hint: l.signup_first_name_hint,
+                                showStatusDot: true,
+                                status: state.firstName.trim().isEmpty
+                                    ? MasrafyFieldStatus.neutral
+                                    : MasrafyFieldStatus.valid,
+                                textInputAction: TextInputAction.next,
+                                onChanged: (v) => cubit.updateField(
+                                    CompleteProfileField.firstName, v),
                               ),
                             ),
-                            if (state.password.isNotEmpty) ...[
-                              Gap(8.h),
-                              MasrafyPasswordStrengthBar(
-                                  password: state.password),
-                            ],
+                            Gap(10.w),
+                            Expanded(
+                              child: MasrafyLabeledField(
+                                label: l.signup_last_name_label,
+                                controller: _lastName,
+                                hint: l.signup_last_name_hint,
+                                showStatusDot: true,
+                                status: state.lastName.trim().isEmpty
+                                    ? MasrafyFieldStatus.neutral
+                                    : MasrafyFieldStatus.valid,
+                                textInputAction: TextInputAction.next,
+                                onChanged: (v) => cubit.updateField(
+                                    CompleteProfileField.lastName, v),
+                              ),
+                            ),
                           ],
-                          Gap(20.h),
-                          Divider(height: 1.h, color: colors.border.secondary),
+                        ),
+                        Gap(16.h),
+                        MasrafyDobSelector(
+                          label: l.signup_dob_label,
+                          hint: l.signup_dob_hint,
+                          value: state.birthday,
+                          ageVerifiedText: state.age != null
+                              ? l.signup_age_verified(state.age!)
+                              : null,
+                          onTap: () =>
+                              _pickBirthday(ctx, cubit, state.birthday),
+                        ),
+                        if (state.requiresPassword) ...[
                           Gap(16.h),
-                          MasrafyNationalIdUploader(
-                            sectionLabel: l.signup_national_id_label,
-                            sectionHint: l.signup_national_id_hint,
-                            frontLabel: l.signup_id_front,
-                            backLabel: l.signup_id_back,
-                            frontSubtitle: l.signup_id_tap_to_upload,
-                            backSubtitle: l.signup_id_tap_to_upload,
-                            frontUploaded: state.idFrontUploaded,
-                            backUploaded: state.idBackUploaded,
-                            unavailableSubtitle: l.signup_id_unavailable,
-                            // Neither the status read nor an in-flight upload
-                            // has answered yet — hold both tiles neutral rather
-                            // than accuse a side that may already be on file.
-                            frontChecking: !state.loadStatus.isLoaded ||
-                                state.idFrontUploading,
-                            backChecking: !state.loadStatus.isLoaded ||
-                                state.idBackUploading,
-                            frontImage: state.idFrontImage,
-                            backImage: state.idBackImage,
-                            onTapFront: state.idFrontUploading
-                                ? null
-                                : () => _captureAndUploadId(ctx, cubit,
-                                    front: true),
-                            onTapBack: state.idBackUploading
-                                ? null
-                                : () => _captureAndUploadId(ctx, cubit,
-                                    front: false),
+                          MasrafyLabeledField(
+                            label: l.signup_password_label,
+                            controller: _password,
+                            hint: l.signup_password_hint,
+                            obscure: state.obscure,
+                            showStatusDot: true,
+                            status: state.password.isEmpty
+                                ? MasrafyFieldStatus.neutral
+                                : (Validators.strongPassword(
+                                            state.password) ==
+                                        null
+                                    ? MasrafyFieldStatus.valid
+                                    : MasrafyFieldStatus.error),
+                            onChanged: (v) => cubit.updateField(
+                                CompleteProfileField.password, v),
+                            suffix: _ObscureToggle(
+                              obscured: state.obscure,
+                              onTap: cubit.toggleObscure,
+                            ),
                           ),
-                          Gap(24.h),
-                          MasrafyGradientButton(
-                            label: l.auth_complete_profile_action_complete,
-                            isLoading: state.isBusy,
-                            onPressed: state.canSubmit ? cubit.submit : null,
-                          ),
+                          if (state.password.isNotEmpty) ...[
+                            Gap(8.h),
+                            MasrafyPasswordStrengthBar(
+                                password: state.password),
+                          ],
                         ],
-                      ),
+                        Gap(20.h),
+                        Divider(height: 1.h, color: colors.border.secondary),
+                        Gap(16.h),
+                        MasrafyNationalIdUploader(
+                          sectionLabel: l.signup_national_id_label,
+                          sectionHint: l.signup_national_id_hint,
+                          frontLabel: l.signup_id_front,
+                          backLabel: l.signup_id_back,
+                          frontSubtitle: l.signup_id_tap_to_upload,
+                          backSubtitle: l.signup_id_tap_to_upload,
+                          frontUploaded: state.idFrontUploaded,
+                          backUploaded: state.idBackUploaded,
+                          unavailableSubtitle: l.signup_id_unavailable,
+                          // Neither the status read nor an in-flight upload
+                          // has answered yet — hold both tiles neutral rather
+                          // than accuse a side that may already be on file.
+                          frontChecking: !state.loadStatus.isLoaded ||
+                              state.idFrontUploading,
+                          backChecking: !state.loadStatus.isLoaded ||
+                              state.idBackUploading,
+                          frontImage: state.idFrontImage,
+                          backImage: state.idBackImage,
+                          onTapFront: state.idFrontUploading
+                              ? null
+                              : () => _captureAndUploadId(ctx, cubit,
+                                  front: true),
+                          onTapBack: state.idBackUploading
+                              ? null
+                              : () => _captureAndUploadId(ctx, cubit,
+                                  front: false),
+                        ),
+                        Gap(24.h),
+                        MasrafyGradientButton(
+                          label: l.auth_complete_profile_action_complete,
+                          isLoading: state.isBusy,
+                          onPressed: state.canSubmit ? cubit.submit : null,
+                        ),
+                      ],
                     ),
                   ),
                 ),

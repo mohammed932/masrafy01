@@ -1,10 +1,10 @@
 part of 'profile.imports.dart';
 
-/// Profile view (Figma `4028:4449`). A plain back-chip header over the avatar
-/// and two read-only cards — Personal Information + Contact Details — each with
-/// its own azure "Edit" link that pushes the matching editor and merges the
-/// returned draft. UI-only mock (see plan); the single route-level widget for
-/// this file (Principle XXXVI).
+/// Profile (Fresh): the glass back button and title, the ringed photo with the
+/// name and a National-ID pill under it, then two read-only cards — Personal
+/// information and Contact details — each with a blue "Edit" link. Both links
+/// open the one Edit profile screen and merge what it saved. The single
+/// route-level widget for this file (Principle XXXVI).
 @RoutePage()
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -21,36 +21,6 @@ class ProfilePage extends StatelessWidget {
 class _ProfileView extends StatelessWidget {
   const _ProfileView();
 
-  Future<void> _editPersonal(
-    BuildContext ctx,
-    ProfileCubit cubit,
-    ProfileData data,
-  ) async {
-    final draft = await ctx.router.push<ProfilePersonalDraft>(
-      ProfileEditPersonalRoute(initial: data.toPersonalDraft()),
-    );
-    if (draft != null) cubit.applyPersonal(draft); // instant local merge…
-    // …and re-pull /me on EVERY return, not just after Save. The avatar uploads
-    // the moment it is picked, so leaving by the back button (or a swipe/system
-    // back, which pop no result at all) already changed server state — without
-    // this the Profile screen kept painting the old photo until a full reload.
-    await cubit.load(silent: true);
-  }
-
-  Future<void> _editContact(
-    BuildContext ctx,
-    ProfileCubit cubit,
-    ProfileData data,
-  ) async {
-    final draft = await ctx.router.push<ProfileContactDraft>(
-      ProfileEditContactRoute(initial: data.toContactDraft()),
-    );
-    if (draft != null) {
-      cubit.applyContact(draft); // instant local merge…
-      await cubit.load(silent: true); // …then re-pull /me, in place.
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
@@ -63,7 +33,7 @@ class _ProfileView extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MasrafyBackTitleHeader(
               title: l.profile_title,
@@ -78,7 +48,10 @@ class _ProfileView extends StatelessWidget {
                     return MasrafyFetchErrorState(onRetry: cubit.load);
                   }
                   return _ProfileBody(
-                      data: state.data!, cubit: cubit, view: this);
+                    data: state.data!,
+                    idOnFile: state.idOnFile,
+                    onEdit: () => _edit(ctx, cubit, state.data!),
+                  );
                 },
               ),
             ),
@@ -87,91 +60,162 @@ class _ProfileView extends StatelessWidget {
       ),
     );
   }
+
+  /// Opens Edit profile; merges what it saved at once, then re-pulls `/me` on
+  /// EVERY return, not just after Save: the photo and the National ID upload
+  /// the moment they are picked, so leaving by the back button (or a swipe /
+  /// system back, which pop no result) has already changed server state.
+  Future<void> _edit(
+    BuildContext ctx,
+    ProfileCubit cubit,
+    ProfileData data,
+  ) async {
+    final updated =
+        await ctx.router.push<ProfileData>(ProfileEditRoute(initial: data));
+    if (updated != null) cubit.apply(updated);
+    await cubit.load(silent: true);
+  }
 }
 
-/// Loaded profile content — avatar + Personal Information and Contact Details
-/// cards. Rows the backend has no source for (National ID, password-changed,
-/// address) are intentionally omitted.
+/// Loaded profile: photo, name and ID pill, then the two cards. Rows the
+/// backend has no source for (National ID number, password-changed date) are
+/// left out.
 class _ProfileBody extends StatelessWidget {
   const _ProfileBody({
     required this.data,
-    required this.cubit,
-    required this.view,
+    required this.idOnFile,
+    required this.onEdit,
   });
 
   final ProfileData data;
-  final ProfileCubit cubit;
-  final _ProfileView view;
+
+  /// `null` while the server has not answered — no pill rather than a guess.
+  final bool? idOnFile;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
     final l = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final dob = DateFormat('d MMMM y', locale).format(data.birthday);
+    final phone = '${data.dialCode} ${data.phone}'.trim();
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        MasrafyFresh.screenEdge,
+        10.h,
+        MasrafyFresh.screenEdge,
+        28.h,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Gap(8.h),
-          Center(
-            // Store-backed: a photo uploaded on the edit screen lands here the
-            // instant the upload succeeds, without waiting for this screen's
-            // next /me read (or for the user to come back a particular way).
-            child: MasrafyCustomerAvatar(
-              size: 104.r,
-              fallbackUrl: data.photoUrl,
-              borderColor: colors.secondary.main.withValues(alpha: 0.4),
-              borderWidth: 2,
-            ),
-          ),
-          Gap(24.h),
-          Padding(
-            padding: EdgeInsetsDirectional.symmetric(horizontal: 20.w),
+          MasrafyStaggerIn(
+            index: 0,
             child: Column(
               children: [
-                ProfileInfoCard(
-                  title: l.profile_section_personal,
-                  editLabel: l.profile_edit,
-                  onEdit: () => view._editPersonal(context, cubit, data),
-                  rows: [
-                    ProfileFieldRow(
-                      label: l.profile_first_name,
-                      value: data.firstName,
-                    ),
-                    ProfileFieldRow(
-                      label: l.profile_last_name,
-                      value: data.lastName,
-                    ),
-                    ProfileFieldRow(
-                      label: l.profile_dob,
-                      value: dob,
-                      showDivider: false,
-                    ),
-                  ],
+                ProfileAvatar(size: 104.r, fallbackUrl: data.photoUrl),
+                Gap(10.h),
+                Text(
+                  data.fullName,
+                  textAlign: TextAlign.center,
+                  style: text.heading4.extraBold().copyWith(
+                        fontSize: 20.sp,
+                        color: colors.text.heading,
+                      ),
                 ),
-                Gap(20.h),
-                ProfileInfoCard(
-                  title: l.profile_section_contact,
-                  editLabel: l.profile_edit,
-                  onEdit: () => view._editContact(context, cubit, data),
-                  rows: [
-                    ProfileFieldRow(
-                      label: l.profile_phone,
-                      value: '${data.dialCode} ${data.phone}',
+                // Fixed slot so the cards below do not jump when the status
+                // read lands a beat after `/me`.
+                SizedBox(
+                  height: 36.h,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: MasrafyFresh.medium,
+                      child: switch (idOnFile) {
+                        null => const SizedBox.shrink(),
+                        true => ProfileStatusPill(
+                            key: const ValueKey('id-on-file'),
+                            label: l.profile_id_on_file,
+                            done: true,
+                          ),
+                        false => MasrafyPressable(
+                            key: const ValueKey('id-missing'),
+                            onTap: onEdit,
+                            scale: 0.95,
+                            semanticLabel: l.profile_id_missing,
+                            child: ProfileStatusPill(
+                              label: l.profile_id_missing,
+                              done: false,
+                            ),
+                          ),
+                      },
                     ),
-                    ProfileFieldRow(
-                      label: l.profile_email,
-                      value: data.email,
-                      showDivider: false,
-                    ),
-                  ],
+                  ),
                 ),
-                Gap(24.h),
+              ],
+            ),
+          ),
+          Gap(6.h),
+          MasrafyStaggerIn(
+            index: 1,
+            child: ProfileInfoCard(
+              title: l.profile_section_personal,
+              editLabel: l.profile_edit,
+              onEdit: onEdit,
+              rows: [
+                ProfileFieldRow(
+                  icon: Icons.person_outline_rounded,
+                  label: l.profile_first_name,
+                  value: data.firstName,
+                ),
+                ProfileFieldRow(
+                  icon: Icons.person_outline_rounded,
+                  label: l.profile_last_name,
+                  value: data.lastName,
+                ),
+                ProfileFieldRow(
+                  icon: Icons.calendar_today_outlined,
+                  label: l.profile_dob,
+                  value: dob,
+                  showDivider: false,
+                  trailing: Tooltip(
+                    message: l.profile_dob_locked,
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      size: 18.r,
+                      color: colors.text.tertiary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Gap(18.h),
+          MasrafyStaggerIn(
+            index: 2,
+            child: ProfileInfoCard(
+              title: l.profile_section_contact,
+              editLabel: l.profile_edit,
+              onEdit: onEdit,
+              rows: [
+                ProfileFieldRow(
+                  icon: Icons.phone_outlined,
+                  label: l.profile_phone,
+                  value: phone,
+                  showDivider: data.email.isNotEmpty,
+                ),
+                if (data.email.isNotEmpty)
+                  ProfileFieldRow(
+                    icon: Icons.mail_outline_rounded,
+                    label: l.profile_email,
+                    value: data.email,
+                    showDivider: false,
+                  ),
               ],
             ),
           ),
@@ -181,8 +225,8 @@ class _ProfileBody extends StatelessWidget {
   }
 }
 
-/// Shape-matched loading skeleton mirroring the loaded layout (Principle
-/// XXXIV) — avatar circle + two info cards.
+/// Shape-matched loading skeleton (Principle XXXIV): the photo, name and pill,
+/// then two cards of icon rows — the same rhythm as the loaded screen.
 class _ProfileShimmer extends StatelessWidget {
   const _ProfileShimmer();
 
@@ -191,22 +235,24 @@ class _ProfileShimmer extends StatelessWidget {
     return MasrafyShimmer(
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          MasrafyFresh.screenEdge,
+          10.h,
+          MasrafyFresh.screenEdge,
+          28.h,
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Gap(8.h),
             Center(child: MasrafyShimmerCircle(diameter: 104)),
-            Gap(24.h),
-            Padding(
-              padding: EdgeInsetsDirectional.symmetric(horizontal: 20.w),
-              child: Column(
-                children: [
-                  _ShimmerCard(rows: 3),
-                  Gap(20.h),
-                  _ShimmerCard(rows: 2),
-                ],
-              ),
-            ),
+            Gap(12.h),
+            Center(child: MasrafyShimmerBox(width: 150, height: 20, radius: 8)),
+            Gap(10.h),
+            Center(child: MasrafyShimmerBox(width: 160, height: 24, radius: 12)),
+            Gap(18.h),
+            const _ShimmerCard(rows: 3),
+            Gap(18.h),
+            const _ShimmerCard(rows: 2),
           ],
         ),
       ),
@@ -221,50 +267,62 @@ class _ShimmerCard extends StatelessWidget {
 
   /// Per-row value widths so the skeleton reads as varied content rather than
   /// identical bars.
-  static const _valueWidths = <double>[172, 128, 150, 140];
+  static const _valueWidths = <double>[132, 110, 150, 170];
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
-    // Transparent fill: `Shimmer.fromColors` masks every opaque pixel of its
-    // subtree, so a filled card background would sweep as one solid blob and
-    // swallow the inner placeholders. Keeping only the border + placeholder
-    // boxes opaque lets the sweep read as content loading in a card outline.
-    return Container(
-      padding: EdgeInsetsDirectional.all(17.w),
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(15.r),
-        border: Border.all(color: colors.border.secondary),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header — section title + "Edit" pill, mirroring ProfileInfoCard.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            MasrafyShimmerBox(width: 150, height: 12, radius: 6),
+            MasrafyShimmerBox(width: 44, height: 14, radius: 7),
+          ],
+        ),
+        Gap(14.h),
+        // Transparent fill: `Shimmer.fromColors` masks every opaque pixel of
+        // its subtree, so a filled card would sweep as one solid blob. Only the
+        // edge and the placeholder boxes stay opaque.
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(20.r),
+            border: Border.all(color: colors.border.main),
+          ),
+          child: Column(
             children: [
-              MasrafyShimmerBox(width: 148, height: 15, radius: 7),
-              MasrafyShimmerBox(width: 42, height: 13, radius: 7),
+              for (var i = 0; i < rows; i++)
+                Padding(
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: 16.w,
+                    vertical: 14.h,
+                  ),
+                  child: Row(
+                    children: [
+                      MasrafyShimmerBox(width: 40, height: 40, radius: 12),
+                      Gap(14.w),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MasrafyShimmerBox(width: 70, height: 10, radius: 5),
+                          Gap(8.h),
+                          MasrafyShimmerBox(
+                            width: _valueWidths[i % _valueWidths.length],
+                            height: 14,
+                            radius: 7,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
-          Gap(20.h),
-          for (var i = 0; i < rows; i++) ...[
-            MasrafyShimmerBox(width: 78, height: 10, radius: 5),
-            Gap(9.h),
-            MasrafyShimmerBox(
-              width: _valueWidths[i % _valueWidths.length],
-              height: 15,
-              radius: 7,
-            ),
-            if (i < rows - 1) ...[
-              Gap(15.h),
-              Divider(height: 1.h, color: colors.border.secondary),
-              Gap(15.h),
-            ],
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

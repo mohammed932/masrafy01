@@ -1,15 +1,45 @@
 import 'package:flutter/material.dart';
 
 class MasrafyFontFamily {
-  const MasrafyFontFamily({required this.main, required this.code});
+  const MasrafyFontFamily({
+    required this.main,
+    required this.code,
+    this.fallback = const [],
+  });
 
   final String main;
   final String code;
 
+  /// Faces tried, in order, for a glyph [main] does not carry.
+  final List<String> fallback;
+
+  /// The bundled Latin face of the "Fresh" design system (pubspec `fonts:`,
+  /// SIL OFL 1.1 — resources/fonts/manrope/OFL.txt). Arabic inside an English
+  /// screen — a bank's Arabic name, say — falls back to [arabicFace] instead of
+  /// the platform's Arabic face.
+  static const latinFace = 'Manrope';
+
   static const standard = MasrafyFontFamily(
-    main: 'Inter',
+    main: latinFace,
+    code: 'Courier Prime',
+    fallback: [arabicFace],
+  );
+
+  /// The bundled Arabic face (pubspec `fonts:`, SIL OFL 1.1 —
+  /// resources/fonts/cairo/OFL.txt). Cairo carries its own Latin glyphs, so
+  /// digits, "EGP" and bank codes inside an Arabic line share its weight and
+  /// baseline instead of mixing two faces.
+  static const arabicFace = 'Cairo';
+
+  /// Arabic UI. Before this the Arabic text had no font of its own and iOS
+  /// drew it in Geeza Pro: uneven strokes, cramped joins at body sizes.
+  static const arabic = MasrafyFontFamily(
+    main: arabicFace,
     code: 'Courier Prime',
   );
+
+  static MasrafyFontFamily forLanguage(String languageCode) =>
+      languageCode == 'ar' ? arabic : standard;
 }
 
 class MasrafyFontSizes {
@@ -114,8 +144,10 @@ class MasrafyFontWeights {
   final FontWeight normal;
   final FontWeight strong;
 
+  /// Fresh: body reads at 500 ("Body 16 / 500 — easy reading"), headings at
+  /// 700. Manrope at 400 is too thin for body copy on the light Mist page.
   static const standard = MasrafyFontWeights(
-    normal: FontWeight.w400,
-    strong: FontWeight.w600,
+    normal: FontWeight.w500,
+    strong: FontWeight.w700,
   );
 }

@@ -16,5 +16,6 @@ import 'loan_setup_shimmer.dart';
 import 'widgets/loan_setup_category_step.dart';
 import 'widgets/loan_setup_income_step.dart';
 import 'widgets/loan_setup_program_step.dart';
+import 'widgets/loan_setup_situation_step.dart';
 
 part 'loan_setup_page.dart';

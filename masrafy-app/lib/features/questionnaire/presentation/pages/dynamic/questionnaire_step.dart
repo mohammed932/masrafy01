@@ -7,6 +7,9 @@ import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
 import 'package:app/core/utils/grouped_number_input_formatter.dart';
+import 'package:app/core/widgets/cards/masrafy_choice_card.dart';
+import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
+import 'package:app/core/widgets/input_controls/masrafy_field_helper.dart';
 import 'package:app/core/widgets/input_controls/masrafy_field_metrics.dart';
 import 'package:app/core/widgets/input_controls/masrafy_multi_select_field.dart';
 import 'package:app/core/widgets/input_controls/masrafy_select_field.dart';
@@ -14,6 +17,7 @@ import 'package:app/core/widgets/input_controls/masrafy_text_field/masrafy_text_
 import 'package:app/features/questionnaire/domain/entities/question_answer.dart';
 import 'package:app/features/questionnaire/domain/entities/questionnaire_snapshot_entity.dart';
 import 'package:app/features/questionnaire/domain/enums/question_type.dart';
+import 'package:app/features/questionnaire/presentation/pages/dynamic/question_choice_screen.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_cubit.dart';
 import 'package:app/features/questionnaire/presentation/pages/dynamic/questionnaire_step_scaffold.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
@@ -30,11 +34,21 @@ class QuestionnaireStep extends StatelessWidget {
     required this.state,
     required this.group,
     required this.stepIndex,
+    this.choiceScreens = const [],
+    this.wordingOf,
   });
 
   final QuestionnaireState state;
   final QuestionGroupEntity group;
   final int stepIndex;
+
+  /// The looks of the questions this loan type draws on a screen of their own;
+  /// used when [group] is one ([QuestionGroupEntity.isOwnScreen]).
+  final List<QuestionChoiceScreen> choiceScreens;
+
+  /// Wording this loan type draws on some questions given the answers so far
+  /// (the mortgage unit value and amount, by the situation picked).
+  final QuestionWordingOf? wordingOf;
 
   @override
   Widget build(BuildContext context) {
@@ -53,23 +67,163 @@ class QuestionnaireStep extends StatelessWidget {
       stepIndex: stepIndex,
       totalSteps: state.totalSteps,
       onBack: onBack,
+      child: group.isOwnScreen && questions.length == 1
+          ? _ChoiceCards(
+              question: questions.single,
+              options: questions.single.optionsFor(state.answers),
+              value: switch (state.answers[questions.single.code]) {
+                SingleChoiceAnswer(:final optionCode) => optionCode,
+                _ => null,
+              },
+              look: _screenFor(questions.single.code),
+              isAr: isAr,
+            )
+          : _fields(context, questions, isAr),
+    );
+  }
+
+  QuestionChoiceScreen? _screenFor(String code) {
+    for (final screen in choiceScreens) {
+      if (screen.questionCode == code) return screen;
+    }
+    return null;
+  }
+
+  /// [question] with the wording this loan type draws on it, if any.
+  QuestionEntity _worded(BuildContext context, QuestionEntity question) {
+    final wording = wordingOf?.call(context, question.code, state.answers);
+    if (wording == null) return question;
+    return question.reworded(
+      question: wording.question,
+      helper: wording.helper,
+    );
+  }
+
+  /// The step's questions as fields, one under another.
+  Widget _fields(
+    BuildContext context,
+    List<QuestionEntity> questions,
+    bool isAr,
+  ) {
+    // Grows and shrinks smoothly as an answer opens or closes follow-ups,
+    // instead of the fields below jumping.
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: AlignmentDirectional.topStart,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < questions.length; i++) ...[
-            if (i > 0) Gap(20.h),
-            _QuestionField(
-              // Keyed by code so a branch rule that swaps the visible set never
-              // hands one question's text controller to another.
-              key: ValueKey(questions[i].code),
-              question: questions[i],
-              answer: state.answers[questions[i].code],
-              isAr: isAr,
-              isDerived: state.isDerivedObligationsTotal(questions[i]),
+            if (i > 0) Gap(18.h),
+            // Keyed by code so a branch rule that swaps the visible set never
+            // hands one question's text controller (or its finished entrance)
+            // to another; a follow-up that appears gets its own entrance.
+            MasrafyStaggerIn(
+              key: ValueKey('in-${questions[i].code}'),
+              // A follow-up opened by an answer comes in at once; the step's
+              // own questions cascade on arrival, capped so a long page
+              // never waits on its last field.
+              index: questions[i].enabledWhen != null ? 0 : (i < 8 ? i : 8),
+              child: _QuestionField(
+                key: ValueKey(questions[i].code),
+                question: _worded(context, questions[i]),
+                answer: state.answers[questions[i].code],
+                answers: state.answers,
+                isAr: isAr,
+                isDerived: state.isDerivedObligationsTotal(questions[i]),
+              ),
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// A question on a screen of its own: the prompt as the screen's heading, then
+/// one full card per answer (icon, the answer's label, a line under it) — the
+/// mortgage "I have a unit / I need a unit" pick. A tap picks; Next moves on.
+///
+/// Not an A36 field: the cards ARE the screen, as on loan setup's
+/// "How do you prove your income?", so there is no form for a dropdown to
+/// compete with.
+class _ChoiceCards extends StatelessWidget {
+  const _ChoiceCards({
+    required this.question,
+    required this.options,
+    required this.value,
+    required this.look,
+    required this.isAr,
+  });
+
+  final QuestionEntity question;
+  final List<QuestionOptionEntity> options;
+  final String? value;
+  final QuestionChoiceScreen? look;
+  final bool isAr;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final text = MasrafyTextTheme.of(context);
+    final cubit = context.read<QuestionnaireCubit>();
+    final looks = [
+      for (final option in options) look?.lookOf(context, option.code),
+    ];
+    // The helper explains the answers in one line; when every card says what
+    // it means under its own label, that line would only repeat them.
+    final helper = question.helper(isAr)?.trim();
+    final showHelper = helper != null &&
+        helper.isNotEmpty &&
+        looks.every((l) => l?.description == null);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MasrafyStaggerIn(
+          index: 0,
+          child: Text(
+            question.label(isAr),
+            style: text.heading5.bold().copyWith(
+                  color: colors.text.heading,
+                  height: 1.3,
+                ),
+          ),
+        ),
+        if (showHelper) ...[
+          Gap(6.h),
+          MasrafyStaggerIn(
+            index: 0,
+            child: Text(
+              helper,
+              style: text.body.regular().copyWith(
+                    color: colors.text.secondary,
+                    height: 1.5,
+                  ),
+            ),
+          ),
+        ],
+        Gap(18.h),
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) Gap(12.h),
+          MasrafyStaggerIn(
+            key: ValueKey('card-${options[i].code}'),
+            index: i + 1,
+            child: MasrafyChoiceCard(
+              title: options[i].label(isAr),
+              subtitle: looks[i]?.description,
+              // Every card keeps a tile so labels line up; an answer this
+              // build has no icon for gets a plain check-circle.
+              icon: looks[i]?.icon ?? Icons.radio_button_checked_rounded,
+              iconColor: looks[i]?.iconColor,
+              showRadio: true,
+              selected: value == options[i].code,
+              onTap: () => cubit.selectOne(question.code, options[i].code),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -81,12 +235,17 @@ class _QuestionField extends StatelessWidget {
     super.key,
     required this.question,
     required this.answer,
+    required this.answers,
     required this.isAr,
     this.isDerived = false,
   });
 
   final QuestionEntity question;
   final QuestionAnswer? answer;
+
+  /// Every answer so far — a question whose options follow an earlier answer
+  /// (car brand ← car category, model ← brand) offers only those filed under it.
+  final Map<String, QuestionAnswer> answers;
   final bool isAr;
 
   /// Computed for the applicant rather than typed by him — currently only the
@@ -98,6 +257,7 @@ class _QuestionField extends StatelessWidget {
     return switch (question.type) {
       QuestionType.singleSelect => _SingleChoiceField(
           question: question,
+          options: question.optionsFor(answers),
           value: answer is SingleChoiceAnswer
               ? (answer! as SingleChoiceAnswer).optionCode
               : null,
@@ -105,6 +265,7 @@ class _QuestionField extends StatelessWidget {
         ),
       QuestionType.multiSelect => _MultiChoiceField(
           question: question,
+          options: question.optionsFor(answers),
           values: answer is MultiChoiceAnswer
               ? (answer! as MultiChoiceAnswer).optionCodes
               : const [],
@@ -139,11 +300,16 @@ class _QuestionField extends StatelessWidget {
 class _SingleChoiceField extends StatelessWidget {
   const _SingleChoiceField({
     required this.question,
+    required this.options,
     required this.value,
     required this.isAr,
   });
 
   final QuestionEntity question;
+
+  /// [QuestionEntity.optionsFor] the current answers — narrowed by an earlier
+  /// answer where the question follows one.
+  final List<QuestionOptionEntity> options;
   final String? value;
   final bool isAr;
 
@@ -152,8 +318,8 @@ class _SingleChoiceField extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final cubit = context.read<QuestionnaireCubit>();
     final label = question.label(isAr);
-    final options = [
-      for (final option in question.options)
+    final items = [
+      for (final option in options)
         MasrafySelectOption<String>(
           value: option.code,
           label: option.label(isAr),
@@ -165,9 +331,9 @@ class _SingleChoiceField extends StatelessWidget {
       helper: question.helper(isAr),
       hint: l.q_dyn_select_hint,
       sheetTitle: label,
-      options: options,
+      options: items,
       value: value,
-      showSearch: options.length > 12,
+      showSearch: items.length > 12,
       searchHint: l.q_common_search_hint,
       onSelected: (code) => cubit.selectOne(question.code, code),
     );
@@ -178,11 +344,13 @@ class _SingleChoiceField extends StatelessWidget {
 class _MultiChoiceField extends StatelessWidget {
   const _MultiChoiceField({
     required this.question,
+    required this.options,
     required this.values,
     required this.isAr,
   });
 
   final QuestionEntity question;
+  final List<QuestionOptionEntity> options;
   final List<String> values;
   final bool isAr;
 
@@ -191,8 +359,8 @@ class _MultiChoiceField extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final cubit = context.read<QuestionnaireCubit>();
     final label = question.label(isAr);
-    final options = [
-      for (final option in question.options)
+    final items = [
+      for (final option in options)
         MasrafyMultiSelectOption<String>(
           value: option.code,
           label: option.label(isAr),
@@ -204,9 +372,9 @@ class _MultiChoiceField extends StatelessWidget {
       helper: question.helper(isAr),
       hint: l.q_dyn_select_many_hint,
       sheetTitle: label,
-      options: options,
+      options: items,
       values: values,
-      showSearch: options.length > 12,
+      showSearch: items.length > 12,
       searchHint: l.q_common_search_hint,
       applyLabel: l.q_common_save,
       cancelLabel: l.q_common_cancel,
@@ -306,11 +474,11 @@ class _NumericFieldState extends State<_NumericField> {
     return _TitledField(
       title: widget.question.label(widget.isAr),
       helper: widget.question.helper(widget.isAr),
+      // The step rule is invisible in a `6 – 120` hint, so it stands at the end
+      // of the label row ("In steps of 1,000") until the value breaks it.
+      trailingHint: _stepHelper(rules, l),
       child: MasrafyTextField(
         hint: _boundsHint(rules, l),
-        // The step rule is invisible in a `6 – 120` hint, so it stands under the
-        // field until the value breaks it.
-        helperText: _stepHelper(rules, l),
         suffixIcon: unit == null || unit.isEmpty ? null : _UnitSuffix(unit),
         controller: _controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -334,7 +502,9 @@ class _NumericFieldState extends State<_NumericField> {
   /// acceptable.
   String? _stepHelper(NumericRulesEntity? rules, AppLocalizations l) {
     final step = rules?.stepNum;
-    if (step == null || step <= 0) return null;
+    // A step of 1 only says "whole numbers" — the error says so if a fraction
+    // is typed, so the label row stays quiet.
+    if (step == null || step <= 0 || step == 1) return null;
     return l.q_dyn_number_step_helper(rules!.stepDisplay ?? '');
   }
 
@@ -422,18 +592,20 @@ class _DerivedTotalField extends StatelessWidget {
                 Expanded(
                   child: Text(
                     display.isEmpty ? '—' : display,
-                    style: text.heading4.semiBold().copyWith(
+                    style: text.heading5.extraBold().copyWith(
                           color: display.isEmpty
                               ? colors.text.tertiary
-                              : colors.text.primary,
+                              : colors.text.heading,
                         ),
                   ),
                 ),
                 if (unit != null && unit.isNotEmpty)
                   Text(
                     unit,
-                    style:
-                        text.body.regular().copyWith(color: colors.text.tertiary),
+                    style: text.body.bold().copyWith(
+                          fontSize: 15.sp,
+                          color: colors.text.label,
+                        ),
                   ),
               ],
             ),
@@ -474,7 +646,10 @@ class _UnitSuffix extends StatelessWidget {
         widthFactor: 1,
         child: Text(
           unit,
-          style: text.body.regular().copyWith(color: colors.text.tertiary),
+          style: text.body.bold().copyWith(
+                fontSize: 15.sp,
+                color: colors.text.label,
+              ),
         ),
       ),
     );
@@ -529,19 +704,28 @@ class _FreeTextFieldState extends State<_FreeTextField> {
 
 /// Question prompt rendered ABOVE the input instead of as a floating label —
 /// a long prompt ellipsizes inside the field, so text/number questions get the
-/// same external uppercase title chrome the select fields use
-/// ([MasrafySelectField] default density), with a short hint left inside.
+/// same external label the select fields use (Fresh: 13/700 label slate,
+/// sentence case), with a short hint left inside. [trailingHint] sits at the
+/// end of the label row ("In steps of 1,000").
 class _TitledField extends StatelessWidget {
-  const _TitledField({required this.title, required this.child, this.helper});
+  const _TitledField({
+    required this.title,
+    required this.child,
+    this.helper,
+    this.trailingHint,
+  });
 
   final String title;
 
   /// The admin-authored sub-label (`Question.helperText*`), shown between the
-  /// title and the control. Carried by the snapshot for every question but never
-  /// rendered before: it is where a prompt says what a figure IS when the obvious
-  /// reading is wrong — the credit-card question asks for a total LIMIT, which an
-  /// applicant would otherwise answer with a balance or a minimum payment.
+  /// title and the control. It is where a prompt says what a figure IS when the
+  /// obvious reading is wrong — the credit-card question asks for a total
+  /// LIMIT, which an applicant would otherwise answer with a balance or a
+  /// minimum payment.
   final String? helper;
+
+  /// A short standing rule shown at the end of the label row.
+  final String? trailingHint;
 
   final Widget child;
 
@@ -549,26 +733,36 @@ class _TitledField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
     final text = MasrafyTextTheme.of(context);
-    final helperText = helper?.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title.toUpperCase(),
-          style: text.caption.semiBold().copyWith(
-                color: colors.text.secondary,
-                letterSpacing: 0.5,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: text.bodySmall.bold().copyWith(
+                      fontSize: 13.sp,
+                      color: colors.text.label,
+                      height: 1.35,
+                    ),
               ),
+            ),
+            if (trailingHint != null) ...[
+              Gap(10.w),
+              Text(
+                trailingHint!,
+                style: text.caption.copyWith(
+                  fontSize: 12.sp,
+                  color: colors.text.tertiary,
+                ),
+              ),
+            ],
+          ],
         ),
-        if (helperText != null && helperText.isNotEmpty) ...[
-          Gap(4.h),
-          Text(
-            helperText,
-            style:
-                text.caption.regular().copyWith(color: colors.text.tertiary),
-          ),
-        ],
+        MasrafyFieldHelper(helper),
         Gap(MasrafyFieldMetrics.labelGap),
         child,
       ],
