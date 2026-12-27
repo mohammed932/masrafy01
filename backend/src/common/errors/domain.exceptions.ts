@@ -999,6 +999,14 @@ export class DocumentNotFoundException extends DomainException {
   }
 }
 
+// --- Business leads (v37.11.0) ----------------------------------------------
+
+export class BusinessLeadNotFoundException extends DomainException {
+  constructor(meta: { id: string }) {
+    super(ERROR_CODES.BUSINESS_LEAD_NOT_FOUND, meta);
+  }
+}
+
 // --- Support (v1.7.0) ------------------------------------------------------
 
 export class SupportRequestNotFoundException extends DomainException {

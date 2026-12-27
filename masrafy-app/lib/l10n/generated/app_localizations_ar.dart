@@ -2798,4 +2798,103 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get splash_brand_label => 'مصرفي';
+
+  @override
+  String get business_lead_activity_question => 'إيه نشاط شركتك؟';
+
+  @override
+  String get business_lead_activity_helper => 'عشان نرشح لك البنوك المناسبة.';
+
+  @override
+  String get business_lead_activity_industrial_hint => 'مصانع وورش وإنتاج';
+
+  @override
+  String get business_lead_activity_services_hint =>
+      'رعاية صحية وتعليم ونقل ومطاعم وغيرها';
+
+  @override
+  String get business_lead_activity_commercial_hint =>
+      'تجارة واستيراد وتصدير وبيع جملة وتجزئة';
+
+  @override
+  String get business_lead_revenue_question => 'إيرادات شركتك كام في السنة؟';
+
+  @override
+  String get business_lead_revenue_helper => 'رقم تقريبي يكفي.';
+
+  @override
+  String get business_lead_contact_question => 'نكلمك على رقم إيه؟';
+
+  @override
+  String get business_lead_contact_helper => 'فريق تمويل الشركات هيتصل بيك.';
+
+  @override
+  String get business_lead_phone_label => 'رقم التواصل';
+
+  @override
+  String get business_lead_phone_hint => '01XXXXXXXXX';
+
+  @override
+  String get business_lead_phone_error => 'اكتب رقم التليفون كامل';
+
+  @override
+  String get business_lead_name_label => 'اسمك أو اسم الشركة (اختياري)';
+
+  @override
+  String get business_lead_send => 'اطلب مكالمة';
+
+  @override
+  String get business_lead_agree =>
+      'بإرسال الطلب، توافق إن مصرفي يتواصل معاك بخصوص تمويل الشركات.';
+
+  @override
+  String get business_lead_or => 'أو';
+
+  @override
+  String get business_lead_contact_team => 'تواصل مع فريقنا';
+
+  @override
+  String business_lead_whatsapp_or_call(String phone) {
+    return 'واتساب أو مكالمة $phone';
+  }
+
+  @override
+  String get business_lead_send_failed =>
+      'الطلب ما اتبعتش. حاول تاني أو تواصل مع فريقنا.';
+
+  @override
+  String get business_lead_whatsapp_failed => 'تعذّر فتح واتساب.';
+
+  @override
+  String get business_lead_done_title => 'فريقنا هيتواصل معاك';
+
+  @override
+  String business_lead_done_body(String phone) {
+    return 'وصلنا طلبك وهنكلمك على $phone.';
+  }
+
+  @override
+  String get business_lead_back_home => 'الرجوع للرئيسية';
+
+  @override
+  String get business_lead_error_title => 'تعذّر تحميل النموذج';
+
+  @override
+  String get business_lead_unavailable =>
+      'طلبات تمويل الشركات متوقفة حاليًا. تواصل مع فريقنا.';
+
+  @override
+  String get business_lead_msg_title => 'طلب تمويل شركات جديد';
+
+  @override
+  String get business_lead_msg_activity => 'النشاط';
+
+  @override
+  String get business_lead_msg_revenue => 'الإيرادات السنوية';
+
+  @override
+  String get business_lead_msg_mobile => 'الموبايل';
+
+  @override
+  String get business_lead_msg_name => 'الاسم';
 }

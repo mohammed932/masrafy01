@@ -2850,4 +2850,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splash_brand_label => 'Masrafy';
+
+  @override
+  String get business_lead_activity_question => 'What does your business do?';
+
+  @override
+  String get business_lead_activity_helper =>
+      'We use this to match you with the right banks.';
+
+  @override
+  String get business_lead_activity_industrial_hint =>
+      'Factories, workshops and production';
+
+  @override
+  String get business_lead_activity_services_hint =>
+      'Healthcare, education, transport, restaurants and more';
+
+  @override
+  String get business_lead_activity_commercial_hint =>
+      'Trading, import and export, retail and wholesale';
+
+  @override
+  String get business_lead_revenue_question =>
+      'What are your revenues per year?';
+
+  @override
+  String get business_lead_revenue_helper => 'An estimate is fine.';
+
+  @override
+  String get business_lead_contact_question => 'Where can our team reach you?';
+
+  @override
+  String get business_lead_contact_helper =>
+      'Our business finance team will call you back.';
+
+  @override
+  String get business_lead_phone_label => 'Your contact number';
+
+  @override
+  String get business_lead_phone_hint => '01XXXXXXXXX';
+
+  @override
+  String get business_lead_phone_error => 'Enter a full phone number';
+
+  @override
+  String get business_lead_name_label => 'Your name or company (optional)';
+
+  @override
+  String get business_lead_send => 'Request a call';
+
+  @override
+  String get business_lead_agree =>
+      'By sending, you agree that Masrafy may contact you about business finance.';
+
+  @override
+  String get business_lead_or => 'or';
+
+  @override
+  String get business_lead_contact_team => 'Contact our team';
+
+  @override
+  String business_lead_whatsapp_or_call(String phone) {
+    return 'WhatsApp or call $phone';
+  }
+
+  @override
+  String get business_lead_send_failed =>
+      'Your request was not sent. Try again, or contact our team.';
+
+  @override
+  String get business_lead_whatsapp_failed => 'WhatsApp could not be opened.';
+
+  @override
+  String get business_lead_done_title => 'Our team will contact you';
+
+  @override
+  String business_lead_done_body(String phone) {
+    return 'We received your request and will call you on $phone.';
+  }
+
+  @override
+  String get business_lead_back_home => 'Back to home';
+
+  @override
+  String get business_lead_error_title => 'Could not load the form';
+
+  @override
+  String get business_lead_unavailable =>
+      'Business loan requests are paused right now. Contact our team instead.';
+
+  @override
+  String get business_lead_msg_title => 'New business loan request';
+
+  @override
+  String get business_lead_msg_activity => 'Category';
+
+  @override
+  String get business_lead_msg_revenue => 'Revenues per year';
+
+  @override
+  String get business_lead_msg_mobile => 'Mobile';
+
+  @override
+  String get business_lead_msg_name => 'Name';
 }

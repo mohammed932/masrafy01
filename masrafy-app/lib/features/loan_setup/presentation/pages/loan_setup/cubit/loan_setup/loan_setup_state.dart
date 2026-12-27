@@ -40,13 +40,19 @@ class LoanSetupState with _$LoanSetupState {
   /// situation?" before its programs, as the reference flow does; it is asked
   /// here rather than inside the questionnaire, which is only known once a
   /// program is.
-  List<LoanSetupStep> get steps => category == LoanCategory.mortgage
-      ? LoanSetupStep.values
-      : const [
-          LoanSetupStep.category,
-          LoanSetupStep.incomeType,
-          LoanSetupStep.program,
-        ];
+  ///
+  /// A business loan has no income basis or program to pick: it is a request
+  /// for a call (v37.11.0), so picking it here is the whole wizard and Next
+  /// opens the business form.
+  List<LoanSetupStep> get steps => switch (category) {
+        LoanCategory.mortgage => LoanSetupStep.values,
+        LoanCategory.business => const [LoanSetupStep.category],
+        _ => const [
+            LoanSetupStep.category,
+            LoanSetupStep.incomeType,
+            LoanSetupStep.program,
+          ],
+      };
 
   int get totalSteps => steps.length;
 
@@ -99,7 +105,8 @@ class LoanSetupState with _$LoanSetupState {
   bool get canAdvance => switch (step) {
         // Always satisfied — the category arrives pre-selected from Home and the
         // enum has no empty value.
-        LoanSetupStep.category => !isLoading && !hasError && hasAnyProgram,
+        LoanSetupStep.category => category == LoanCategory.business ||
+            (!isLoading && !hasError && hasAnyProgram),
         LoanSetupStep.incomeType =>
           incomeType != null && isIncomeTypeAvailable(incomeType!),
         LoanSetupStep.situation => situation != null,

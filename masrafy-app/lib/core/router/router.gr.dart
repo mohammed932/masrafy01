@@ -38,6 +38,8 @@ import 'package:app/features/auth/presentation/pages/phone_verification/phone_ve
     as _i18;
 import 'package:app/features/auth/presentation/pages/signup/signup.imports.dart'
     as _i23;
+import 'package:app/features/business_lead/presentation/pages/business_lead/business_lead.imports.dart'
+    as _i3;
 import 'package:app/features/loan_setup/presentation/pages/loan_setup/loan_setup.imports.dart'
     as _i9;
 import 'package:app/features/offers/presentation/models/match_results_args.dart'
@@ -54,8 +56,6 @@ import 'package:app/features/profile/presentation/models/profile_data.dart'
     as _i33;
 import 'package:app/features/profile/presentation/pages/profile/profile.imports.dart'
     as _i20;
-import 'package:app/features/questionnaire/presentation/pages/business/business_questionnaire_page.dart'
-    as _i3;
 import 'package:app/features/questionnaire/presentation/pages/car/car_questionnaire_page.dart'
     as _i4;
 import 'package:app/features/questionnaire/presentation/pages/mortgage/mortgage_questionnaire_page.dart'
@@ -105,58 +105,19 @@ class BiometricLockRoute extends _i25.PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [_i3.BusinessQuestionnairePage]
-class BusinessQuestionnaireRoute
-    extends _i25.PageRouteInfo<BusinessQuestionnaireRouteArgs> {
-  BusinessQuestionnaireRoute({
-    _i26.Key? key,
-    String? programNameKey,
-    String? incomeType,
-    List<_i25.PageRouteInfo>? children,
-  }) : super(
-         BusinessQuestionnaireRoute.name,
-         args: BusinessQuestionnaireRouteArgs(
-           key: key,
-           programNameKey: programNameKey,
-           incomeType: incomeType,
-         ),
-         initialChildren: children,
-       );
+/// [_i3.BusinessLeadPage]
+class BusinessLeadRoute extends _i25.PageRouteInfo<void> {
+  const BusinessLeadRoute({List<_i25.PageRouteInfo>? children})
+    : super(BusinessLeadRoute.name, initialChildren: children);
 
-  static const String name = 'BusinessQuestionnaireRoute';
+  static const String name = 'BusinessLeadRoute';
 
   static _i25.PageInfo page = _i25.PageInfo(
     name,
     builder: (data) {
-      final args = data.argsAs<BusinessQuestionnaireRouteArgs>(
-        orElse: () => const BusinessQuestionnaireRouteArgs(),
-      );
-      return _i3.BusinessQuestionnairePage(
-        key: args.key,
-        programNameKey: args.programNameKey,
-        incomeType: args.incomeType,
-      );
+      return const _i3.BusinessLeadPage();
     },
   );
-}
-
-class BusinessQuestionnaireRouteArgs {
-  const BusinessQuestionnaireRouteArgs({
-    this.key,
-    this.programNameKey,
-    this.incomeType,
-  });
-
-  final _i26.Key? key;
-
-  final String? programNameKey;
-
-  final String? incomeType;
-
-  @override
-  String toString() {
-    return 'BusinessQuestionnaireRouteArgs{key: $key, programNameKey: $programNameKey, incomeType: $incomeType}';
-  }
 }
 
 /// generated route for

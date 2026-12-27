@@ -79,6 +79,11 @@ import 'package:app/features/offers/presentation/pages/offer_details/cubit/selec
 import 'package:app/features/offers/presentation/pages/offer_documents/cubit/offer_documents/offer_documents_cubit.dart';
 import 'package:app/features/profile/presentation/pages/profile/cubit/profile_edit/profile_edit_cubit.dart';
 import 'package:app/features/splash/presentation/pages/splash/cubit/splash/splash_cubit.dart';
+import 'package:app/features/business_lead/data/datasources/business_lead_remote_datasource.dart';
+import 'package:app/features/business_lead/data/repositories/business_lead_repository_impl.dart';
+import 'package:app/features/business_lead/domain/repositories/business_lead_repository.dart';
+import 'package:app/features/business_lead/domain/usecases/business_lead_usecase.dart';
+import 'package:app/features/business_lead/presentation/pages/business_lead/cubit/business_lead/business_lead_cubit.dart';
 import 'package:app/features/account/presentation/pages/settings_security/cubit/settings_security/settings_security_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
@@ -249,9 +254,23 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
   );
   getIt.registerFactory(() => LoanSetupCubit(getIt<ProgramOptionsUseCase>()));
 
+  // business lead — a business loan is a request for a call, not a quote
+  // (v37.11.0): activity → yearly revenues → contact, read from and sent to
+  // `/v1/business-leads`. Screen-scoped cubit (Principle XXXI).
+  getIt.registerLazySingleton(
+    () => BusinessLeadRemoteDataSource(getIt<BaseNetwork>()),
+  );
+  getIt.registerLazySingleton<BusinessLeadRepository>(
+    () => BusinessLeadRepositoryImpl(getIt<BusinessLeadRemoteDataSource>()),
+  );
+  getIt.registerLazySingleton(
+    () => BusinessLeadUseCase(getIt<BusinessLeadRepository>()),
+  );
+  getIt.registerFactory(() => BusinessLeadCubit(getIt<BusinessLeadUseCase>()));
+
   // questionnaire — personal + mortgage + car are backend-driven via the generic
-  // dynamic renderer (QuestionnaireCubit fetches the published snapshot); only
-  // business still uses its bespoke static-lookup cubit until migrated.
+  // dynamic renderer (QuestionnaireCubit fetches the published snapshot);
+  // business has no questionnaire — it is the lead form above.
   // Screen-scoped cubits (Principle XXXI).
   getIt.registerLazySingleton(
     () => QuestionnaireRemoteDataSource(getIt<BaseNetwork>()),

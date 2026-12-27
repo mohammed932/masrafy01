@@ -221,6 +221,8 @@ Tags map to constitution sections. Cite principle # to block PRs.
 
 Full notes (rationale, verification evidence, "not done" lists) live in [docs/CHANGELOG.md](docs/CHANGELOG.md) — read the specific entry only when working on that area. One-line index, newest first:
 
+- 2026-12-25 v37.11.0 — a business loan is a request for a call, not a quote. Home → Business opens activity → yearly revenues → contact (mobile; name optional). "Request a call" saves a `business_lead`: the server works out the size from the revenue band and never shows it. "Contact our team" opens WhatsApp with the answers written out. The three lists are Manage values (`business_activity` / `business_size` / `business_revenue`, migration `20261225090000`). Admin `/business-leads` has size cards, filters, status, WhatsApp, delete and Copy for Excel. The business questionnaire route is gone; no quote moves.
+
 - 2026-12-24 v37.10.2 — "I have a unit" / "I need a unit" words the mortgage unit value and amount questions for the customer (owner: "What is your unit worth today?" / "How much do you want against it?"; buyer: "What is the unit's price?" / "How much do you want to finance?"), as the client spec's "only the field labels change"; `QuestionnaireView.wordingOf`; mobile only, no quote moves.
 
 - 2026-12-24 v37.10.1 — a mortgage offer shows the client calculator's figures: a "Mortgage limits" card on offer details (three bars against the bank's limits — finance to unit value, this installment to income, all installments — then unit value, highest finance, finance in this offer, income the bank counts, installments today, income left); offers freeze the asset price, the income the ratios ran on and the existing instalments (`20261224120000`); no quote moves.

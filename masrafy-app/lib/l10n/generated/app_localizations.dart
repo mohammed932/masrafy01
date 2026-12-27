@@ -5125,6 +5125,186 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'مصرفي'**
   String get splash_brand_label;
+
+  /// No description provided for @business_lead_activity_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيه نشاط شركتك؟'**
+  String get business_lead_activity_question;
+
+  /// No description provided for @business_lead_activity_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'عشان نرشح لك البنوك المناسبة.'**
+  String get business_lead_activity_helper;
+
+  /// No description provided for @business_lead_activity_industrial_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصانع وورش وإنتاج'**
+  String get business_lead_activity_industrial_hint;
+
+  /// No description provided for @business_lead_activity_services_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'رعاية صحية وتعليم ونقل ومطاعم وغيرها'**
+  String get business_lead_activity_services_hint;
+
+  /// No description provided for @business_lead_activity_commercial_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تجارة واستيراد وتصدير وبيع جملة وتجزئة'**
+  String get business_lead_activity_commercial_hint;
+
+  /// No description provided for @business_lead_revenue_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيرادات شركتك كام في السنة؟'**
+  String get business_lead_revenue_question;
+
+  /// No description provided for @business_lead_revenue_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم تقريبي يكفي.'**
+  String get business_lead_revenue_helper;
+
+  /// No description provided for @business_lead_contact_question.
+  ///
+  /// In ar, this message translates to:
+  /// **'نكلمك على رقم إيه؟'**
+  String get business_lead_contact_question;
+
+  /// No description provided for @business_lead_contact_helper.
+  ///
+  /// In ar, this message translates to:
+  /// **'فريق تمويل الشركات هيتصل بيك.'**
+  String get business_lead_contact_helper;
+
+  /// No description provided for @business_lead_phone_label.
+  ///
+  /// In ar, this message translates to:
+  /// **'رقم التواصل'**
+  String get business_lead_phone_label;
+
+  /// No description provided for @business_lead_phone_hint.
+  ///
+  /// In ar, this message translates to:
+  /// **'01XXXXXXXXX'**
+  String get business_lead_phone_hint;
+
+  /// No description provided for @business_lead_phone_error.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب رقم التليفون كامل'**
+  String get business_lead_phone_error;
+
+  /// No description provided for @business_lead_name_label.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمك أو اسم الشركة (اختياري)'**
+  String get business_lead_name_label;
+
+  /// No description provided for @business_lead_send.
+  ///
+  /// In ar, this message translates to:
+  /// **'اطلب مكالمة'**
+  String get business_lead_send;
+
+  /// No description provided for @business_lead_agree.
+  ///
+  /// In ar, this message translates to:
+  /// **'بإرسال الطلب، توافق إن مصرفي يتواصل معاك بخصوص تمويل الشركات.'**
+  String get business_lead_agree;
+
+  /// No description provided for @business_lead_or.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو'**
+  String get business_lead_or;
+
+  /// No description provided for @business_lead_contact_team.
+  ///
+  /// In ar, this message translates to:
+  /// **'تواصل مع فريقنا'**
+  String get business_lead_contact_team;
+
+  /// No description provided for @business_lead_whatsapp_or_call.
+  ///
+  /// In ar, this message translates to:
+  /// **'واتساب أو مكالمة {phone}'**
+  String business_lead_whatsapp_or_call(String phone);
+
+  /// No description provided for @business_lead_send_failed.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطلب ما اتبعتش. حاول تاني أو تواصل مع فريقنا.'**
+  String get business_lead_send_failed;
+
+  /// No description provided for @business_lead_whatsapp_failed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر فتح واتساب.'**
+  String get business_lead_whatsapp_failed;
+
+  /// No description provided for @business_lead_done_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'فريقنا هيتواصل معاك'**
+  String get business_lead_done_title;
+
+  /// No description provided for @business_lead_done_body.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصلنا طلبك وهنكلمك على {phone}.'**
+  String business_lead_done_body(String phone);
+
+  /// No description provided for @business_lead_back_home.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرجوع للرئيسية'**
+  String get business_lead_back_home;
+
+  /// No description provided for @business_lead_error_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل النموذج'**
+  String get business_lead_error_title;
+
+  /// No description provided for @business_lead_unavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبات تمويل الشركات متوقفة حاليًا. تواصل مع فريقنا.'**
+  String get business_lead_unavailable;
+
+  /// No description provided for @business_lead_msg_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب تمويل شركات جديد'**
+  String get business_lead_msg_title;
+
+  /// No description provided for @business_lead_msg_activity.
+  ///
+  /// In ar, this message translates to:
+  /// **'النشاط'**
+  String get business_lead_msg_activity;
+
+  /// No description provided for @business_lead_msg_revenue.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإيرادات السنوية'**
+  String get business_lead_msg_revenue;
+
+  /// No description provided for @business_lead_msg_mobile.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموبايل'**
+  String get business_lead_msg_mobile;
+
+  /// No description provided for @business_lead_msg_name.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get business_lead_msg_name;
 }
 
 class _AppLocalizationsDelegate

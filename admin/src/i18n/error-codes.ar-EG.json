@@ -173,6 +173,7 @@
   "SUPPORT_REQUEST_NOT_FOUND": "طلب الدعم غير موجود.",
   "SUPPORT_REQUEST_ALREADY_RESOLVED": "تم حل طلب الدعم هذا بالفعل.",
   "SUPPORT_CONFIG_NOT_FOUND": "لم يتم إعداد خصائص الدعم بعد.",
+  "BUSINESS_LEAD_NOT_FOUND": "طلب الشركة هذا لم يعد موجودًا.",
   "ONBOARDING_SCREEN_NOT_FOUND": "شاشة التعريف غير موجودة.",
   "ONBOARDING_ORDER_DUPLICATE": "شاشة تعريف أخرى تستخدم هذا الترتيب بالفعل.",
   "TELEMETRY_EVENT_NOT_ALLOWED": "اسم حدث القياس هذا غير مسموح.",

@@ -44,8 +44,17 @@ class LoanSetupCubit extends Cubit<LoanSetupState> {
   Future<void> retry() => _fetch(state.category);
 
   Future<void> _fetch(LoanCategory category) async {
+    // A business loan reads no programs: it is a request for a call
+    // (v37.11.0), and the step has nothing to wait for.
+    if (category == LoanCategory.business) {
+      emit(state.copyWith(status: RequestState.loaded, failure: null));
+      return;
+    }
     emit(state.copyWith(status: RequestState.loading, failure: null));
     final result = await _useCase.forCategory(category);
+    // The customer changed category while this read was out: its answer
+    // belongs to a list no longer on screen.
+    if (state.category != category) return;
     result.fold(
       (failure) =>
           emit(state.copyWith(status: RequestState.error, failure: failure)),

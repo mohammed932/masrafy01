@@ -87,10 +87,15 @@ class _HomeView extends StatelessWidget {
                 // two questions this screen cannot answer: whether the customer
                 // has a payslip, and which catalog names have a live bank
                 // program under that answer.
+                //
+                // A business loan asks neither (v37.11.0): it is a request for
+                // a call, so it opens the business form directly.
                 onContinue: !state.canContinue
                     ? null
                     : () => ctx.router.push(
-                          LoanSetupRoute(categoryCode: state.selected.code),
+                          state.selected == HomeLoanCategory.business
+                              ? const BusinessLeadRoute()
+                              : LoanSetupRoute(categoryCode: state.selected.code),
                         ),
               ),
             ),

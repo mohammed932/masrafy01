@@ -19,6 +19,7 @@ import {
   FunctionOutline,
   ClockCircleOutline,
   CalculatorOutline,
+  ShopOutline,
 } from '@ant-design/icons-angular/icons';
 import { AuthService } from '@core/auth/auth.service';
 import { CanDirective } from '../../shared/can.directive';
@@ -50,6 +51,7 @@ import { CanDirective } from '../../shared/can.directive';
       FunctionOutline,
       ClockCircleOutline,
       CalculatorOutline,
+      ShopOutline,
     ]),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +101,11 @@ import { CanDirective } from '../../shared/can.directive';
             aria-hidden="true"
           ></span>
           <span class="item-label" i18n="@@sidebar.applications">Applications</span>
+        </a>
+
+        <a routerLink="/business-leads" routerLinkActive="active" class="item">
+          <span nz-icon nzType="shop" nzTheme="outline" class="item-icon" aria-hidden="true"></span>
+          <span class="item-label" i18n="@@sidebar.business_leads">Business leads</span>
         </a>
 
         <a

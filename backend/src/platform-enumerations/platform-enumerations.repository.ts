@@ -58,7 +58,17 @@ export type EnumerationType =
    * NOT in `CATEGORISED_ENUMERATION_TYPES` either: which loan types a product may be
    * offered under is a property of the NAME that sells it, not of the calculation.
    */
-  | 'surrogate_product';
+  | 'surrogate_product'
+  /**
+   * v37.11.0 — the business-loan form's lists (`business-leads/business-lead-lists.ts`):
+   * what the company does, its yearly revenues, and the company SIZE each revenue band is
+   * filed under. The form reads them by these keys; the operator edits their values on
+   * Manage values. Not on the customer allow-list below — the app reads them through
+   * `GET /v1/business-leads/form`, which leaves the size out.
+   */
+  | 'business_activity'
+  | 'business_size'
+  | 'business_revenue';
 
 /**
  * Types whose members carry no scoping PARENT. `parentKey` is force-nulled on

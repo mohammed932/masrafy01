@@ -70,6 +70,16 @@ export const APP_ROUTES: Routes = [
       import('./features/applications/applications.routes').then((m) => m.APPLICATIONS_ROUTES),
   },
   {
+    // Business leads (v37.11.0): the companies that sent the app's business loan form.
+    path: 'business-leads',
+    canActivate: [authGuardFn],
+    canMatch: [mcpGuardFn, roleGuardFn(['super_admin', 'sales_manager', 'sales_agent', 'analyst'])],
+    loadComponent: () =>
+      import('./features/business-leads/business-leads.page').then(
+        (m) => m.BusinessLeadsPageComponent,
+      ),
+  },
+  {
     path: 'banks',
     canActivate: [authGuardFn],
     canMatch: [mcpGuardFn, roleGuardFn(['super_admin', 'sales_manager', 'sales_agent', 'analyst'])],

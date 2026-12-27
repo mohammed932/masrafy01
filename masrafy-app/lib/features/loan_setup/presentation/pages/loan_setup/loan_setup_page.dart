@@ -134,10 +134,8 @@ class _LoanSetupBodyState extends State<_LoanSetupBody> {
           incomeType: incomeType,
         ));
       case LoanCategory.business:
-        context.router.push(BusinessQuestionnaireRoute(
-          programNameKey: programNameKey,
-          incomeType: incomeType,
-        ));
+        // A request for a call, not a quote: no basis or program rides along.
+        context.router.push(const BusinessLeadRoute());
       case LoanCategory.personal:
         context.router.push(PersonalQuestionnaireRoute(
           programNameKey: programNameKey,

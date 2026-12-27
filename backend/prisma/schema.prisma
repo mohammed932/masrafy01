@@ -130,6 +130,10 @@ enum AuditEventType {
   CUSTOMER_REACTIVATED
   // Admin revealed a customer PII document binary (National ID). Principle VI.
   CUSTOMER_DOCUMENT_REVEALED
+  // v37.11.0 — business-loan leads (no PII in the payload: ids, keys and the size only).
+  BUSINESS_LEAD_CREATED
+  BUSINESS_LEAD_STATUS_CHANGED
+  BUSINESS_LEAD_DELETED
   // --- RETIRED: no writer remains. Kept because `audit_event` rows are
   // append-only (Principle VI) and a Postgres enum value cannot be dropped in
   // place without recreating the type. Do not emit these.
@@ -1497,6 +1501,7 @@ model CustomerAccount {
   uploadedDocuments Document[]             @relation("DocumentCustomerUploader")
   idDocuments       Document[]             @relation("DocumentCustomerOwner")
   supportRequests   SupportRequest[]       @relation("SupportRequestCustomer")
+  businessLeads     BusinessLead[]         @relation("BusinessLeadCustomer")
   providers         CustomerProvider[]
   passwordResets    PasswordResetToken[]
   questionnaires    QuestionnaireAnswer[]
@@ -1674,6 +1679,60 @@ model SupportRequest {
   @@index([assignedStaffId, status], name: "idx_support_request_agent_status")
   @@index([applicationId], name: "idx_support_request_application")
   @@map("support_request")
+}
+
+// -----------------------------------------------------------------------------
+// BusinessLead (v37.11.0) — the business-loan request form.
+// -----------------------------------------------------------------------------
+
+/// Where the team is with a business lead. Set by staff; a new lead starts `new`.
+enum BusinessLeadStatus {
+  new
+  contacted
+  closed
+}
+
+/// A business-loan LEAD: what a company told the app — its activity and its yearly revenues —
+/// and where the Masrafy team can reach it. NOT an application: a business loan is arranged by
+/// the team, so nothing is matched or quoted and no money figure is stored.
+///
+/// The two answers are frozen as they were shown (key + both labels): the lists are the
+/// operator's on Manage values (`business_activity`, `business_revenue`), and renaming a band
+/// later must not rewrite what this company said. `sizeKey` is the `business_size` the revenue
+/// band was filed under at that moment — worked out on the server, never asked of or shown to
+/// the customer.
+model BusinessLead {
+  id              String             @id @default(cuid()) @db.VarChar(30)
+  customerId      String?            @db.VarChar(30)
+  activityKey     String             @db.VarChar(64)
+  activityLabelEn String             @db.VarChar(160)
+  activityLabelAr String             @db.VarChar(160)
+  revenueKey      String             @db.VarChar(64)
+  revenueLabelEn  String             @db.VarChar(160)
+  revenueLabelAr  String             @db.VarChar(160)
+  sizeKey         String             @db.VarChar(64)
+  /// Digits with the country code (`2010…`), as typed or prefilled from the account.
+  phone           String             @db.VarChar(20)
+  /// "Your name or company" — optional.
+  contactName     String?            @db.VarChar(120)
+  /// `ar` | `en` — the language the form was filled in.
+  language        String             @db.VarChar(2)
+  /// Where the lead came from (`app`, or a campaign name).
+  source          String             @db.VarChar(40)
+  status          BusinessLeadStatus @default(new)
+  statusChangedAt DateTime?          @db.Timestamptz(6)
+  statusChangedBy String?            @db.VarChar(30)
+  createdAt       DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(6)
+
+  customer CustomerAccount? @relation("BusinessLeadCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)], name: "idx_business_lead_created")
+  @@index([sizeKey, createdAt(sort: Desc)], name: "idx_business_lead_size_created")
+  @@index([status, createdAt(sort: Desc)], name: "idx_business_lead_status_created")
+  @@index([activityKey], name: "idx_business_lead_activity")
+  @@index([customerId], name: "idx_business_lead_customer")
+  @@map("business_lead")
 }
 
 // -----------------------------------------------------------------------------

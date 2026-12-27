@@ -173,6 +173,7 @@
   "SUPPORT_REQUEST_NOT_FOUND": "Support request not found.",
   "SUPPORT_REQUEST_ALREADY_RESOLVED": "This support request is already resolved.",
   "SUPPORT_CONFIG_NOT_FOUND": "Support settings have not been configured yet.",
+  "BUSINESS_LEAD_NOT_FOUND": "This business lead no longer exists.",
   "ONBOARDING_SCREEN_NOT_FOUND": "Onboarding screen not found.",
   "ONBOARDING_ORDER_DUPLICATE": "Another onboarding screen already uses this position.",
   "TELEMETRY_EVENT_NOT_ALLOWED": "This telemetry event name is not allowed.",

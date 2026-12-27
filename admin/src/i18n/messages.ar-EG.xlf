@@ -6243,6 +6243,47 @@ RAV4</target></trans-unit>
       <trans-unit id="app.detail.selected.installmentShare" datatype="html"><source>This loan vs. income</source><target>قسط هذا القرض مقابل الدخل</target></trans-unit>
       <trans-unit id="app.detail.selected.ltv" datatype="html"><source>Bank finances up to</source><target>يموّل البنك حتى</target></trans-unit>
       <trans-unit id="app.detail.selected.ltvOfPrice" datatype="html"><source>of the price</source><target>من السعر</target></trans-unit>
+      <trans-unit id="bizleads.edit_lists" datatype="html"><source>Edit the answers</source><target>تعديل الإجابات</target></trans-unit>
+      <trans-unit id="bizleads.copy" datatype="html"><source>Copy list for Excel</source><target>نسخ القائمة لإكسل</target></trans-unit>
+      <trans-unit id="bizleads.empty.filtered" datatype="html"><source>No business leads match these filters.</source><target>لا توجد طلبات شركات تطابق هذه الفلاتر.</target></trans-unit>
+      <trans-unit id="bizleads.empty.title" datatype="html"><source>No business leads yet.</source><target>لا توجد طلبات شركات بعد.</target></trans-unit>
+      <trans-unit id="bizleads.empty.subtitle" datatype="html"><source> They appear here when a company sends the business loan form in the app. </source><target> تظهر هنا عندما ترسل شركة نموذج تمويل الشركات من التطبيق. </target></trans-unit>
+      <trans-unit id="bizleads.col.company" datatype="html"><source>Company</source><target>الشركة</target></trans-unit>
+      <trans-unit id="bizleads.col.business" datatype="html"><source>Business</source><target>النشاط</target></trans-unit>
+      <trans-unit id="bizleads.col.size" datatype="html"><source>Size</source><target>الحجم</target></trans-unit>
+      <trans-unit id="bizleads.col.received" datatype="html"><source>Received</source><target>وصل في</target></trans-unit>
+      <trans-unit id="bizleads.col.status" datatype="html"><source>Status</source><target>الحالة</target></trans-unit>
+      <trans-unit id="bizleads.col.actions" datatype="html"><source>Actions</source><target>إجراءات</target></trans-unit>
+      <trans-unit id="bizleads.no_name" datatype="html"><source>No name given</source><target>بدون اسم</target></trans-unit>
+      <trans-unit id="bizleads.delete.confirm" datatype="html"><source>Delete this lead for good?</source><target>حذف هذا الطلب نهائيًا؟</target></trans-unit>
+      <trans-unit id="bizleads.title" datatype="html"><source>Business leads</source><target>طلبات الشركات</target></trans-unit>
+      <trans-unit id="bizleads.subtitle" datatype="html"><source>Companies that asked for a business loan in the app. The team calls them back.</source><target>شركات طلبت تمويل شركات من التطبيق. الفريق يتواصل معها.</target></trans-unit>
+      <trans-unit id="bizleads.sizes.all" datatype="html"><source>All sizes</source><target>كل الأحجام</target></trans-unit>
+      <trans-unit id="bizleads.activity.all" datatype="html"><source>All activities</source><target>كل الأنشطة</target></trans-unit>
+      <trans-unit id="bizleads.activity.aria" datatype="html"><source>Filter by business activity</source><target>تصفية حسب نشاط الشركة</target></trans-unit>
+      <trans-unit id="bizleads.status.aria" datatype="html"><source>Filter by status</source><target>تصفية حسب الحالة</target></trans-unit>
+      <trans-unit id="bizleads.whatsapp" datatype="html"><source>Message on WhatsApp</source><target>مراسلة على واتساب</target></trans-unit>
+      <trans-unit id="bizleads.delete" datatype="html"><source>Delete</source><target>حذف</target></trans-unit>
+      <trans-unit id="bizleads.delete.body" datatype="html"><source>The team will no longer see the request from <x id="NAME" equiv-text="this.nameOf(row)"/>. This cannot be undone.</source><target>لن يظهر طلب <x id="NAME" equiv-text="this.nameOf(row)"/> للفريق بعد الآن. لا يمكن التراجع عن ذلك.</target></trans-unit>
+      <trans-unit id="bizleads.delete.ok" datatype="html"><source>Delete lead</source><target>حذف الطلب</target></trans-unit>
+      <trans-unit id="bizleads.deleted" datatype="html"><source>Lead deleted.</source><target>تم حذف الطلب.</target></trans-unit>
+      <trans-unit id="bizleads.export.date" datatype="html"><source>Date</source><target>التاريخ</target></trans-unit>
+      <trans-unit id="bizleads.export.activity" datatype="html"><source>Activity</source><target>النشاط</target></trans-unit>
+      <trans-unit id="bizleads.export.revenue" datatype="html"><source>Revenues per year</source><target>الإيرادات السنوية</target></trans-unit>
+      <trans-unit id="bizleads.export.mobile" datatype="html"><source>Mobile</source><target>الموبايل</target></trans-unit>
+      <trans-unit id="bizleads.export.name" datatype="html"><source>Name</source><target>الاسم</target></trans-unit>
+      <trans-unit id="bizleads.export.source" datatype="html"><source>Source</source><target>المصدر</target></trans-unit>
+      <trans-unit id="bizleads.copied" datatype="html"><source>Copied <x id="COUNT" equiv-text="all.length"/> leads. Paste them into Excel.</source><target>تم نسخ <x id="COUNT" equiv-text="all.length"/> طلب. الصقها في إكسل.</target></trans-unit>
+      <trans-unit id="bizleads.copy_failed" datatype="html"><source>The list could not be copied.</source><target>تعذّر نسخ القائمة.</target></trans-unit>
+      <trans-unit id="bizleads.status.new" datatype="html"><source>New</source><target>جديد</target></trans-unit>
+      <trans-unit id="bizleads.status.contacted" datatype="html"><source>Contacted</source><target>تم التواصل</target></trans-unit>
+      <trans-unit id="bizleads.status.closed" datatype="html"><source>Closed</source><target>مغلق</target></trans-unit>
+      <trans-unit id="bizleads.source.app" datatype="html"><source>From the app</source><target>من التطبيق</target></trans-unit>
+      <trans-unit id="bizleads.whatsapp.aria" datatype="html"><source>Message <x id="NAME" equiv-text="this.nameOf(row)"/> on WhatsApp</source><target>مراسلة <x id="NAME" equiv-text="this.nameOf(row)"/> على واتساب</target></trans-unit>
+      <trans-unit id="bizleads.delete.aria" datatype="html"><source>Delete the lead from <x id="NAME" equiv-text="this.nameOf(row)"/></source><target>حذف طلب <x id="NAME" equiv-text="this.nameOf(row)"/></target></trans-unit>
+      <trans-unit id="bizleads.status.change_aria" datatype="html"><source>Status of <x id="NAME" equiv-text="this.nameOf(row)"/>: <x id="STATUS" equiv-text="this.statusLabel(row.status)"/></source><target>حالة <x id="NAME" equiv-text="this.nameOf(row)"/>: <x id="STATUS" equiv-text="this.statusLabel(row.status)"/></target></trans-unit>
+      <trans-unit id="bizleads.sizes.aria" datatype="html"><source>Filter business leads by company size</source><target>تصفية طلبات الشركات حسب حجم الشركة</target></trans-unit>
+      <trans-unit id="sidebar.business_leads" datatype="html"><source>Business leads</source><target>طلبات الشركات</target></trans-unit>
     </body>
   </file>
 </xliff>

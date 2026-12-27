@@ -59,7 +59,7 @@ class AppRouter extends RootStackRouter {
         AutoRoute(page: LoanSetupRoute.page),
         AutoRoute(page: MortgageQuestionnaireRoute.page),
         AutoRoute(page: CarQuestionnaireRoute.page),
-        AutoRoute(page: BusinessQuestionnaireRoute.page),
+        AutoRoute(page: BusinessLeadRoute.page),
         AutoRoute(page: PersonalQuestionnaireRoute.page),
         AutoRoute(page: MatchResultsRoute.page),
         AutoRoute(page: OfferDetailsRoute.page),
