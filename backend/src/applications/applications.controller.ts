@@ -85,6 +85,7 @@ export class ApplicationsController {
       bankOfferId: dto.bankOfferId,
       customerId,
       sourceIp: req.ip ?? null,
+      contactConsent: dto.contactConsent === true,
     });
     return { success: true, data };
   }

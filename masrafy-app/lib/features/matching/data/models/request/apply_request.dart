@@ -24,6 +24,7 @@ class ApplyRequest {
     this.programType,
     this.questionnaireVersionId,
     this.questionnaireAnswers,
+    this.source,
   });
 
   final String loanPurpose;
@@ -75,6 +76,31 @@ class ApplyRequest {
   /// approval scoring (Principle V). Null for the legacy flows.
   final List<QuestionnaireAnswer>? questionnaireAnswers;
 
+  /// v37.14.0 — the campaign the customer came from (`utm_source` of the link
+  /// that opened the app, else `app`; `CampaignSourceService`). Stamped by the
+  /// results cubit through [withSource], not by the wizard mappers: where the
+  /// customer came from is not one of their answers. Omitted when null.
+  final String? source;
+
+  /// This request, sent as coming from [source].
+  ApplyRequest withSource(String source) => ApplyRequest(
+        loanPurpose: loanPurpose,
+        requestedAmountEGP: requestedAmountEGP,
+        preferredTenorMonths: preferredTenorMonths,
+        priority: priority,
+        employment: employment,
+        obligations: obligations,
+        assets: assets,
+        mortgageDetails: mortgageDetails,
+        carDetails: carDetails,
+        category: category,
+        programNameKey: programNameKey,
+        programType: programType,
+        questionnaireVersionId: questionnaireVersionId,
+        questionnaireAnswers: questionnaireAnswers,
+        source: source,
+      );
+
   Map<String, dynamic> toJson() => {
         'loanPurpose': loanPurpose,
         'requestedAmountEGP': requestedAmountEGP,
@@ -95,6 +121,7 @@ class ApplyRequest {
         if (questionnaireAnswers != null)
           'questionnaireAnswers':
               questionnaireAnswers!.map((a) => a.toJson()).toList(),
+        if (source != null) 'source': source,
       };
 }
 

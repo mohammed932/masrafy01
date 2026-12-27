@@ -222,40 +222,42 @@ export const PROGRAM_BASELINES: Record<string, ProgramBaseline> = {
 
   // --- property archetypes --------------------------------------------------
   home_purchase: {
-    tenor: { minMonths: 60, maxMonths: 240 },
-    // The client's mortgage calculator (v37.10.0): up to 80% of the unit, and this loan's
-    // instalment at most 40% of income — inside the 45% the debts together may take.
+    // The client's mortgage calculator (`masrafy-mortgage-spec.md` §2, v37.14.0) on every bank
+    // alike: 24.5% a year over up to 30 years, up to 80% of the unit's value, this instalment
+    // at most 40% and all instalments at most 50% of income (one figure, no bands). The seed
+    // applies no per-bank delta to these (`seed-bank-programs.ts`).
+    tenor: { minMonths: 12, maxMonths: 360 },
     loanLimits: { ...egp('300000.00', '10000000.00'), ltvCeilingPercent: '80.0000' },
     eligibility: {
       installmentCapPercent: '40.0000',
       ageMin: 25,
       ageMax: 65,
       minMonthlyIncomeEGP: '20000.00',
-      dbrCapPercent: '45.0000',
-      dbrBands: STANDARD_DBR_BANDS,
+      dbrCapPercent: '50.0000',
       skipDbrCheck: false,
       requiresCollateral: true,
     },
-    pricing: { isVariableRate: true, currentEffectiveRatePercent: '22.0000' },
+    pricing: { isVariableRate: true, currentEffectiveRatePercent: '24.5000' },
     fees: { adminFeePercent: '1.5000', stampDutyPercent: '0.5000', lifeInsurancePercent: '0.6000' },
     requiredDocuments: [...SALARIED_DOCS, 'property_deed'],
   },
   home_finishing: {
-    tenor: { minMonths: 24, maxMonths: 120 },
-    // The client's mortgage calculator (v37.10.0): up to 80% of the unit, and this loan's
-    // instalment at most 40% of income — inside the 45% the debts together may take.
+    // The client's mortgage calculator (`masrafy-mortgage-spec.md` §2, v37.14.0) on every bank
+    // alike: 24.5% a year over up to 30 years, up to 80% of the unit's value, this instalment
+    // at most 40% and all instalments at most 50% of income (one figure, no bands). The seed
+    // applies no per-bank delta to these (`seed-bank-programs.ts`).
+    tenor: { minMonths: 12, maxMonths: 360 },
     loanLimits: { ...egp('100000.00', '2000000.00'), ltvCeilingPercent: '80.0000' },
     eligibility: {
       installmentCapPercent: '40.0000',
       ageMin: 25,
       ageMax: 65,
       minMonthlyIncomeEGP: '15000.00',
-      dbrCapPercent: '45.0000',
-      dbrBands: STANDARD_DBR_BANDS,
+      dbrCapPercent: '50.0000',
       skipDbrCheck: false,
       requiresCollateral: true,
     },
-    pricing: { isVariableRate: true, currentEffectiveRatePercent: '23.0000' },
+    pricing: { isVariableRate: true, currentEffectiveRatePercent: '24.5000' },
     fees: { adminFeePercent: '1.5000', stampDutyPercent: '0.5000', lifeInsurancePercent: '0.6000' },
     requiredDocuments: [...SALARIED_DOCS, 'property_deed'],
   },

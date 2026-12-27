@@ -46,6 +46,8 @@ export class AdminApplicationsController {
     @Query('status') status?: string,
     @Query('leadStatus') leadStatus?: string,
     @Query('loanPurpose') loanPurpose?: string,
+    // v37.14.0 — the campaign the lead came from (`app`, `facebook`, …), lowercased.
+    @Query('source') source?: string,
     @Query('cursor') cursor?: string,
     @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit?: number,
   ): Promise<unknown> {
@@ -53,6 +55,7 @@ export class AdminApplicationsController {
       status: status?.split(',') as ApplicationStatus[] | undefined,
       leadStatus: leadStatus?.split(',') as LeadStatus[] | undefined,
       loanPurpose,
+      ...(source !== undefined && source.trim() !== '' ? { source: source.trim().toLowerCase() } : {}),
       cursor,
       limit,
     });
@@ -123,6 +126,9 @@ export class AdminApplicationsController {
       // v37.10.0 — 'have' | 'need' on a mortgage lead that answered it, else null. Record only:
       // it moved no figure; the list splits leads by it.
       mortgageSituation: row.dynamicAnswers[0]?.selectedOptionCode ?? null,
+      // v37.14.0 — the client mortgage spec's lead record: the campaign and the consent.
+      source: row.source ?? null,
+      contactConsentAt: row.contactConsentAt ? row.contactConsentAt.toISOString() : null,
       age: row.age,
       createdAt: row.createdAt.toISOString(),
       eligibleProgramsCount: row.eligibleProgramsCount,
@@ -167,6 +173,9 @@ export class AdminApplicationsController {
       // — the loan this file is really about. Null for rows that never proceeded.
       userSelectedBankOfferId: row.userSelectedBankOfferId ?? null,
       userProceededAt: row.userProceededAt ? row.userProceededAt.toISOString() : null,
+      // v37.14.0 — the client mortgage spec's lead record: the campaign and the consent.
+      source: row.source ?? null,
+      contactConsentAt: row.contactConsentAt ? row.contactConsentAt.toISOString() : null,
       selectedOffer: offers.find((o) => o.isSelected) ?? null,
       offers,
     };

@@ -24,6 +24,41 @@ import type { PlanDefaults } from '@/matching/pipeline/plan-inherit';
 import type { IScoreTiers } from '@/matching/pipeline/iscore';
 import type { RateDefaults } from '@/matching/pipeline/rate-inherit';
 
+/**
+ * Which part of a bank programme reads an answer — what the program-name page says when the
+ * admin asks why a question a bank reads cannot be removed (v37.13.0). `refusal`: a table the
+ * bank set to refuse on no match, so an unanswered question refuses the programme.
+ */
+export type QuestionReadPart =
+  | 'income'
+  | 'limits'
+  | 'pricing'
+  | 'tenor'
+  | 'fees'
+  | 'conditions'
+  | 'cases'
+  | 'iscore'
+  | 'refusal';
+
+/** One active bank programme under a name that reads a question, and where it reads it. */
+export interface QuestionReader {
+  readonly programCode: string;
+  readonly programNameEn: string;
+  readonly programNameAr: string | null;
+  readonly bankNameEn: string;
+  readonly bankNameAr: string | null;
+  readonly parts: readonly QuestionReadPart[];
+}
+
+/**
+ * `QuestionLockScope` plus, per question CODE, the programmes behind its `program` lock —
+ * resolved by the same loop as `narrowingScopeFor`, so the list can never disagree with the
+ * lock it explains. Empty with no name, or where the only reader is the linked product's asks.
+ */
+export type QuestionLockScopeWithReaders = QuestionLockScope & {
+  readonly readers: ReadonlyMap<string, readonly QuestionReader[]>;
+};
+
 export type EnumerationType =
   | 'transfer_type'
   | 'employment_type'
@@ -624,7 +659,7 @@ export abstract class PlatformEnumerationsRepository {
   abstract questionLockScopeFor(
     programNameKey: string | null,
     category: LoanCategory,
-  ): Promise<QuestionLockScope>;
+  ): Promise<QuestionLockScopeWithReaders>;
 
   /**
    * The questions bound to a fact the PLATFORM owns (a reserved key — the bureau score, the car

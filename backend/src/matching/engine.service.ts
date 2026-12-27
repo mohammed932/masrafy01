@@ -380,6 +380,11 @@ export function reasonToCheckCode(reason: FiguresUnavailableReason): string {
     // so neither `age` (which reads as the applicant's age) nor `monthly_income` will do.
     case 'VEHICLE_NOT_ELIGIBLE':
       return 'vehicle';
+    // A mortgage over the client calculator's limits (v37.14.0). The debt-burden check: two of
+    // its three limits are the income's, and the third (the share of the unit) is met by
+    // asking for less — both are what `dbr_exceeded`'s advice already says.
+    case 'MORTGAGE_LIMITS_NOT_MET':
+      return 'dbr_exceeded';
   }
 }
 

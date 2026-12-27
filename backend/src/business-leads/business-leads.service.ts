@@ -33,6 +33,7 @@ import type {
   BusinessLeadResponseDto,
   BusinessLeadSummaryResponseDto,
 } from './dto/business-lead.dto';
+import { PushService } from '@/push/push.service';
 
 export interface BusinessLeadRequestContext {
   sourceIp: string | null;
@@ -59,6 +60,7 @@ export class BusinessLeadsService {
     private readonly customers: CustomerAccountRepository,
     private readonly support: SupportService,
     private readonly audit: AuditEventWriter,
+    private readonly push: PushService,
   ) {}
 
   /** What the app draws: the two lists (no size), the team's WhatsApp, and a starting contact. */
@@ -199,6 +201,10 @@ export class BusinessLeadsService {
       sourceIp: args.ctx.sourceIp,
       payload: { businessLeadId: args.id, from: existing.status, to: args.status },
     });
+    // v37.12.0 — tell the company's contact, when the lead came from a signed-in app.
+    if (existing.customerId) {
+      this.push.notifyBusinessLeadStatus(existing.customerId, args.id, args.status);
+    }
     return toDto(row);
   }
 

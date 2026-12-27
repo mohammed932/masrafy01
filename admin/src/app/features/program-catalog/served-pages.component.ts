@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  type TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -11,11 +12,13 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { DragDropModule, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzModalService } from 'ng-zorro-antd/modal';
 import {
   ArrowDownOutline,
   ArrowUpOutline,
@@ -29,7 +32,11 @@ import {
 } from '@ant-design/icons-angular/icons';
 import { ruleCodes } from '@shared/questions/enabled-when';
 import { FOLD_FOLLOW_UPS_AT } from '@features/questionnaire/question-pool-view';
-import type { ServedPage, ServedQuestion } from '@shared/questions/asked-questions.rules';
+import type {
+  ServedPage,
+  ServedQuestion,
+  ServerLockReader,
+} from '@shared/questions/asked-questions.rules';
 import type { PageMove } from '@shared/questions/question-order';
 import { questionTypeLabel } from './question-type-label';
 
@@ -42,6 +49,11 @@ import { questionTypeLabel } from './question-type-label';
  *   - `gate`: another question on the list appears only after an answer to this one.
  *   - `added`: ticked for this program — removable (v32.0.0: the only removable kind; there is
  *     no loan-type list to skip a question from any more).
+ *
+ * `engine`, `program` and `gate` rows carry a Remove too (v37.13.0), but it removes nothing: it
+ * opens a note saying what holds the question here — the bank programs that read it, with links,
+ * or the questions that follow it — because dropping one a bank reads would quote that bank
+ * without the answer (a financed-share cap with no unit value is no cap at all).
  *   - `name`: on a product's page, the program it is sold as asks it (the car questions on a car
  *     product) — changed on that program's page, never here.
  */
@@ -82,6 +94,22 @@ interface Row extends Placed {
   readonly state: ServedRowState | null;
   /** The admin may take it off this program. */
   readonly removable: boolean;
+  /** Its Remove explains what holds it here instead of removing it. */
+  readonly explains: boolean;
+}
+
+/** A row's states whose Remove explains instead of removing. */
+const EXPLAINED: ReadonlySet<ServedRowState> = new Set<ServedRowState>([
+  'engine',
+  'program',
+  'gate',
+]);
+
+/** What the "why it stays" note draws. */
+interface WhyNote {
+  readonly state: ServedRowState;
+  readonly readers: readonly ServerLockReader[];
+  readonly followers: readonly string[];
 }
 
 /**
@@ -310,7 +338,7 @@ interface Row extends Placed {
                       }
                     }
                   }
-                  @if (editable() && row.removable) {
+                  @if (editable() && (row.removable || row.explains)) {
                     <button
                       nz-button
                       nzType="text"
@@ -320,7 +348,8 @@ interface Row extends Placed {
                       [nzLoading]="busy().has(row.q.code)"
                       [disabled]="busy().size > 0"
                       [attr.aria-label]="removeLabel(row.label)"
-                      (click)="remove.emit(row.q.code)"
+                      [attr.aria-haspopup]="row.explains ? 'dialog' : null"
+                      (click)="onRemove(row)"
                     >
                       @if (!busy().has(row.q.code)) {
                         <span nz-icon nzType="close" nzTheme="outline" aria-hidden="true"></span>
@@ -369,6 +398,44 @@ interface Row extends Placed {
         }
       </ol>
     }
+
+    <!-- What holds a question here: opened by Remove on a row the engine or a bank reads, or
+       one a question below follows. It removes nothing. -->
+    <ng-template #whyTpl let-why>
+      <div class="why">
+        @switch (why.state) {
+          @case ('program') {
+            @if (why.readers.length > 0) {
+              <p i18n="@@srvp.why_program_short">
+                The banks here need this answer to make their offers.
+              </p>
+              <p class="why-banks">{{ readerBanks(why.readers) }}</p>
+            } @else {
+              <p i18n="@@srvp.why_product">
+                The no-payslip product sold under this program asks it. Change it on that product's
+                page.
+              </p>
+            }
+          }
+          @case ('engine') {
+            <p i18n="@@srvp.why_engine">
+              The loan engine reads this answer on every quote (the money and the debts), so every
+              program asks it. It can't be removed from one program.
+            </p>
+          }
+          @case ('gate') {
+            <p i18n="@@srvp.why_gate">
+              The app asks these questions only after an answer to this one. Remove them first:
+            </p>
+            <ul class="why-list">
+              @for (f of why.followers; track f) {
+                <li class="why-follower">{{ f }}</li>
+              }
+            </ul>
+          }
+        }
+      </div>
+    </ng-template>
   `,
   styles: [
     `
@@ -667,6 +734,31 @@ interface Row extends Placed {
           transition: none;
         }
       }
+      /* ---- The "why it stays" note (in a modal) ---- */
+      .why {
+        display: grid;
+        gap: var(--space-3);
+        color: var(--text-secondary);
+      }
+      .why p {
+        margin: 0;
+      }
+      .why-list {
+        display: grid;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .why-banks {
+        color: var(--text-primary);
+        font-weight: var(--font-semibold);
+      }
+      .why-follower {
+        padding-inline-start: var(--space-3);
+        border-inline-start: 2px solid var(--border-default);
+        color: var(--text-primary);
+      }
     `,
   ],
 })
@@ -692,6 +784,12 @@ export class ServedPagesComponent {
   /** A move is being saved: every handle and arrow waits. */
   readonly orderBusy = input(false);
 
+  /**
+   * The bank programs behind each `program` row, by code — named, with links, when the admin
+   * presses its Remove. Null: the note says only that a bank program reads it.
+   */
+  readonly readers = input<ReadonlyMap<string, readonly ServerLockReader[]> | null>(null);
+
   /** A question's code: take it off this program. */
   readonly remove = output<string>();
   /** A question moved within its page — `from` / `to` in the page's own order, 0-based. */
@@ -700,6 +798,8 @@ export class ServedPagesComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly message = inject(NzMessageService);
+  private readonly modal = inject(NzModalService);
+  private readonly whyTpl = viewChild.required<TemplateRef<unknown>>('whyTpl');
 
   /** Every served question by code — a gate's source may sit on an earlier page. */
   private readonly byCode = computed(() => {
@@ -735,6 +835,38 @@ export class ServedPagesComponent {
     return this.scope() === 'product'
       ? $localize`:@@srvp.remove_aria_product:Remove “${label}:QUESTION:” from this product`
       : $localize`:@@srvp.remove_aria:Remove “${label}:QUESTION:” from this program`;
+  }
+
+  /** Remove: off this program when it is ticked here, else a note on what holds it. */
+  protected onRemove(row: Row): void {
+    if (row.removable) {
+      this.remove.emit(row.q.code);
+      return;
+    }
+    if (!row.explains || row.state === null) return;
+    const ar = this.isAr();
+    const followers = this.ordered()
+      .filter((p) => p.q.enabledWhen?.questionCode === row.q.code)
+      .map((p) => (ar ? p.q.questionAr : p.q.questionEn));
+    const why: WhyNote = {
+      state: row.state,
+      readers: this.readers()?.get(row.q.code) ?? [],
+      followers,
+    };
+    this.modal.info({
+      nzTitle: $localize`:@@srvp.why_title:“${row.label}:QUESTION:” can't be removed here`,
+      nzContent: this.whyTpl(),
+      nzData: why,
+      nzOkText: $localize`:@@program_catalog.delete.blocked.ok:Got it`,
+      nzWidth: 'min(560px, calc(100vw - 48px))',
+    });
+  }
+
+  /** The banks behind the readers, once each, in a sentence: "ABK Egypt, CIB, …". */
+  protected readerBanks(readers: readonly ServerLockReader[]): string {
+    const ar = this.isAr();
+    const names = readers.map((r) => (ar ? (r.bankNameAr ?? r.bankNameEn) : r.bankNameEn));
+    return [...new Set(names)].join(ar ? '، ' : ', ');
   }
 
   protected upLabel(label: string): string {
@@ -929,6 +1061,7 @@ export class ServedPagesComponent {
         gateFull,
         state,
         removable: state === 'added',
+        explains: state !== null && EXPLAINED.has(state),
       };
     });
   }

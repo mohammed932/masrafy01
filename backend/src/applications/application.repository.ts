@@ -39,6 +39,8 @@ export interface CreateApplicationInput {
   programNameKey?: string | null;
   /** Income basis the applicant narrowed to; null = both bases. */
   programType?: BankProgramType | null;
+  /** v37.14.0 — the campaign the customer came from; null = an older app build. */
+  source?: string | null;
   questionnaireVersionId?: string | null;
   applicantProfile: JsonValueInput;
   summary: JsonValueInput;
@@ -369,6 +371,8 @@ export class ApplicationRepository {
     status?: ApplicationStatus[];
     leadStatus?: LeadStatus[];
     loanPurpose?: string;
+    /** v37.14.0 — only leads from this campaign (lowercased). */
+    source?: string;
     cursor?: string;
     limit?: number;
     /**
@@ -386,6 +390,7 @@ export class ApplicationRepository {
     if (params.leadStatus?.length)
       where.leadStatus = { in: params.leadStatus as unknown as PrismaLeadStatus[] };
     if (params.loanPurpose) where.loanPurpose = params.loanPurpose;
+    if (params.source) where.source = params.source;
 
     return this.prisma.application.findMany({
       where,
@@ -475,6 +480,8 @@ export class ApplicationRepository {
       applicationId: string;
       bankOfferId: string;
       proceededAt: Date;
+      /** v37.14.0 — when the customer agreed to be contacted; null = not given. */
+      contactConsentAt?: Date | null;
     },
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
@@ -484,18 +491,28 @@ export class ApplicationRepository {
       data: {
         userSelectedBankOfferId: input.bankOfferId,
         userProceededAt: input.proceededAt,
+        contactConsentAt: input.contactConsentAt ?? null,
       },
     });
   }
 
-  /** Light read of the current lead status — existence guard + audit `from`. */
-  async findLeadStatus(id: string): Promise<{ id: string; leadStatus: LeadStatus } | null> {
+  /**
+   * Light read of the current lead status — existence guard + audit `from`, and the applicant,
+   * who is pushed the change (v37.12.0).
+   */
+  async findLeadStatus(
+    id: string,
+  ): Promise<{ id: string; leadStatus: LeadStatus; customerId: string } | null> {
     const row = await this.prisma.application.findUnique({
       where: { id },
-      select: { id: true, leadStatus: true },
+      select: { id: true, leadStatus: true, applicantUserId: true },
     });
     if (!row) return null;
-    return { id: row.id, leadStatus: row.leadStatus as unknown as LeadStatus };
+    return {
+      id: row.id,
+      leadStatus: row.leadStatus as unknown as LeadStatus,
+      customerId: row.applicantUserId,
+    };
   }
 
   /** Set the sales pipeline status (admin-managed). */

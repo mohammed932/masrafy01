@@ -16,6 +16,7 @@ class ApplyResultEntity extends Equatable {
     this.summary,
     this.noMatchPrimaryReason,
     this.noMatchFailedChecks = const [],
+    this.mostYouCanBorrowEGP,
   });
 
   final bool matched;
@@ -33,6 +34,12 @@ class ApplyResultEntity extends Equatable {
   /// nothing matched rather than a bare "no offers".
   final List<String> noMatchFailedChecks;
 
+  /// v37.14.0 — on a no-match, the most a mortgage bank hidden for its limits
+  /// (80% of the unit / 40% this installment / 50% all installments) would
+  /// lend these numbers. Null unless one was hidden for them; `0` when the
+  /// current installments already take the whole allowance.
+  final double? mostYouCanBorrowEGP;
+
   @override
   List<Object?> get props => [
         matched,
@@ -42,6 +49,7 @@ class ApplyResultEntity extends Equatable {
         summary,
         noMatchPrimaryReason,
         noMatchFailedChecks,
+        mostYouCanBorrowEGP,
       ];
 }
 

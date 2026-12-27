@@ -186,9 +186,16 @@ function compose(args: {
       .slice(0, 6);
   const programCode = `${alias}-${CATEGORY_CODES[offering.category] ?? 'GEN'}-${offering.catalogKey.toUpperCase()}`;
 
+  // A mortgage takes the client calculator's figures on every bank alike (v37.14.0,
+  // `masrafy-mortgage-spec.md` §2): no per-bank shift of its rate, term or debt-burden cap.
+  const specMortgage = offering.category === 'mortgage';
   const minMonths = baseline.tenor?.minMonths ?? 12;
   const maxMonthsBase = baseline.tenor?.maxMonths ?? 60;
-  const maxMonths = Math.max(minMonths, maxMonthsBase + (delta.tenorMaxMonthsDelta ?? 0));
+  const maxMonths = Math.max(
+    minMonths,
+    maxMonthsBase + (specMortgage ? 0 : (delta.tenorMaxMonthsDelta ?? 0)),
+  );
+  const rateDelta = specMortgage ? undefined : delta.rateDeltaPercent;
 
   const egpBase = baseline.loanLimits;
   const minAmount = scaleAmount(egpBase?.minAmountEGP, delta.minAmountFactor) ?? '10000.00';
@@ -204,14 +211,14 @@ function compose(args: {
         isVariableRate: true,
         currentEffectiveRatePercent: addPercent(
           baseline.pricing?.currentEffectiveRatePercent ?? '24.0000',
-          delta.rateDeltaPercent,
+          rateDelta,
         ),
       }
     : {
         isVariableRate: false,
         baseRatePercent: addPercent(
           baseline.pricing?.baseRatePercent ?? '25.0000',
-          delta.rateDeltaPercent,
+          rateDelta,
         ),
       };
 
@@ -251,7 +258,10 @@ function compose(args: {
       ageMax: el.ageMax ?? 60,
       minMonthlyIncomeEGP: minIncome,
       minMonthsInJob: skeleton.minMonthsInJob,
-      dbrCapPercent: clampPercent(el.dbrCapPercent ?? '50.0000', delta.dbrCapDeltaPercent),
+      dbrCapPercent: clampPercent(
+        el.dbrCapPercent ?? '50.0000',
+        specMortgage ? undefined : delta.dbrCapDeltaPercent,
+      ),
       ...(el.installmentCapPercent ? { installmentCapPercent: el.installmentCapPercent } : {}),
       ...(el.dbrBands ? { dbrBands: el.dbrBands } : {}),
       skipDbrCheck: el.skipDbrCheck ?? false,

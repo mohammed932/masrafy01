@@ -1790,6 +1790,15 @@ class AppLocalizationsAr extends AppLocalizations {
       'لم نتمكن من العثور على برامج مطابقة لإجاباتك الآن.';
 
   @override
+  String results_no_fit_most_you_can_borrow(String amount) {
+    return 'لا يوجد بنك يناسب هذه الأرقام. بدخلك وأقساطك الحالية، أقصى مبلغ يمكنك اقتراضه هو $amount.';
+  }
+
+  @override
+  String get results_no_fit_installments_take_all =>
+      'لا يوجد بنك يناسب هذه الأرقام: أقساطك الحالية تستهلك بالفعل النسبة التي تسمح بها البنوك من دخلك.';
+
+  @override
   String offer_partner_bank(String letter) {
     return 'البنك الشريك $letter';
   }
@@ -2131,6 +2140,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settings_notifications_subtitle => 'استقبال الإشعارات';
 
   @override
+  String get settings_notifications_blocked =>
+      'الإشعارات متوقفة لتطبيق مصرفي في إعدادات هاتفك. فعّلها من هناك ثم حاول مرة أخرى.';
+
+  @override
   String get settings_section_languages => 'اللغات';
 
   @override
@@ -2335,6 +2348,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get disclaimer_indicative_estimate =>
       'تقدير استرشادي وليس عرضًا ملزمًا. الأرقام النهائية تصدر من البنك.';
+
+  @override
+  String get disclaimer_mortgage_estimate =>
+      'هذا تقدير مبدئي وليس موافقة من البنك. رسوم البنك والتأمين غير مشمولة.';
 
   @override
   String get id_capture_title_front => 'الوجه الأمامي للبطاقة';
@@ -2567,6 +2584,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذا البنك لا يموّل سيارة بسنة الصنع أو بلد المنشأ أو الدفعة المقدمة المذكورة.';
 
   @override
+  String get results_unavailable_mortgage_limits_not_met =>
+      'أرقامك خارج حدود التمويل العقاري لدى هذا البنك.';
+
+  @override
   String get results_unavailable_product_retired =>
       'هذا البنك لا يقدم هذا البرنامج حاليًا.';
 
@@ -2603,6 +2624,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get offer_docs_submit => 'أرسل طلبي';
+
+  @override
+  String get offer_contact_consent =>
+      'أوافق على أن يتواصل معي مصرفي والبنوك بخصوص هذا الطلب.';
 
   @override
   String get offer_docs_pending_hint => 'ارفع كل المستندات لإرسال طلبك.';

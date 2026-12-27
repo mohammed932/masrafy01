@@ -9,6 +9,7 @@ import {
 import { SupportRepository } from './support.repository';
 import { SupportChannel, SupportStatus } from './dto/enums';
 import type { SupportContactResponseDto, SupportRequestResponseDto } from './dto/support.dto';
+import { PushService } from '@/push/push.service';
 
 export interface SupportRequestContext {
   sourceIp: string | null;
@@ -19,6 +20,7 @@ export class SupportService {
   constructor(
     private readonly repo: SupportRepository,
     private readonly audit: AuditEventWriter,
+    private readonly push: PushService,
   ) {}
 
   async getMobileContact(): Promise<SupportContactResponseDto> {
@@ -121,6 +123,8 @@ export class SupportService {
       sourceIp: args.ctx.sourceIp,
       payload: { supportRequestId: args.id, applicationId: existing.applicationId },
     });
+    // v37.12.0 — tell the customer who asked (a request from a deleted account has none).
+    if (existing.customerId) this.push.notifySupportResolved(existing.customerId, args.id);
     return this.toDto(row);
   }
 

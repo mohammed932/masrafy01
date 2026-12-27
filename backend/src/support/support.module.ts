@@ -7,6 +7,7 @@ import { MobileSupportController } from './mobile-support.controller';
 import { AdminSupportController } from './admin-support.controller';
 import { SupportRepository } from './support.repository';
 import { SupportService } from './support.service';
+import { PushModule } from '@/push/push.module';
 
 /**
  * Mobile "Need Help" surface + admin support inbox (PR #5 / v1.7.0).
@@ -14,7 +15,8 @@ import { SupportService } from './support.service';
  * - Admin: staff JWT + role-gated.
  */
 @Module({
-  imports: [AuditModule, AuthModule, CustomerAuthModule, InfraModule],
+  // PushModule (v37.12.0): a resolved request is pushed to its customer.
+  imports: [AuditModule, AuthModule, CustomerAuthModule, InfraModule, PushModule],
   controllers: [MobileSupportController, AdminSupportController],
   providers: [SupportRepository, SupportService],
   exports: [SupportService],

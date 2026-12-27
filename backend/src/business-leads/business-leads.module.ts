@@ -5,6 +5,7 @@ import { CustomerAuthModule } from '@/customer-auth/customer-auth.module';
 import { InfraModule } from '@/infra/infra.module';
 import { PlatformEnumerationsModule } from '@/platform-enumerations/platform-enumerations.module';
 import { SupportModule } from '@/support/support.module';
+import { PushModule } from '@/push/push.module';
 import { AdminBusinessLeadsController } from './admin-business-leads.controller';
 import { BusinessLeadsRepository } from './business-leads.repository';
 import { BusinessLeadsService } from './business-leads.service';
@@ -23,6 +24,8 @@ import { MobileBusinessLeadsController } from './mobile-business-leads.controlle
     InfraModule,
     PlatformEnumerationsModule,
     SupportModule,
+    // v37.12.0 — a status change is pushed to the lead's customer.
+    PushModule,
   ],
   controllers: [MobileBusinessLeadsController, AdminBusinessLeadsController],
   providers: [BusinessLeadsRepository, BusinessLeadsService],

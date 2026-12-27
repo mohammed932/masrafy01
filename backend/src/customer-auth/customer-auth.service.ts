@@ -12,6 +12,7 @@ import { CustomerIssueResult, CustomerRefreshTokenService } from './customer-ref
 import { CustomerProfileCompletenessService } from './customer-profile-completeness.service';
 import { CustomerPendingMobileService } from './customer-pending-mobile.service';
 import { S3StorageClient } from '@/documents/s3-storage.client';
+import { PushService } from '@/push/push.service';
 import {
   mapCustomerProfile,
   type CustomerProfileResponseDto,
@@ -59,6 +60,7 @@ export class CustomerAuthService {
     private readonly completeness: CustomerProfileCompletenessService,
     private readonly s3: S3StorageClient,
     private readonly pendingMobile: CustomerPendingMobileService,
+    private readonly push: PushService,
   ) {}
 
   // ---- Login ---------------------------------------------------------------
@@ -127,11 +129,16 @@ export class CustomerAuthService {
 
   async logout(args: {
     refreshToken?: string;
+    pushToken?: string;
     customerId: string;
     ctx: CustomerRequestContext;
   }): Promise<void> {
     if (args.refreshToken) {
       await this.refreshTokens.revoke(args.refreshToken);
+    }
+    // v37.12.0 — a signed-out phone stops getting this customer's pushes.
+    if (args.pushToken) {
+      await this.push.unregister(args.customerId, args.pushToken);
     }
     await this.audit.write({
       actorId: null,

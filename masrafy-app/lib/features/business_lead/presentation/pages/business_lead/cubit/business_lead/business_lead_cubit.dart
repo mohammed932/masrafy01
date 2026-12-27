@@ -4,6 +4,7 @@ import 'package:injectable/injectable.dart';
 
 import 'package:app/core/enums/request_state.dart';
 import 'package:app/core/result/failure.dart';
+import 'package:app/core/services/campaign_source_service.dart';
 import 'package:app/features/business_lead/data/models/request/business_lead_request.dart';
 import 'package:app/features/business_lead/domain/entities/business_lead_created_entity.dart';
 import 'package:app/features/business_lead/domain/entities/business_lead_form_entity.dart';
@@ -20,9 +21,13 @@ part 'business_lead_state.dart';
 /// (Principle XXXI). The `PageView` animation is owned by the view.
 @injectable
 class BusinessLeadCubit extends Cubit<BusinessLeadState> {
-  BusinessLeadCubit(this._useCase) : super(const BusinessLeadState());
+  BusinessLeadCubit(this._useCase, this._campaignSource)
+      : super(const BusinessLeadState());
 
   final BusinessLeadUseCase _useCase;
+
+  /// Where the customer came from, sent with the lead (v37.14.0).
+  final CampaignSourceService _campaignSource;
 
   /// Read the form. The contact fields start as what the account knows, unless
   /// the customer has already typed something (a retry after a failure).
@@ -79,6 +84,7 @@ class BusinessLeadCubit extends Cubit<BusinessLeadState> {
       phone: state.phone,
       contactName: state.contactName,
       language: language,
+      source: _campaignSource.current,
     ));
     result.fold(
       (failure) => emit(state.copyWith(

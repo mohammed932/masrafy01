@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "226719496589",
+    "project_id": "masrafy-bcec1",
+    "storage_bucket": "masrafy-bcec1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:226719496589:android:c8f9539892f068250ca5c4",
+        "android_client_info": {
+          "package_name": "com.masrafy.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "226719496589-kersf1g167p94a7col49rh9r16pmfueb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.masrafy.app",
+            "certificate_hash": "3293ba3d238edf9b8f11f82f9f2429cbb88042b2"
+          }
+        },
+        {
+          "client_id": "226719496589-ccqgt9lq59glcbe8ud12uo7rmlqscevk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDs4aoChBhFQqfPVMD6HEJICLGKmzV3cD0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "226719496589-ccqgt9lq59glcbe8ud12uo7rmlqscevk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

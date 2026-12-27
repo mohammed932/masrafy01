@@ -24,6 +24,22 @@
  * One implementation, four callers — matching preview, apply, the admin draft
  * preview, and the customer calculator — which is how FR-025 preview/apply
  * parity holds by construction rather than by a test that has to be remembered.
+ *
+ * ─── A MORTGAGE is the client's calculator (v37.14.0) ─────────────────────
+ *
+ * `masrafy-mortgage-spec.md`, from the app and business owners: on a mortgage program the
+ * money is `mortgage-calculator.ts`, not the identities above —
+ *
+ *   - NO fees are financed: "bank fees and insurance are not included", so the principal is
+ *     the amount asked and the instalment is the annuity on it (fees read as `{}`);
+ *   - the income is the one the applicant gave: the I-Score table does not scale it;
+ *   - the request is NEVER shrunk to fit. The financed share, this instalment's limit and the
+ *     limit on all instalments are checked as stated (1e-9 tolerance), and a program whose
+ *     numbers break one is refused `MORTGAGE_LIMITS_NOT_MET` — hidden from the customer by
+ *     `match-gate.ts` — carrying the spec's "most" as `maxAffordableAmountEGP`.
+ *
+ * The bank's own maximum amount, minimum amount, term range, age at maturity, conditions,
+ * cases and answer effects still apply: the spec does not state them, and they are the bank's.
  */
 
 import { evaluateProgramConditions, conditionGateId } from './program-conditions';
@@ -35,6 +51,7 @@ import type {
   BankProgramSnapshot,
   BindingConstraint,
   CascadeTrace,
+  FeesConfig,
   IncomeResolution,
   QuoteOutcome,
   QuoteUnavailable,
@@ -68,6 +85,7 @@ import {
   applyAnswerEffectsToRate,
 } from './answer-effects';
 import { CAR_AGE_YEARS_FACT_KEY, CAR_MODEL_YEAR_FACT_KEY } from './car-details';
+import { mortgageCalculation } from './mortgage-calculator';
 
 const ROUND_BANKERS = Decimal.ROUND_HALF_EVEN;
 
@@ -77,6 +95,9 @@ const ROUND_BANKERS = Decimal.ROUND_HALF_EVEN;
  * configurations (a fee schedule so steep that shrinking barely moves the EMI).
  */
 const MAX_AFFORDABILITY_PASSES = 8;
+
+/** The empty fee schedule a mortgage is priced on: no fee, no insurance (v37.14.0). */
+const NO_FEES: FeesConfig = { adminFeePercent: '0' };
 
 export interface QuoteInput {
   profile: ApplicantProfile;
@@ -284,6 +305,8 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     parentKeyByValue: groupsFor(raw.program, raw.parentKeyByValue),
   };
   const { profile, program } = input;
+  // The client's mortgage calculator (see the header): no fees, no I-Score, no shrink.
+  const specMortgage = program.productCategory === 'mortgage';
 
   // ── 0. The platform is withholding the calculation ───────────────────────
   //
@@ -739,7 +762,12 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
   // A 100% factor returns the SAME Decimal (`applyIScoreFactor` short-circuits), so a
   // program with no tiers — every program on this database but seventeen — allocates
   // nothing and is arithmetically untouched.
-  const iScore = resolveIScoreFactor(program.iScoreTiers, iScoreOf(profile));
+  // A mortgage reads the income as the applicant gave it (`masrafy-mortgage-spec.md` §4): no
+  // table, so the neutral 100% and nothing frozen.
+  const iScore = resolveIScoreFactor(
+    specMortgage ? undefined : program.iScoreTiers,
+    iScoreOf(profile),
+  );
   const incomeBeforeIScore = recognisedIncomeEGP;
   recognisedIncomeEGP = applyIScoreFactor(recognisedIncomeEGP, iScore.factorPercent);
   if (ceilingAmountEGP !== null) {
@@ -954,7 +982,9 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     ltvByFact.kind === 'percent' ? ltvByFact.value : ltvPercentOf(program.loanLimits);
   const ltvCeilingEGP =
     ltvPercentApplied === null ? null : ltvAmountFor(ltvPercentApplied, assetPriceEGP);
-  if (ltvCeilingEGP !== null && ltvCeilingEGP.lessThan(programMax)) {
+  // A mortgage does not cut the request to the share: the spec CHECKS it (step 6), and a
+  // request above it is refused, not quietly lowered. Still frozen on the offer below.
+  if (!specMortgage && ltvCeilingEGP !== null && ltvCeilingEGP.lessThan(programMax)) {
     programMax = ltvCeilingEGP;
     noteConstraint('ltv_ceiling');
   }
@@ -1039,7 +1069,9 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
   // Price at a given cash amount. Note `effectiveLoanAmountEGP: cash` — the
   // life-insurance base is the pre-fee amount, matching the pre-010 engine.
   const priceAt = (amount: Decimal) => {
-    const fees = calculateFees(program.fees, {
+    // A mortgage includes no bank fee or insurance (`masrafy-mortgage-spec.md` §8): an empty
+    // schedule, so the booked principal is the amount and the rate carries no penalty.
+    const fees = calculateFees(specMortgage ? NO_FEES : program.fees, {
       requestedAmountEGP: amount,
       effectiveLoanAmountEGP: amount,
       annualRatePercent: ratePercent,
@@ -1175,9 +1207,29 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     rateBasis,
     ...capArgs,
   });
-  const maxAffordableAmountEGP = uncappedMax.greaterThan(programMax)
-    ? round2(programMax)
-    : uncappedMax;
+  // A mortgage: the client's calculator, once, on the amount asked (see the header). Its
+  // "most" replaces the headroom above — the same two allowances, under the financed share
+  // rather than beside it — and the bank's own maximum still bounds it.
+  const mortgage = specMortgage
+    ? mortgageCalculation(
+        {
+          unitValueEGP: assetPriceEGP,
+          amountEGP: cash,
+          incomeEGP: recognisedIncomeEGP,
+          existingEGP: obligations,
+          annualRatePercent: priced.fees.effectiveRateAfterPenaltiesPercent,
+          tenorMonths,
+          rateBasis,
+        },
+        { ltvPercent: ltvPercentApplied, installmentCapPercent: installmentCap, dbrCapPercent },
+      )
+    : null;
+  const maxAffordableAmountEGP =
+    mortgage !== null
+      ? round2(Decimal.min(mortgage.mostEGP, programMax))
+      : uncappedMax.greaterThan(programMax)
+        ? round2(programMax)
+        : uncappedMax;
 
   /** Context carried on every "no figures" exit so the program stays listed. */
   const unavailableContext = {
@@ -1197,7 +1249,29 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
   // still land above the cap by the fee-financing delta. Hence the loop.
   const dbrDisabled = (input.skipDbrCheck ?? false) || program.eligibility.skipDbrCheck === true;
 
-  if (!dbr.withinCap && !dbrDisabled) {
+  // A mortgage is checked, never shrunk (v37.14.0). With the debt-burden check off (the
+  // calculator's cost mode prices an amount, not an applicant) only the share is checked.
+  if (mortgage !== null) {
+    const failedLimits = dbrDisabled
+      ? mortgage.failed.filter((limit) => limit === 'financed_share')
+      : mortgage.failed;
+    if (failedLimits.length > 0) {
+      return {
+        ok: false,
+        unavailable: { reason: 'MORTGAGE_LIMITS_NOT_MET', failedLimits, ...unavailableContext },
+      };
+    }
+    // Within the share to the spec's tolerance: priced on min(amount, cap), which is the
+    // amount itself unless it sat a hair above the cap.
+    const financed = round2(mortgage.financedEGP);
+    if (!financed.equals(cash)) {
+      cash = financed;
+      priced = priceAt(cash);
+      dbr = dbrAt(priced.installment);
+    }
+  }
+
+  if (mortgage === null && !dbr.withinCap && !dbrDisabled) {
     const maxAffordableInstallment = maxInstallmentAllowed({
       monthlyIncomeEGP: recognisedIncomeEGP,
       existingMonthlyObligationsEGP: obligations,

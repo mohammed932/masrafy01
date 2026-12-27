@@ -21,6 +21,7 @@ import 'package:app/core/widgets/common/masrafy_empty_state.dart';
 import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/core/widgets/common/masrafy_toast.dart';
 import 'package:app/core/widgets/dialogs/masrafy_documents_required_dialog.dart';
+import 'package:app/core/widgets/input_controls/masrafy_checkbox_tile.dart';
 import 'package:app/core/widgets/shimmers/masrafy_shimmer.dart';
 import 'package:app/core/widgets/shimmers/masrafy_shimmer_box.dart';
 import 'package:app/l10n/generated/app_localizations.dart';

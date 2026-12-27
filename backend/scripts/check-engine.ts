@@ -163,6 +163,8 @@ interface Fixture {
   programType?: 'income_proof' | 'income_surrogate';
   incomeAssumption?: Json;
   ltvPercent?: number;
+  /** Mortgage (v37.14.0): the limit on THIS loan's instalment, % of income. */
+  installmentCap?: number;
   /** Part F: tables merged into the program's own blocks (plans by deposit, car-age rules). */
   extra?: { pricing?: Json; loanLimits?: Json; tenor?: Json };
   /** Part I (v37.1.0): what a car program finances. */
@@ -256,6 +258,7 @@ async function upsertFixture(f: Fixture, bankName: string, bankId: string): Prom
         acceptedTransferTypes: ['payroll', 'salary_transfer_letter'],
         dbrCapPercent: String(f.dbrCap),
         ...(f.dbrBands ? { dbrBands: f.dbrBands } : {}),
+        ...(f.installmentCap !== undefined ? { installmentCapPercent: String(f.installmentCap) } : {}),
       };
     })(),
     incomeAssumption: f.incomeAssumption ?? { strategy: 'declared', ...(f.iScoreTiers ? { iScoreTiers: f.iScoreTiers } : {}) },
@@ -345,6 +348,46 @@ function expectedQuote(
   }
   const cash = maxOffered / fee;
   return { tenor, offered: maxOffered, cash, instalment: room, binding: 'dbr_affordability', dbrCap: cap };
+}
+
+/**
+ * A MORTGAGE, worked out by the client's calculator (v37.14.0): no fees financed, no I-Score,
+ * no shrinking — the amount asked is checked against three limits and the bank is hidden when
+ * one fails, with the most the applicant could borrow at this rate and term.
+ *   most = min(value × ltv, max(0, min(income × instCap, income × dbrCap − debts)) × factor)
+ */
+function expectedMortgage(
+  f: Fixture,
+  a: { income: number; debts: number; request: number; tenor: number; unitValue?: number; age?: number },
+): { tenor: number; offered: number; cash: number; instalment: number; binding: string; dbrCap: number } | { refused: string; failed: string[]; most: number } {
+  const ageCapMonths = a.age !== undefined ? (60 - a.age) * 12 : Infinity;
+  const tenor = Math.min(Math.max(a.tenor, f.minMonths), f.maxMonths, ageCapMonths);
+  const inst = instalmentFor(a.request, f.rate, tenor, f.basis);
+  const factor = a.request / inst; // principal per pound of instalment at this rate and term
+  const roomInst = f.installmentCap !== undefined ? (a.income * f.installmentCap) / 100 : Infinity;
+  const roomAll = (a.income * f.dbrCap) / 100 - a.debts;
+  const cap = f.ltvPercent !== undefined && a.unitValue !== undefined ? (a.unitValue * f.ltvPercent) / 100 : Infinity;
+  const most = Math.min(cap, Math.max(0, Math.min(roomInst, roomAll)) * factor);
+  const failed: string[] = [];
+  if (cap !== Infinity && a.request / a.unitValue! > f.ltvPercent! / 100 + 1e-9) failed.push('financed_share');
+  if (f.installmentCap !== undefined && inst / a.income > f.installmentCap / 100 + 1e-9) failed.push('installment_cap');
+  if ((a.debts + inst) / a.income > f.dbrCap / 100 + 1e-9) failed.push('debt_burden');
+  if (failed.length) return { refused: 'MORTGAGE_LIMITS_NOT_MET', failed, most };
+  return { tenor, offered: a.request, cash: a.request, instalment: inst, binding: 'requested_amount', dbrCap: f.dbrCap };
+}
+
+/** A mortgage offer against the client's calculator: figures to the pound, or hidden with the limits that failed and the most. */
+function compareMortgage(label: string, m: Json | undefined, f: Fixture, exp: ReturnType<typeof expectedMortgage>): void {
+  if (!m) { failures.push(`${label} — missing`); return; }
+  if ('refused' in exp) {
+    expect(label + ' hidden', m['figures'] === null && m['figuresUnavailableReason'] === exp.refused, `expected ${exp.refused}, got ${m['figures'] ? 'figures' : m['figuresUnavailableReason']}`);
+    expect(label + ' failed limits', JSON.stringify(m['failedLimits'] ?? []) === JSON.stringify(exp.failed), `${JSON.stringify(m['failedLimits'])} ≠ ${JSON.stringify(exp.failed)}`);
+    expect(label + ' most', near(+(m['maxAffordableAmountEGP'] ?? NaN), exp.most, 1), `${m['maxAffordableAmountEGP']} ≠ ${exp.most.toFixed(2)}`);
+    return;
+  }
+  compare(label, m, f, exp);
+  const fig = m['figures'] as Json | null;
+  if (fig) expect(label + ' no fees', near(+fig['totalFeesEGP'], 0, 0.005), `fees ${fig['totalFeesEGP']} on a mortgage`);
 }
 
 async function partA(): Promise<void> {
@@ -688,8 +731,9 @@ const NOPAY_NAME_KEY = 'testing_no_payslip';
 const EXTRA_FIXTURES: Fixture[] = [
   // Car: at most 80% of the car's price is financed.
   { code: 'TESTING-CAR', friendly: 'TESTING Car', category: 'car', rate: 18, basis: 'reducing', minMonths: 12, maxMonths: 60, minAmount: 10000, maxAmount: 5000000, dbrCap: 50, ltvPercent: 80, adminFeePct: 1, docs: DOCS },
-  // Mortgage: a 20-year term and a 40% cap — the debt ratio binds.
-  { code: 'TESTING-MORTGAGE', friendly: 'TESTING Mortgage', category: 'mortgage', rate: 15, basis: 'reducing', minMonths: 60, maxMonths: 240, minAmount: 100000, maxAmount: 10000000, dbrCap: 40, adminFeePct: 1, docs: DOCS },
+  // Mortgage: the client's calculator (v37.14.0) — 24.5%, up to 30 years, 80% of the unit's value,
+  // this instalment ≤ 40% of income, all instalments ≤ 50%. The 1% admin fee is NOT financed.
+  { code: 'TESTING-MORTGAGE', friendly: 'TESTING Mortgage', category: 'mortgage', rate: 24.5, basis: 'reducing', minMonths: 60, maxMonths: 360, minAmount: 100000, maxAmount: 10000000, dbrCap: 50, installmentCap: 40, ltvPercent: 80, adminFeePct: 1, docs: DOCS },
   // Business: a 36-month ceiling — the term binds.
   { code: 'TESTING-BUSINESS', friendly: 'TESTING Business', category: 'business', rate: 21, basis: 'reducing', minMonths: 12, maxMonths: 36, minAmount: 50000, maxAmount: 3000000, dbrCap: 50, adminFeePct: 1, docs: DOCS },
   // No payslip: the card-limit product, this bank counting 40% of the limit as income.
@@ -741,9 +785,18 @@ async function partD(): Promise<void> {
   const car = { amount_requested: 900000, monthly_income: 50000, car_price: 1000000, car_down_payment: 100000, car_model_year: 2025, car_category: 'japanese', what_brand_is_the_car: 'toyota', car_fuel_type: 'petrol_diesel' };
   compare('D · car · 80% of the price', await one('car', NAME_KEY, car, 'TESTING-CAR'), fx('TESTING-CAR'),
     expectedQuote(fx('TESTING-CAR'), { income: 50000, debts: 0, request: 900000, tenor: 60, age: 35, carPrice: 1000000 }));
-  // Mortgage: 1,000,000 over 240 months on 30,000 income — 40% leaves 12,000 a month.
-  compare('D · mortgage · debt ratio binds', await one('mortgage', NAME_KEY, { amount_requested: 1000000, monthly_income: 30000, repayment_period_months: 240 }, 'TESTING-MORTGAGE'), fx('TESTING-MORTGAGE'),
-    expectedQuote(fx('TESTING-MORTGAGE'), { income: 30000, debts: 0, request: 1000000, tenor: 240, age: 35 }));
+  // Mortgage: the client's own test cases — a 6,500,000 unit, 20 years, 200,000 income,
+  // 20,000 a month already paid. 5,000,000 → hidden (102,888 is 51.4% of income; 61.4% with the
+  // rest), most 3,887,713; 3,500,000 → offered as asked, 72,022 a month.
+  const mtg = { mortgage_unit_value: 6500000, monthly_income: 200000, repayment_period_months: 240, current_loans: ['personal_loan'], obligation_personal_loan: 20000 };
+  const mtgAt = { income: 200000, debts: 20000, tenor: 240, unitValue: 6500000, age: 35 };
+  compareMortgage('D · mortgage · client case 1 (5,000,000 → over two limits)', await one('mortgage', NAME_KEY, { ...mtg, amount_requested: 5000000 }, 'TESTING-MORTGAGE'), fx('TESTING-MORTGAGE'),
+    expectedMortgage(fx('TESTING-MORTGAGE'), { ...mtgAt, request: 5000000 }));
+  compareMortgage('D · mortgage · client case 2 (3,500,000 → fits)', await one('mortgage', NAME_KEY, { ...mtg, amount_requested: 3500000 }, 'TESTING-MORTGAGE'), fx('TESTING-MORTGAGE'),
+    expectedMortgage(fx('TESTING-MORTGAGE'), { ...mtgAt, request: 3500000 }));
+  // More than 80% of the unit's value: the financed-share limit fails too.
+  compareMortgage('D · mortgage · 5,400,000 of 6,500,000 (83%)', await one('mortgage', NAME_KEY, { ...mtg, amount_requested: 5400000 }, 'TESTING-MORTGAGE'), fx('TESTING-MORTGAGE'),
+    expectedMortgage(fx('TESTING-MORTGAGE'), { ...mtgAt, request: 5400000 }));
   // Business: asks 60 months; the program stops at 36.
   compare('D · business · term ceiling', await one('business', NAME_KEY, { amount_requested: 500000, monthly_income: 40000, repayment_period_months: 60 }, 'TESTING-BUSINESS'), fx('TESTING-BUSINESS'),
     expectedQuote(fx('TESTING-BUSINESS'), { income: 40000, debts: 0, request: 500000, tenor: 60, age: 35 }));
@@ -777,6 +830,16 @@ async function partD(): Promise<void> {
     }
   } finally {
     await upsertFixture(base, bankNameOf(0), bankA['id']);
+  }
+
+  // Client case 3: the same 5,000,000 at 18% → 77,166 a month (38.6%; 48.6% with the rest) — it fits.
+  const mtg18 = { ...fx('TESTING-MORTGAGE'), rate: 18 };
+  try {
+    await upsertFixture(mtg18, bankNameOf(0), bankA['id']);
+    compareMortgage('D · mortgage · client case 3 (5,000,000 at 18% → fits)', await one('mortgage', NAME_KEY, { ...mtg, amount_requested: 5000000 }, 'TESTING-MORTGAGE'), mtg18,
+      expectedMortgage(mtg18, { ...mtgAt, request: 5000000 }));
+  } finally {
+    await upsertFixture(fx('TESTING-MORTGAGE'), bankNameOf(0), bankA['id']);
   }
 }
 

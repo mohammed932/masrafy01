@@ -6,6 +6,9 @@ class SelectOfferState with _$SelectOfferState {
   const factory SelectOfferState({
     @Default(RequestState.initial) RequestState status,
     Failure? error,
+
+    /// The customer ticked the contact consent (v37.14.0). Sending waits on it.
+    @Default(false) bool contactConsent,
   }) = _SelectOfferState;
 
   const SelectOfferState._();

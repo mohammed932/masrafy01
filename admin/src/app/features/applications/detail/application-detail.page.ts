@@ -30,6 +30,7 @@ import { ApplicantQuestionnaireComponent } from './components/applicant-question
 import { ApplicantDocumentsComponent } from './components/applicant-documents.component';
 import { SelectedLoanCardComponent } from './components/selected-loan-card.component';
 import { orderOffers } from './offer-order';
+import { leadSourceLabel } from '../shared/lead-source';
 
 /**
  * Application detail page. A calm, read-only view of one application: header
@@ -116,6 +117,25 @@ import { orderOffers } from './offer-order';
               <dt i18n="@@app.detail.meta.matched">Programs matched</dt>
               <dd>{{ d.eligibleProgramsCount }} / {{ d.programsCheckedCount }}</dd>
             </div>
+            <!-- v37.14.0: the client's lead record — the campaign, and the applicant's consent. -->
+            @if (d.source) {
+              <div class="meta-item">
+                <dt i18n="@@apps.source.lead">Came from</dt>
+                <dd>{{ sourceLabel(d.source) }}</dd>
+              </div>
+            }
+            @if (d.userProceededAt) {
+              <div class="meta-item">
+                <dt i18n="@@app.detail.meta.consent">May contact</dt>
+                @if (d.contactConsentAt) {
+                  <dd i18n="@@app.detail.meta.consent.yes">
+                    Agreed · {{ d.contactConsentAt | date: 'mediumDate' }}
+                  </dd>
+                } @else {
+                  <dd class="muted-dd" i18n="@@app.detail.meta.consent.none">Not recorded</dd>
+                }
+              </div>
+            }
           </dl>
         </header>
 
@@ -339,6 +359,9 @@ import { orderOffers } from './offer-order';
         margin: 0;
         font-variant-numeric: tabular-nums;
       }
+      .meta-item dd.muted-dd {
+        color: var(--color-text-tertiary);
+      }
 
       .offers h2 {
         margin: 0 0 var(--space-3);
@@ -502,6 +525,10 @@ export class ApplicationDetailPage implements OnInit {
   maskedNationalId(d: AdminApplicationDetail): string | null {
     const nid = d.applicantProfile['nationalId'];
     return typeof nid === 'string' && nid.length > 0 ? nid : null;
+  }
+
+  protected sourceLabel(source: string): string {
+    return leadSourceLabel(source);
   }
 
   formatAmount(raw: string | number): string {

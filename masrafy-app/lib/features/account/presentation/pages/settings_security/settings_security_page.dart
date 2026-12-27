@@ -108,10 +108,16 @@ class _SettingsSecurityView extends StatelessWidget {
                                 subtitle: l.settings_notifications_subtitle,
                                 trailing: MasrafySwitch(
                                   value: state.notificationsEnabled,
-                                  onChanged: (v) => cubit.updateField(
-                                    SettingsSecurityField.notifications,
-                                    v,
-                                  ),
+                                  onChanged: (v) async {
+                                    final ok =
+                                        await cubit.setNotificationsEnabled(v);
+                                    if (!ok && context.mounted) {
+                                      MasrafyToast.warning(
+                                        context,
+                                        l.settings_notifications_blocked,
+                                      );
+                                    }
+                                  },
                                 ),
                               ),
                             ],

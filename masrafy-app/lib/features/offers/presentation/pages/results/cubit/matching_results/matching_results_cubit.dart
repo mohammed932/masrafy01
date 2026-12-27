@@ -4,6 +4,7 @@ import 'package:injectable/injectable.dart';
 
 import 'package:app/core/enums/request_state.dart';
 import 'package:app/core/result/failure.dart';
+import 'package:app/core/services/campaign_source_service.dart';
 import 'package:app/features/matching/data/models/request/apply_request.dart';
 import 'package:app/features/matching/domain/entities/apply_result_entity.dart';
 import 'package:app/features/matching/domain/usecases/matching_usecase.dart';
@@ -20,14 +21,19 @@ part 'matching_results_state.dart';
 /// is a loaded-but-empty state, not an error. Orchestration only (Principle XXXI).
 @injectable
 class MatchingResultsCubit extends Cubit<MatchingResultsState> {
-  MatchingResultsCubit(this._matching) : super(const MatchingResultsState());
+  MatchingResultsCubit(this._matching, this._campaignSource)
+      : super(const MatchingResultsState());
 
   final MatchingUseCase _matching;
+  final CampaignSourceService _campaignSource;
 
   Future<void> submit(ApplyRequest request) async {
     emit(state.copyWith(status: RequestState.loading, error: null));
 
-    final result = await _matching.apply(request);
+    // Where the customer came from rides on the request (v37.14.0) — read
+    // here, at send time, so a retry carries the same campaign.
+    final result =
+        await _matching.apply(request.withSource(_campaignSource.current));
     result.fold(
       (err) => emit(state.copyWith(status: RequestState.error, error: err)),
       (entity) {
@@ -54,6 +60,7 @@ class MatchingResultsCubit extends Cubit<MatchingResultsState> {
           applicationId: entity.applicationId,
           matched: entity.matched,
           noMatchFailedChecks: entity.noMatchFailedChecks,
+          mostYouCanBorrowEGP: entity.mostYouCanBorrowEGP,
           error: null,
         ));
       },

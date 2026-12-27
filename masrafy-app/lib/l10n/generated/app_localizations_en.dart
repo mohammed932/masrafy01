@@ -1831,6 +1831,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t find matching programs for your answers right now.';
 
   @override
+  String results_no_fit_most_you_can_borrow(String amount) {
+    return 'No bank fits these numbers. With your income and current installments, the most you can borrow is $amount.';
+  }
+
+  @override
+  String get results_no_fit_installments_take_all =>
+      'No bank fits these numbers: your current installments already take the share of income banks allow.';
+
+  @override
   String offer_partner_bank(String letter) {
     return 'Partner bank $letter';
   }
@@ -2172,6 +2181,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_notifications_subtitle => 'Get Notifications';
 
   @override
+  String get settings_notifications_blocked =>
+      'Notifications are turned off for Masrafy in your phone\'s settings. Turn them on there, then try again.';
+
+  @override
   String get settings_section_languages => 'Languages';
 
   @override
@@ -2380,6 +2393,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get disclaimer_indicative_estimate =>
       'Indicative estimate — not a binding offer. Final figures come from the bank.';
+
+  @override
+  String get disclaimer_mortgage_estimate =>
+      'This is a preliminary estimate, not a bank approval. Bank fees and insurance are not included.';
 
   @override
   String get id_capture_title_front => 'Front side of your ID';
@@ -2622,6 +2639,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This bank does not finance a car of this model year, origin, or at this down payment.';
 
   @override
+  String get results_unavailable_mortgage_limits_not_met =>
+      'Your numbers are outside this bank\'s mortgage limits.';
+
+  @override
   String get results_unavailable_product_retired =>
       'This bank is not offering this program right now.';
 
@@ -2659,6 +2680,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offer_docs_submit => 'Send my application';
+
+  @override
+  String get offer_contact_consent =>
+      'I agree that Masrafy and the banks may contact me about this request.';
 
   @override
   String get offer_docs_pending_hint =>

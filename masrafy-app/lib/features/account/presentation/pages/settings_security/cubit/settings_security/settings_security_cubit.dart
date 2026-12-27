@@ -4,34 +4,42 @@ import 'package:injectable/injectable.dart';
 
 import 'package:app/core/features/biometric/domain/biometric_auth_result.dart';
 import 'package:app/core/features/biometric/domain/biometric_service.dart';
+import 'package:app/core/features/push/push_notification_service.dart';
 
 part 'settings_security_state.dart';
 part 'settings_security_cubit.freezed.dart';
 
-/// Toggle fields on the Settings & Security screen (Principle XXXI / A28).
-enum SettingsSecurityField { notifications }
-
-/// Screen-scoped cubit for Settings & Security. Notifications flips local
-/// state only (UI-only mock, no backend yet). Biometric login is real —
-/// wired to [BiometricService] — and has its own method since turning it on
-/// requires an async device-authenticate step before persisting. Language is
-/// handled app-wide by `LocaleCubit`, not here.
+/// Screen-scoped cubit for Settings & Security. Both switches are real and
+/// async, so each has its own method: biometric login ([BiometricService])
+/// confirms with the device before persisting; notifications
+/// ([PushNotificationService], v37.12.0) asks the OS and registers or removes
+/// this phone on the server. Language is handled app-wide by `LocaleCubit`,
+/// not here.
 @injectable
 class SettingsSecurityCubit extends Cubit<SettingsSecurityState> {
-  SettingsSecurityCubit(this._biometric) : super(const SettingsSecurityState());
+  SettingsSecurityCubit(this._biometric, this._push)
+      : super(const SettingsSecurityState());
 
   final BiometricService _biometric;
+  final PushNotificationService _push;
 
   Future<void> load() async {
-    emit(state.copyWith(biometricEnabled: await _biometric.isEnabled));
+    final biometric = await _biometric.isEnabled;
+    final notifications = await _push.isActive();
+    emit(state.copyWith(
+      biometricEnabled: biometric,
+      notificationsEnabled: notifications,
+    ));
   }
 
-  /// Exhaustive over [SettingsSecurityField]; no `default:`.
-  void updateField(SettingsSecurityField field, Object value) {
-    switch (field) {
-      case SettingsSecurityField.notifications:
-        emit(state.copyWith(notificationsEnabled: value as bool));
-    }
+  /// Returns false when the phone blocks notifications for the app: the
+  /// switch stays off and the page says where to allow them.
+  Future<bool> setNotificationsEnabled(bool enable) async {
+    // Flip at once so the switch answers the finger; settle on the result.
+    emit(state.copyWith(notificationsEnabled: enable));
+    final ok = await _push.setEnabled(enable);
+    emit(state.copyWith(notificationsEnabled: enable && ok));
+    return ok;
   }
 
   Future<void> setBiometricEnabled(bool enable, String confirmReason) async {

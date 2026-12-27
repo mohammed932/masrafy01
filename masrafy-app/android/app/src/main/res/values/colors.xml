@@ -4,4 +4,6 @@
     <!-- The splash navy (MasrafySplashColors.ground): the OS launch screen
          wears it so the hand-off to the app's animated splash is seamless. -->
     <color name="splash_background">#1B2A9C</color>
+    <!-- Push notifications (v37.12.0): tints the small icon in the shade — brand azure. -->
+    <color name="notification_accent">#0869C3</color>
 </resources>

@@ -124,3 +124,26 @@ export function failedMatchRules(
   }
   return failed;
 }
+
+/**
+ * WHAT A CUSTOMER NO BANK FITS IS TOLD (v37.14.0, operator's call 2026-12-27): the client's
+ * mortgage calculator shows "the most you can borrow" beside a result that does not pass, and
+ * a program that does not pass is hidden here. So when nothing is shown, the customer is told
+ * the most any hidden mortgage program would lend them — the spec's `most`, carried on
+ * `MORTGAGE_LIMITS_NOT_MET` as `maxAffordableAmountEGP` — and can ask for that instead.
+ *
+ * `null` when no program was hidden for its mortgage limits. Zero is an answer: the current
+ * installments already take the whole allowance.
+ */
+export function mostYouCanBorrow(
+  refusals: readonly { reason: string; maxAffordableAmountEGP?: Decimal | undefined }[],
+): Decimal | null {
+  let most: Decimal | null = null;
+  for (const refusal of refusals) {
+    if (refusal.reason !== 'MORTGAGE_LIMITS_NOT_MET') continue;
+    const amount = refusal.maxAffordableAmountEGP;
+    if (amount === undefined || !amount.isFinite()) continue;
+    if (most === null || amount.greaterThan(most)) most = amount;
+  }
+  return most;
+}

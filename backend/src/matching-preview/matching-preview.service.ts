@@ -10,7 +10,12 @@ import { matchesRequestedScope } from '@/bank-programs/program-scope';
 import { ProgramNameScopeService } from '@/platform-enumerations/program-name-scope.service';
 import { PlatformEnumerationsRepository } from '@/platform-enumerations/platform-enumerations.repository';
 import { quoteProgram } from '@/matching/pipeline/quote';
-import { failedMatchRules, hidesProgram, resolveGateIncome } from '@/matching/pipeline/match-gate';
+import {
+  failedMatchRules,
+  hidesProgram,
+  mostYouCanBorrow,
+  resolveGateIncome,
+} from '@/matching/pipeline/match-gate';
 import { depositRowsFor, type DepositRow } from './deposit-rows';
 import { carInsuranceDisclosureOf } from '@/matching/pipeline/fees';
 import {
@@ -146,6 +151,10 @@ interface HiddenProgram {
   failedRules?: string[];
   gateReasonCode?: string;
   missingFactKeys?: string[];
+  /** `MORTGAGE_LIMITS_NOT_MET`: which of the client calculator's limits broke (v37.14.0). */
+  failedLimits?: string[];
+  /** `MORTGAGE_LIMITS_NOT_MET`: the most this program would lend (the spec's `most`). */
+  maxAffordableAmountEGP?: string;
 }
 
 interface MoneyInputs {
@@ -459,6 +468,13 @@ export class MatchingPreviewService {
           ...(priced.unavailable.missingFactKeys?.length
             ? { missingFactKeys: [...priced.unavailable.missingFactKeys] }
             : {}),
+          ...(priced.unavailable.failedLimits?.length
+            ? { failedLimits: [...priced.unavailable.failedLimits] }
+            : {}),
+          ...(priced.unavailable.reason === 'MORTGAGE_LIMITS_NOT_MET' &&
+          priced.unavailable.maxAffordableAmountEGP
+            ? { maxAffordableAmountEGP: priced.unavailable.maxAffordableAmountEGP.toFixed(2) }
+            : {}),
         });
         continue;
       }
@@ -537,10 +553,25 @@ export class MatchingPreviewService {
         a.programCode.localeCompare(b.programCode),
     );
 
+    // No bank shown: the most a hidden mortgage program would lend (`mostYouCanBorrow`, the
+    // same function apply tells the customer with). Absent whenever something is shown.
+    const most =
+      matches.length === 0
+        ? mostYouCanBorrow(
+            hidden.map((h) => ({
+              reason: h.reason,
+              ...(h.maxAffordableAmountEGP !== undefined
+                ? { maxAffordableAmountEGP: new Decimal(h.maxAffordableAmountEGP) }
+                : {}),
+            })),
+          )
+        : null;
+
     return {
       category,
       matches: [...ranked, ...unquoted],
       suggestions: [],
+      ...(most !== null ? { mostYouCanBorrowEGP: most.toFixed(2) } : {}),
       ...(includeHidden ? { hidden } : {}),
     };
   }

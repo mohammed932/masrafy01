@@ -39,6 +39,7 @@ import {
   addableQuestions,
   additionsToSave,
   lockMapFor,
+  lockReadersFor,
   type AskableQuestion,
   type ServedCount,
   type ServedPage,
@@ -360,6 +361,7 @@ import { AddableQuestionsComponent, type AddableRow } from './addable-questions.
                           [pages]="sv.pages ?? []"
                           [isAr]="isAr"
                           [states]="rowStates()"
+                          [readers]="rowReaders()"
                           [editable]="editable()"
                           [busy]="busyCodes()"
                           [filter]="ordering() ? 'all' : rowFilter()"
@@ -1170,6 +1172,9 @@ export class ProgramNameDetailPage implements OnInit {
     }
     return out;
   });
+
+  /** The bank programs behind each "A bank here needs it" row, in the loan type on screen. */
+  protected readonly rowReaders = computed(() => lockReadersFor(this.locks(), this.askCategory()));
 
   private readonly fixedCountHere = computed(
     () => [...this.rowStates().values()].filter((s) => s === 'fixed').length,

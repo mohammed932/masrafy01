@@ -1327,8 +1327,14 @@ textarea.ant-input {
     background: var(--bg-subtle) !important;
     border-color: var(--border-default) !important;
   }
-  .ant-modal-title {
+  .ant-modal-title,
+  .ant-modal-confirm-title {
     color: var(--text-primary) !important;
+  }
+  // `modal.info` / `modal.confirm`: their own title and body, and the close X.
+  .ant-modal-confirm-content,
+  .ant-modal-close {
+    color: var(--text-secondary) !important;
   }
   .ant-table-thead > tr > th {
     background: var(--bg-subtle) !important;

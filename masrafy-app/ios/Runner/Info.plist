@@ -29,14 +29,14 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.541863670328-8714inlo0u8obu8ef121c8da9bt8m1r4</string>
+				<string>com.googleusercontent.apps.226719496589-e2nn2m607i3c2tcprm49g4q5un0fuk0f</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>GIDClientID</key>
-	<string>541863670328-8714inlo0u8obu8ef121c8da9bt8m1r4.apps.googleusercontent.com</string>
+	<string>226719496589-e2nn2m607i3c2tcprm49g4q5un0fuk0f.apps.googleusercontent.com</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
@@ -66,6 +66,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

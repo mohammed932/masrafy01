@@ -7,10 +7,19 @@
  *
  * Constitution Principle III: validation errors map to typed codes.
  */
-import { IsString, Length } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
 
 export class SelectOfferDto {
   @IsString()
   @Length(1, 30)
   bankOfferId!: string;
+
+  /**
+   * v37.14.0 — the customer ticked "I agree that Masrafy and the banks may contact me"
+   * (`masrafy-mortgage-spec.md` §6). The app requires the tick before it sends; optional here
+   * so an older build still proceeds, recorded as no consent (`contactConsentAt` NULL).
+   */
+  @IsOptional()
+  @IsBoolean()
+  contactConsent?: boolean;
 }

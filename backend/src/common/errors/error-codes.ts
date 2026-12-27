@@ -1107,6 +1107,13 @@ export const ERROR_CODES = {
    */
   VEHICLE_NOT_ELIGIBLE: 'VEHICLE_NOT_ELIGIBLE',
   /**
+   * v37.14.0 — a MORTGAGE whose numbers break one of the client calculator's three limits:
+   * more than the financed share of the unit's value, this instalment above its limit, or all
+   * instalments above theirs (`masrafy-mortgage-spec.md` §4). A verdict: the program is hidden
+   * from the customer and listed for the admin with the limits that broke.
+   */
+  MORTGAGE_LIMITS_NOT_MET: 'MORTGAGE_LIMITS_NOT_MET',
+  /**
    * A COLLATERAL product's own condition refused this applicant — the share paid is short,
    * the ownership contract is outside the bank's window, the strongest unit was not
    * confirmed. The program stays LISTED and stays RANKED; only the figures are withheld.
@@ -1408,6 +1415,7 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   FACT_GRID_INVALID: 422,
   NO_RATE_FOR_ANSWER: 200,
   VEHICLE_NOT_ELIGIBLE: 200,
+  MORTGAGE_LIMITS_NOT_MET: 200,
   PRODUCT_RULE_GATE_FAILED: 200,
   GATE_DOWN_PAYMENT_BELOW_MIN: 200,
   GATE_UNIT_PRICE_BELOW_MIN: 200,

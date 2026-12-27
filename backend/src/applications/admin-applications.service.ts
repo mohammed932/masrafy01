@@ -11,6 +11,7 @@ import { AuditEventRepository } from '../audit/audit-event.repository';
 import { AuditEventType } from '../common/audit/audit-event-types';
 import { NotFoundException } from '../common/errors/domain.exceptions';
 import { ApplicationRepository } from './application.repository';
+import { PushService } from '@/push/push.service';
 import { LeadStatus } from './dto/enums';
 import {
   QuestionnaireService,
@@ -29,6 +30,7 @@ export class AdminApplicationsService {
     private readonly repo: ApplicationRepository,
     private readonly audit: AuditEventRepository,
     private readonly questionnaire: QuestionnaireService,
+    private readonly push: PushService,
   ) {}
 
   /**
@@ -83,5 +85,9 @@ export class AdminApplicationsService {
         tx,
       );
     });
+
+    // v37.12.0 — after the commit, never inside it: the customer is told only about a change
+    // that stuck, and a slow or failing push never holds or fails the admin's write.
+    this.push.notifyApplicationStatus(current.customerId, id, leadStatus);
   }
 }

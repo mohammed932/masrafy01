@@ -40,6 +40,7 @@ import { MockSmsGateway } from './sms/mock-sms-gateway.service';
 // module. S3StorageClient only depends on the global ConfigService.
 import { S3StorageClient } from '@/documents/s3-storage.client';
 import { PlatformEnumerationsModule } from '@/platform-enumerations/platform-enumerations.module';
+import { PushModule } from '@/push/push.module';
 
 /**
  * Customer-facing mobile auth (Constitution v3.0.0 / Principle XIII).
@@ -56,6 +57,8 @@ import { PlatformEnumerationsModule } from '@/platform-enumerations/platform-enu
     AuthModule,
     InfraModule,
     PassportModule,
+    // v37.12.0 — sign-out removes this install's push token.
+    PushModule,
     // Governorate keys on a profile update are validated against the registry.
     // forwardRef: platform-enumerations imports this module for CustomerJwtGuard.
     forwardRef(() => PlatformEnumerationsModule),

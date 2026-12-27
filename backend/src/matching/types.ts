@@ -26,6 +26,7 @@ import type { MaxLoanByFactConfig } from './pipeline/max-loan-by-fact';
 import type { FactGridConfig } from './pipeline/fact-grid';
 import type { MaxLoanAdjustment } from './pipeline/max-loan-adjustments';
 import type { RateBasis } from './pipeline/rate-basis';
+import type { MortgageLimit } from './pipeline/mortgage-calculator';
 import type { AdditionalIncomeConfig } from './pipeline/additional-income';
 import type { IScoreTiers, IScoreTiersSource } from './pipeline/iscore';
 import type { AnswerEffect } from './pipeline/answer-effects';
@@ -1308,6 +1309,16 @@ export const FIGURES_UNAVAILABLE_REASONS = [
    * bigger deposit.
    */
   'VEHICLE_NOT_ELIGIBLE',
+  /**
+   * v37.14.0 — a MORTGAGE whose numbers break one of the client calculator's three limits
+   * (`masrafy-mortgage-spec.md` §4): more than the financed share of the unit's value, this
+   * instalment above its limit, or all instalments above theirs. `failedLimits` says which.
+   *
+   * A verdict, so `match-gate.ts` hides the program. The request is NEVER shrunk to fit (the
+   * spec's pass/fail, operator's call 2026-12-27); `maxAffordableAmountEGP` carries the spec's
+   * "most", which the customer is told when no bank fits.
+   */
+  'MORTGAGE_LIMITS_NOT_MET',
 ] as const;
 
 export type FiguresUnavailableReason = (typeof FIGURES_UNAVAILABLE_REASONS)[number];
@@ -1468,6 +1479,8 @@ export interface QuoteUnavailable {
    * is missing", which is the whole point of decision 3.
    */
   missingFactKeys?: string[];
+  /** Populated when `reason` is `MORTGAGE_LIMITS_NOT_MET`: which of the three limits broke. */
+  failedLimits?: MortgageLimit[];
 }
 
 export type QuoteOutcome =
@@ -1491,4 +1504,4 @@ export type ApplicationPriority = (typeof APPLICATION_PRIORITIES)[number];
  * priced this offer — and that is a fact about the code, so it lives in code. Bump it on
  * any change to the quote pipeline. Max 32 chars (`engineVersion` is VarChar(32)).
  */
-export const MATCHING_ENGINE_VERSION = '2.3.0';
+export const MATCHING_ENGINE_VERSION = '2.4.0';

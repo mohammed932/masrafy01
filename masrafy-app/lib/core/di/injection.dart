@@ -10,6 +10,10 @@ import '../environments/base_environment.dart';
 import '../environments/dev_environment.dart';
 import '../features/biometric/data/biometric_storage.dart';
 import '../features/customer_photo/customer_photo_store.dart';
+import '../features/push/data/datasources/push_remote_datasource.dart';
+import '../features/push/data/repositories/push_repository_impl.dart';
+import '../features/push/domain/repositories/push_repository.dart';
+import '../features/push/push_notification_service.dart';
 import '../features/platform_enumerations/data/datasources/platform_enumerations_remote_datasource.dart';
 import '../features/platform_enumerations/data/repositories/platform_enumerations_repository_impl.dart';
 import '../features/platform_enumerations/domain/repositories/platform_enumerations_repository.dart';
@@ -21,6 +25,7 @@ import '../network/app_network.dart';
 import '../network/dio_factory.dart';
 import '../network/network_interface.dart';
 import '../router/router.dart';
+import '../services/campaign_source_service.dart';
 import '../services/google_signin_service.dart';
 import '../storage/customer_session_storage.dart';
 import '../theme/theme_bloc/theme_bloc.dart';
@@ -172,6 +177,26 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
     () => LocaleCubit(getIt<SharedPrefsService>()),
   );
 
+  // -- Campaign source (v37.14.0) — the `utm_source` of the link that opened
+  // the app, kept across launches and sent on apply + business-lead requests.
+  getIt.registerLazySingleton<CampaignSourceService>(
+    () => CampaignSourceService(getIt<SharedPrefsService>()),
+  );
+
+  // -- Push notifications (v37.12.0) — one app-wide owner of the token ----
+  getIt.registerLazySingleton(() => PushRemoteDataSource(getIt<BaseNetwork>()));
+  getIt.registerLazySingleton<PushRepository>(
+    () => PushRepositoryImpl(getIt<PushRemoteDataSource>()),
+  );
+  getIt.registerLazySingleton<PushNotificationService>(
+    () => PushNotificationService(
+      getIt<PushRepository>(),
+      getIt<SharedPrefsService>(),
+      getIt<AppRouter>(),
+      getIt<LocaleCubit>(),
+    ),
+  );
+
   // -- Features (bottom-up: datasource → repo → usecase → cubit) ---------
   // auth
   getIt.registerLazySingleton(
@@ -181,7 +206,11 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
     () => AuthRepositoryImpl(getIt<AuthRemoteDataSource>()),
   );
   getIt.registerLazySingleton(
-    () => AuthUseCase(getIt<AuthRepository>(), getIt<CustomerSessionStorage>()),
+    () => AuthUseCase(
+      getIt<AuthRepository>(),
+      getIt<CustomerSessionStorage>(),
+      getIt<PushNotificationService>(),
+    ),
   );
   getIt.registerLazySingleton<GoogleSignInService>(
     () => GoogleSignInService(
@@ -266,7 +295,12 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
   getIt.registerLazySingleton(
     () => BusinessLeadUseCase(getIt<BusinessLeadRepository>()),
   );
-  getIt.registerFactory(() => BusinessLeadCubit(getIt<BusinessLeadUseCase>()));
+  getIt.registerFactory(
+    () => BusinessLeadCubit(
+      getIt<BusinessLeadUseCase>(),
+      getIt<CampaignSourceService>(),
+    ),
+  );
 
   // questionnaire — personal + mortgage + car are backend-driven via the generic
   // dynamic renderer (QuestionnaireCubit fetches the published snapshot);
@@ -366,7 +400,12 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
   getIt.registerLazySingleton(
     () => MatchingUseCase(getIt<MatchingRepository>()),
   );
-  getIt.registerFactory(() => MatchingResultsCubit(getIt<MatchingUseCase>()));
+  getIt.registerFactory(
+    () => MatchingResultsCubit(
+      getIt<MatchingUseCase>(),
+      getIt<CampaignSourceService>(),
+    ),
+  );
   getIt.registerFactory(() => SelectOfferCubit(getIt<MatchingUseCase>()));
   // The bank's documents for a chosen offer, uploaded against the application
   // before select-offer sends it; labels from the required-document registry.
@@ -384,5 +423,10 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
 
   // account — settings & security (UI-only mock; toggles flip local state).
   // Screen-scoped (Principle XXXI).
-  getIt.registerFactory(() => SettingsSecurityCubit(getIt<BiometricService>()));
+  getIt.registerFactory(
+    () => SettingsSecurityCubit(
+      getIt<BiometricService>(),
+      getIt<PushNotificationService>(),
+    ),
+  );
 }

@@ -8,7 +8,7 @@
  *   5. Project to the spec response envelope (PII masked for admin reads).
  */
 
-import { hidesProgram } from '@/matching/pipeline/match-gate';
+import { hidesProgram, mostYouCanBorrow } from '@/matching/pipeline/match-gate';
 import { Injectable } from '@nestjs/common';
 // Constitution Principle X (Repository Pattern Mandatory): this service no
 // longer imports the `Prisma` namespace at runtime. Isolation-level options
@@ -180,6 +180,8 @@ export class ApplicationsService {
     bankOfferId: string;
     customerId: string;
     sourceIp: string | null;
+    /** v37.14.0 — the customer ticked the contact consent (`SelectOfferDto.contactConsent`). */
+    contactConsent?: boolean;
   }): Promise<{
     applicationId: string;
     bankOfferId: string;
@@ -230,6 +232,8 @@ export class ApplicationsService {
             applicationId: app.id,
             bankOfferId: offer.id,
             proceededAt,
+            // Stamped at the moment it was given, with the send it was given for.
+            contactConsentAt: input.contactConsent === true ? proceededAt : null,
           },
           tx,
         );
@@ -247,6 +251,7 @@ export class ApplicationsService {
               applicationId: app.id,
               bankOfferId: offer.id,
               userProceededAt: proceededAt.toISOString(),
+              contactConsent: input.contactConsent === true,
             },
           },
           tx,
@@ -513,7 +518,21 @@ export class ApplicationsService {
         .map((r) => ({
           programCode: r.programCode,
           ...(r.unavailable ? { reason: r.unavailable.reason } : { failedChecks: r.failedChecks }),
+          // v37.14.0 — which of the client mortgage calculator's limits broke.
+          ...(r.unavailable?.failedLimits?.length
+            ? { failedLimits: [...r.unavailable.failedLimits] }
+            : {}),
         })) as unknown as JsonValueInput,
+      // v37.14.0 — no bank fits: the most a hidden mortgage program would lend this customer
+      // (`mostYouCanBorrow`, the function preview tells them with). Persisted, like the list
+      // above, so an idempotent replay answers the same figure.
+      ...(() => {
+        if (result.offers.length > 0) return {};
+        const most = mostYouCanBorrow(
+          result.results.flatMap((r) => (r.unavailable ? [r.unavailable] : [])),
+        );
+        return most === null ? {} : { mostYouCanBorrowEGP: most.toFixed(2) };
+      })(),
     };
 
     const noMatchJson: JsonValueInput | undefined =
@@ -559,6 +578,8 @@ export class ApplicationsService {
         // income bases — never "unknown".
         programNameKey: dto.programNameKey ?? null,
         programType: dto.programType ?? null,
+        // v37.14.0 — the campaign the customer came from (lowercased; absent = older build).
+        source: dto.source?.toLowerCase() ?? null,
         questionnaireVersionId,
         applicantProfile: this.profileToJson(profile),
         summary: summaryJson,
@@ -641,6 +662,12 @@ export class ApplicationsService {
     return Array.isArray(list) ? (list as UnavailableProgramDto[]) : [];
   }
 
+  /** The persisted "most you can borrow" (v37.14.0), or nothing — older rows carry none. */
+  private readMostYouCanBorrow(summary: unknown): { mostYouCanBorrowEGP?: string } {
+    const most = (summary as { mostYouCanBorrowEGP?: unknown } | null)?.mostYouCanBorrowEGP;
+    return typeof most === 'string' ? { mostYouCanBorrowEGP: most } : {};
+  }
+
   private toResponse(
     applicationId: string,
     // Only bankOffers + scalar fields are read here, so type against the
@@ -693,6 +720,7 @@ export class ApplicationsService {
         details: noMatch.details ?? [],
         suggestions: noMatch.suggestions ?? [],
         unavailablePrograms: this.readUnavailablePrograms(row.summary),
+        ...this.readMostYouCanBorrow(row.summary),
       },
     };
   }

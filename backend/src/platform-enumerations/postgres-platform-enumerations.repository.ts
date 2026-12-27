@@ -47,7 +47,7 @@ import {
 import { isReservedFactKey } from '@/matching/pipeline/fact-question-eligibility';
 import { BANK_AXES, bankAxisByFactKey } from '@/matching/pipeline/bank-relationship';
 import { CAR_MODEL_YEAR_FACT_KEY } from '@/matching/pipeline/car-details';
-import type { NarrowingScope, QuestionLockScope } from '@/questionnaire/validation/question-scope';
+import type { NarrowingScope } from '@/questionnaire/validation/question-scope';
 import { enabledWhenGate } from '@/questionnaire/validation/question-visibility';
 import { PrismaService } from '@/infra/prisma/prisma.service';
 import {
@@ -69,6 +69,9 @@ import {
   type SurrogateFactBinding,
   type EnumerationTypeDefinition,
   type EnumerationTypeDefinitions,
+  type QuestionLockScopeWithReaders,
+  type QuestionReadPart,
+  type QuestionReader,
 } from './platform-enumerations.repository';
 import type { EnumerationTypeDef } from '@prisma/client';
 import { asTenorDefaults, statesOwnTenor } from '@/matching/pipeline/tenor-inherit';
@@ -1074,6 +1077,21 @@ export class PostgresPlatformEnumerationsRepository
     programNameKey: string,
     category: LoanCategory,
   ): Promise<NarrowingScope | null> {
+    return (await this.narrowingScopeAndReaders(programNameKey, category))?.scope ?? null;
+  }
+
+  /**
+   * `narrowingScopeFor`, and beside it which programme reads each question and through which
+   * part (`QuestionReader`) — the one loop, so the admin's "why can't I remove this?" can never
+   * name a reader the narrowing does not count, nor miss one it does (v37.13.0).
+   */
+  private async narrowingScopeAndReaders(
+    programNameKey: string,
+    category: LoanCategory,
+  ): Promise<{
+    scope: NarrowingScope;
+    readers: ReadonlyMap<string, readonly QuestionReader[]>;
+  } | null> {
     const [nameRow, factRows, allPrograms, addedRows, orderRows] = await Promise.all([
       this.prisma.platformEnumeration.findUnique({
         where: { idx_platform_enumeration_type_key: { type: 'program_name', key: programNameKey } },
@@ -1101,6 +1119,11 @@ export class PostgresPlatformEnumerationsRepository
         // `plansSource` rides with them: the grids a programme reads may be the PRODUCT's, and
         // which copy applies is the only thing that column says.
         select: {
+          programCode: true,
+          friendlyName: true,
+          friendlyNameAr: true,
+          bankName: true,
+          bank: { select: { nameEnglish: true, nameArabic: true } },
           programType: true,
           productCategory: true,
           incomeAssumption: true,
@@ -1181,13 +1204,29 @@ export class PostgresPlatformEnumerationsRepository
     // Facts read by a refusal that an unanswered question skips (see `mustAnswerQuestionCodes`).
     const mustAnswer = new Set<string>();
     const platformTiers = await this.platformIScoreTiers();
+    // Per programme, fact key → the parts that read it: the admin's explanation, never a gate.
+    const readsByProgram: {
+      program: (typeof programs)[number];
+      parts: Map<string, Set<QuestionReadPart>>;
+    }[] = [];
     for (const program of programs) {
       const reads = new Set<string>();
+      const parts = new Map<string, Set<QuestionReadPart>>();
+      readsByProgram.push({ program, parts });
+      const note = (key: string, part: QuestionReadPart): void => {
+        const held = parts.get(key);
+        if (held === undefined) parts.set(key, new Set([part]));
+        else held.add(part);
+      };
+      const read = (key: string, part: QuestionReadPart): void => {
+        reads.add(key);
+        note(key, part);
+      };
       const effective = effectiveIncomeRule(
         (program.incomeAssumption ?? {}) as unknown as IncomeAssumptionConfig,
         catalogRule,
       );
-      for (const key of factsReadByIncomeRule(effective)) reads.add(key);
+      for (const key of factsReadByIncomeRule(effective)) read(key, 'income');
       // THE GRID SURFACES, RESOLVED FIRST. They used to be read straight off the stored row on
       // the grounds that "a grid is the BANK's own table and is never inherited from the
       // catalog" — true until plan defaults existed, and false the moment they did. A
@@ -1204,29 +1243,32 @@ export class PostgresPlatformEnumerationsRepository
         src,
         plans,
       );
-      for (const key of factsReadByLoanLimits(loanLimits, program.productCategory)) reads.add(key);
+      for (const key of factsReadByLoanLimits(loanLimits, program.productCategory)) {
+        read(key, 'limits');
+      }
       const pricing = effectivePlanPricing(
         (program.pricing ?? {}) as unknown as PricingConfig,
         src,
         plans,
       );
-      for (const key of factsReadByPricing(pricing)) reads.add(key);
+      for (const key of factsReadByPricing(pricing)) read(key, 'pricing');
       const tenor = effectivePlanTenor((program.tenor ?? {}) as unknown as TenorConfig, src, plans);
-      for (const key of factsReadByTenor(tenor)) reads.add(key);
+      for (const key of factsReadByTenor(tenor)) read(key, 'tenor');
       if (
         tenor.maxVehicleAgeYearsByFact !== undefined ||
         tenor.maxCarAgeAtEndYearsByFact !== undefined
       ) {
         mustAnswer.add(CAR_MODEL_YEAR_FACT_KEY);
+        note(CAR_MODEL_YEAR_FACT_KEY, 'tenor');
       }
       const fees = effectivePlanFees((program.fees ?? {}) as unknown as FeesConfig, src, plans);
-      for (const key of factsReadByFees(fees)) reads.add(key);
+      for (const key of factsReadByFees(fees)) read(key, 'fees');
       // Feature 013 — the program's own eligibility conditions read these answers.
       for (const key of factsReadByConditions(asProgramConditions(program.conditions))) {
-        reads.add(key);
+        read(key, 'conditions');
       }
       // v36.4.0 — the program's cases read these answers (asked, never required).
-      for (const key of factsReadByCases(asProgramCases(program.cases))) reads.add(key);
+      for (const key of factsReadByCases(asProgramCases(program.cases))) read(key, 'cases');
       // Feature 012 (audit gap G4) — a table the bank set to REFUSE on no match refuses an
       // applicant who left its question blank: `fact_not_answered` is a miss, and the miss is
       // the refusal. So the question is required wherever this programme is quoted, whatever
@@ -1242,7 +1284,10 @@ export class PostgresPlatformEnumerationsRepository
         conditions: program.conditions,
         productCategory: program.productCategory,
       })) {
-        if (bankAxisByFactKey(key) === undefined) mustAnswer.add(key);
+        if (bankAxisByFactKey(key) === undefined) {
+          mustAnswer.add(key);
+          note(key, 'refusal');
+        }
       }
       // THE I-SCORE TABLE is a reader too (v30.4.0): the factor it picks scales the income
       // before the debt-burden cap. Resolved exactly as the snapshot mapper resolves it — the
@@ -1257,7 +1302,7 @@ export class PostgresPlatformEnumerationsRepository
       if (
         (iScoreTiers?.tiers.bands ?? []).some((band) => !new Decimal(band.incomeEGP).equals(100))
       ) {
-        reads.add(I_SCORE_FACT_KEY);
+        read(I_SCORE_FACT_KEY, 'iscore');
       }
       for (const key of reads) needed.add(key);
     }
@@ -1330,40 +1375,80 @@ export class PostgresPlatformEnumerationsRepository
       programs.some((p) => p.programType === 'income_surrogate') ||
       (programs.length === 0 && productKey !== null);
 
+    // Fact key → question code, resolved exactly as the two loops above resolve it.
+    const codeByFactKey = new Map<string, string>();
+    for (const fact of factRows) {
+      const code = fact.boundQuestion?.code ?? bankAxisByFactKey(fact.key)?.questionCode;
+      if (code !== undefined) codeByFactKey.set(fact.key, code);
+    }
+    const readers = new Map<string, QuestionReader[]>();
+    for (const { program, parts } of readsByProgram) {
+      const byCode = new Map<string, Set<QuestionReadPart>>();
+      for (const [key, keyParts] of parts) {
+        const code = codeByFactKey.get(key) ?? bankAxisByFactKey(key)?.questionCode;
+        if (code === undefined) continue;
+        const held = byCode.get(code) ?? new Set<QuestionReadPart>();
+        for (const part of keyParts) held.add(part);
+        byCode.set(code, held);
+      }
+      for (const [code, codeParts] of byCode) {
+        const list = readers.get(code) ?? [];
+        list.push({
+          programCode: program.programCode,
+          programNameEn: program.friendlyName,
+          programNameAr: program.friendlyNameAr,
+          bankNameEn: program.bank?.nameEnglish ?? program.bankName,
+          bankNameAr: program.bank?.nameArabic ?? null,
+          parts: [...codeParts],
+        });
+        readers.set(code, list);
+      }
+    }
+    for (const list of readers.values()) {
+      list.sort((a, b) => a.programCode.localeCompare(b.programCode));
+    }
+
     return {
-      programNameKey,
-      factBoundQuestionCodes,
-      platformQuestionCodes,
-      neededQuestionCodes,
-      programReadQuestionCodes: [...new Set(programReadQuestionCodes)].sort(),
-      productOnly,
-      incomeProof,
-      incomeSurrogate,
-      mustAnswerQuestionCodes,
-      programCount: programs.length,
-      addedQuestionCodes: addedRows.map((row) => row.question.code),
-      orderedQuestionCodes: orderRows.map((row) => row.question.code),
+      scope: {
+        programNameKey,
+        factBoundQuestionCodes,
+        platformQuestionCodes,
+        neededQuestionCodes,
+        programReadQuestionCodes: [...new Set(programReadQuestionCodes)].sort(),
+        productOnly,
+        incomeProof,
+        incomeSurrogate,
+        mustAnswerQuestionCodes,
+        programCount: programs.length,
+        addedQuestionCodes: addedRows.map((row) => row.question.code),
+        orderedQuestionCodes: orderRows.map((row) => row.question.code),
+      },
+      readers,
     };
   }
 
   async questionLockScopeFor(
     programNameKey: string | null,
     category: LoanCategory,
-  ): Promise<QuestionLockScope> {
-    const scope =
-      programNameKey === null ? null : await this.narrowingScopeFor(programNameKey, category);
-    if (scope !== null) {
+  ): Promise<QuestionLockScopeWithReaders> {
+    const resolved =
+      programNameKey === null
+        ? null
+        : await this.narrowingScopeAndReaders(programNameKey, category);
+    if (resolved !== null) {
+      const { scope, readers } = resolved;
       return {
         neededQuestionCodes: scope.neededQuestionCodes,
         mustAnswerQuestionCodes: scope.mustAnswerQuestionCodes ?? [],
         incomeProof: scope.incomeProof === true,
         incomeSurrogate: scope.incomeSurrogate === true,
+        readers,
       };
     }
     // No name yet (the create flow): a name created from the admin is payslip-only (v30.8.0),
     // so the fixed question set's income-proof and every-program parts already bind it, and
     // nothing else does — not the surrogate-only part.
-    return { incomeProof: true, incomeSurrogate: false };
+    return { incomeProof: true, incomeSurrogate: false, readers: new Map() };
   }
 
   async platformQuestionCodes(): Promise<readonly string[]> {

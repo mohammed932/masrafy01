@@ -298,6 +298,49 @@ export interface ServerLock {
    * Absent = every loan type.
    */
   readonly categories?: readonly LoanCategory[];
+  /**
+   * `program` locks: the bank programs behind the lock, each in the loan type it is filed in —
+   * what the program page shows when the admin asks to remove the question (v37.13.0). Absent on
+   * an older server; empty when only the linked no-payslip product asks it.
+   */
+  readonly readers?: readonly ServerLockReader[];
+}
+
+/** Which part of a bank program reads an answer. */
+export type QuestionReadPart =
+  | 'income'
+  | 'limits'
+  | 'pricing'
+  | 'tenor'
+  | 'fees'
+  | 'conditions'
+  | 'cases'
+  | 'iscore'
+  | 'refusal';
+
+/** One bank program that reads a question, and where. */
+export interface ServerLockReader {
+  readonly category: LoanCategory;
+  readonly programCode: string;
+  readonly programNameEn: string;
+  readonly programNameAr: string | null;
+  readonly bankNameEn: string;
+  readonly bankNameAr: string | null;
+  readonly parts: readonly QuestionReadPart[];
+}
+
+/** The bank programs reading each `program`-locked question in one loan type, by code. */
+export function lockReadersFor(
+  locks: readonly ServerLock[],
+  category: LoanCategory,
+): ReadonlyMap<string, readonly ServerLockReader[]> {
+  const out = new Map<string, ServerLockReader[]>();
+  for (const lock of locks) {
+    if (lock.reason !== 'program' || lock.readers === undefined) continue;
+    const here = lock.readers.filter((r) => r.category === category);
+    out.set(lock.code, [...(out.get(lock.code) ?? []), ...here]);
+  }
+  return out;
 }
 
 /**

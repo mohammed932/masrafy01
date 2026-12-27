@@ -16,6 +16,10 @@ pnpm-debug.log*
 !.env.prod.example
 !.env.proxy.example
 
+# Service-account keys (Firebase push, v37.12.0) — never committed
+backend/secrets/
+*firebase-adminsdk*.json
+
 # Test / Coverage
 coverage/
 .nyc_output/

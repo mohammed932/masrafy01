@@ -239,6 +239,7 @@
   "PRODUCT_ASK_READ_BY_OWN_RULE": "This product’s own calculation still reads that answer. Take it out of the calculation first, then stop reading the question.",
   "NO_RATE_FOR_ANSWER": "This bank states no rate for that combination of down payment, term and insurance, so no figures can be shown.",
   "VEHICLE_NOT_ELIGIBLE": "This bank does not finance a car of that model year, origin, or at that down payment.",
+  "MORTGAGE_LIMITS_NOT_MET": "These numbers are outside this bank's mortgage limits: the share of the unit's value it finances, this installment's limit, or the limit on all installments.",
   "FACT_GRID_INVALID": "This program’s rate grid cannot be saved as it stands — check that every axis names a question the applicant is asked, that each cell fills one box per axis, and that every figure is set.",
   "METHOD_TEMPLATE_NOT_FOUND": "That ready method doesn't exist any more. It may have been deleted.",
   "METHOD_TEMPLATE_NAME_TAKEN": "Another ready method already has that name. Pick a different name.",

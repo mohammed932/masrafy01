@@ -19,6 +19,7 @@ class ApplyResultModel {
     this.summary,
     this.noMatchPrimaryReason,
     this.noMatchFailedChecks = const [],
+    this.mostYouCanBorrowEGP,
   });
 
   final bool matched;
@@ -34,6 +35,11 @@ class ApplyResultModel {
 
   /// `meta.details[].failedChecks`, flattened — one code per program.
   final List<String> noMatchFailedChecks;
+
+  /// v37.14.0 — `meta.mostYouCanBorrowEGP` on a no-match: the most a mortgage
+  /// bank hidden for its limits would lend these numbers. Absent unless one was
+  /// hidden for them; `0` when the current installments already take it all.
+  final double? mostYouCanBorrowEGP;
 
   factory ApplyResultModel.fromJson(Map<String, dynamic> json) {
     final success = json['success'] == true;
@@ -75,6 +81,10 @@ class ApplyResultModel {
           .map(UnavailableProgramModel.fromJson)
           .toList(),
       noMatchPrimaryReason: meta['primaryReason'] as String?,
+      // A decimal STRING on the wire (Principle I / A3), parsed for display.
+      mostYouCanBorrowEGP: meta['mostYouCanBorrowEGP'] is String
+          ? double.tryParse(meta['mostYouCanBorrowEGP'] as String)
+          : null,
       noMatchFailedChecks: [
         for (final d in (rawDetails is List ? rawDetails : const [])
             .whereType<Map<String, dynamic>>())
@@ -96,6 +106,7 @@ class ApplyResultModel {
         summary: summary?.toEntity(),
         noMatchPrimaryReason: noMatchPrimaryReason,
         noMatchFailedChecks: noMatchFailedChecks,
+        mostYouCanBorrowEGP: mostYouCanBorrowEGP,
       );
 }
 

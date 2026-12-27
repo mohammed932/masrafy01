@@ -16,6 +16,7 @@ import { CustomerAuthModule } from '@/customer-auth/customer-auth.module';
 import { QuestionnaireModule } from '@/questionnaire/questionnaire.module';
 import { SavedOffersModule } from '../saved-offers/saved-offers.module';
 import { PlatformEnumerationsModule } from '@/platform-enumerations/platform-enumerations.module';
+import { PushModule } from '@/push/push.module';
 
 /**
  * Imports `CustomerAuthModule` so the apply endpoint can require a valid
@@ -31,6 +32,8 @@ import { PlatformEnumerationsModule } from '@/platform-enumerations/platform-enu
     QuestionnaireModule,
     SavedOffersModule,
     PlatformEnumerationsModule,
+    // v37.12.0 — a lead-status change is pushed to the applicant.
+    PushModule,
   ],
   controllers: [ApplicationsController, AdminApplicationsController],
   providers: [

@@ -47,6 +47,11 @@ import {
   type MortgageSituationCounts,
   type MortgageSituationFilter,
 } from './components/mortgage-situation-chips.component';
+import {
+  LeadSourceChipsComponent,
+  type LeadSourceCount,
+} from './components/lead-source-chips.component';
+import { leadSourceLabel } from '../shared/lead-source';
 
 @Component({
   selector: 'app-applications-list-page',
@@ -61,6 +66,7 @@ import {
     NzInputModule,
     LeadStatusChipsComponent,
     MortgageSituationChipsComponent,
+    LeadSourceChipsComponent,
     PageHeaderComponent,
     StatStripComponent,
     StatusPillComponent,
@@ -113,6 +119,15 @@ import {
           [selected]="selectedSituation()"
           [counts]="situationCounts()"
           (filterChange)="onSituationFilterChange($event)"
+        />
+      }
+
+      <!-- v37.14.0: the campaign each lead came from; shown once a lead carries one. -->
+      @if (sourceCounts().length > 0 || selectedSource() !== null) {
+        <app-lead-source-chips
+          [selected]="selectedSource()"
+          [sources]="sourceCounts()"
+          (filterChange)="onSourceFilterChange($event)"
         />
       }
 
@@ -169,7 +184,12 @@ import {
                       <span class="avatar" aria-hidden="true">{{ initials(row) }}</span>
                       <div class="applicant-meta">
                         <span class="applicant-name">{{ applicantName(row) }}</span>
-                        <span class="applicant-id tabular">#{{ shortId(row.id) }}</span>
+                        <span class="applicant-id tabular"
+                          ><bdi>#{{ shortId(row.id) }}</bdi>
+                          @if (row.source) {
+                            · <span class="applicant-source">{{ sourceLabel(row.source) }}</span>
+                          }
+                        </span>
                       </div>
                     </div>
                   </td>
@@ -340,6 +360,10 @@ import {
         font-variant-numeric: tabular-nums lining-nums;
         font-family: var(--font-mono, var(--font-sans));
       }
+      /* The campaign name as the link carried it — words, not an id. */
+      .applicant-source {
+        font-family: var(--font-sans);
+      }
 
       /* loan cell */
       .loan {
@@ -460,13 +484,26 @@ export class ApplicationsListPage implements OnInit {
     MORTGAGE_SITUATIONS.some((s) => (this.situationCounts()[s] ?? 0) > 0),
   );
 
+  protected readonly selectedSource = signal<string | null>(null);
+
+  /** The campaigns the loaded leads came from, most leads first (v37.14.0). */
+  protected readonly sourceCounts = computed<readonly LeadSourceCount[]>(() => {
+    const out = new Map<string, number>();
+    for (const r of this.rows()) if (r.source) out.set(r.source, (out.get(r.source) ?? 0) + 1);
+    return [...out]
+      .map(([source, count]) => ({ source, count }))
+      .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
+  });
+
   protected readonly filteredRows = computed<readonly AdminApplicationRow[]>(() => {
     const q = this.searchQuery().trim().toLowerCase();
     const stage = this.selectedLeadStatus();
     const situation = this.selectedSituation();
+    const source = this.selectedSource();
     return this.rows().filter((r) => {
       if (stage && r.leadStatus !== stage) return false;
       if (situation && this.situationOf(r) !== situation) return false;
+      if (source && r.source !== source) return false;
       if (q.length > 0) {
         const name = this.applicantName(r).toLowerCase();
         if (!name.includes(q) && !r.id.toLowerCase().includes(q)) return false;
@@ -514,6 +551,8 @@ export class ApplicationsListPage implements OnInit {
     if (situation && (MORTGAGE_SITUATIONS as readonly string[]).includes(situation)) {
       this.selectedSituation.set(situation as MortgageSituation);
     }
+    const source = this.route.snapshot.queryParamMap.get('source');
+    if (source) this.selectedSource.set(source.trim().toLowerCase());
     const q = this.route.snapshot.queryParamMap.get('q');
     if (q) {
       this.searchQuery.set(q);
@@ -544,6 +583,20 @@ export class ApplicationsListPage implements OnInit {
       queryParams: { situation: next ?? null },
       queryParamsHandling: 'merge',
     });
+  }
+
+  protected onSourceFilterChange(next: string | null): void {
+    this.selectedSource.set(next);
+    this.pageIndex.set(1);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { source: next ?? null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected sourceLabel(source: string): string {
+    return leadSourceLabel(source);
   }
 
   /** A mortgage lead's answer, or null (another loan type, or not asked). */

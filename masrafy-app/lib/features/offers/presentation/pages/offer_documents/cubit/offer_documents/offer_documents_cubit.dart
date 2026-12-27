@@ -64,6 +64,10 @@ class OfferDocumentsCubit extends Cubit<OfferDocumentsState> {
     );
   }
 
+  /// The consent box above Send (v37.14.0).
+  void setContactConsent(bool value) =>
+      emit(state.copyWith(contactConsent: value));
+
   /// Pick one page for [key] from [source] and upload it. Cancelling is silent;
   /// re-uploading an uploaded document replaces what the bank will look at.
   Future<void> pickAndUpload(String key, PhotoPickSource source) async {

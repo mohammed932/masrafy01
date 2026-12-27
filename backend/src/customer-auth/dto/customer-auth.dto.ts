@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RegistrationPath, SocialProvider } from '@prisma/client';
 import { deriveAge } from '../age.util';
@@ -33,6 +33,13 @@ export class CustomerLogoutRequestDto {
   @IsOptional()
   @IsString()
   refreshToken?: string;
+
+  /** v37.12.0 — this install's push token: signing out stops pushes to it, in this request. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(1024)
+  pushToken?: string;
 }
 
 export class CustomerProfileResponseDto {

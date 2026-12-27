@@ -675,7 +675,7 @@ export class SelectedLoanCardComponent {
       adminFeeEGP: fees.adminFeeWaived === true,
       lifeInsuranceEGP: fees.lifeInsuranceWaived === true,
     };
-    return (
+    const lines = (
       ['adminFeeEGP', 'stampDutyEGP', 'lifeInsuranceEGP', 'collateralFeeEGP'] as const
     ).flatMap<FeeLine>((key) => {
       const amount = fees[key];
@@ -689,6 +689,9 @@ export class SelectedLoanCardComponent {
         },
       ];
     });
+    // Nothing charged at all — a mortgage since v37.14.0 (the client calculator finances no
+    // fee): no box of zeros.
+    return lines.every((l) => !l.waived && Number(l.amount) === 0) ? [] : lines;
   });
 
   /**

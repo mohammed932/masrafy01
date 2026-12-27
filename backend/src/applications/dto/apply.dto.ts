@@ -34,7 +34,9 @@ import {
   Max,
   ValidateNested,
   Length,
+  Matches,
 } from 'class-validator';
+import { BUSINESS_LEAD_SOURCE_PATTERN } from '@/business-leads/business-lead-lists';
 import { Type } from 'class-transformer';
 import { IsArray } from 'class-validator';
 import { BankProgramType, LoanCategory } from '@prisma/client';
@@ -231,6 +233,16 @@ export class ApplyRequestDto {
   @IsString()
   @Length(1, 64)
   programNameKey?: string;
+
+  /**
+   * v37.14.0 — where the customer came from (`masrafy-mortgage-spec.md` §6): the campaign of
+   * the link that opened the app (`utm_source`), else `app`. The business-lead shape
+   * (`BUSINESS_LEAD_SOURCE_PATTERN`), stored lowercased. Absent = an older app build.
+   */
+  @IsOptional()
+  @IsString()
+  @Matches(BUSINESS_LEAD_SOURCE_PATTERN)
+  source?: string;
 
   /**
    * The income basis the applicant said they can prove — the bank's own

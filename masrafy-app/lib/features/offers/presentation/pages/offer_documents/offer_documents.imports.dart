@@ -16,6 +16,7 @@ import 'package:app/core/widgets/common/masrafy_gradient_header.dart';
 import 'package:app/core/widgets/common/masrafy_pressable.dart';
 import 'package:app/core/widgets/common/masrafy_stagger_in.dart';
 import 'package:app/core/widgets/common/masrafy_toast.dart';
+import 'package:app/core/widgets/input_controls/masrafy_checkbox_tile.dart';
 import 'package:app/core/widgets/slivers/masrafy_sliver_gradient_header_delegate.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 

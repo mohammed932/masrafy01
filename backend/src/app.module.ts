@@ -24,6 +24,7 @@ import { TelemetryModule } from '@/telemetry/telemetry.module';
 import { QuestionnaireModule } from '@/questionnaire/questionnaire.module';
 import { MatchingPreviewModule } from '@/matching-preview/matching-preview.module';
 import { CalculatorModule } from '@/calculator/calculator.module';
+import { PushModule } from '@/push/push.module';
 import { loadEnv } from '@/infra/env/env.schema';
 import { pinoOptions } from '@/common/pino/pino.config';
 
@@ -63,6 +64,7 @@ import { pinoOptions } from '@/common/pino/pino.config';
     QuestionnaireModule,
     MatchingPreviewModule,
     CalculatorModule,
+    PushModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })

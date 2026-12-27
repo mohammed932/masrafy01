@@ -1057,6 +1057,15 @@
   "results_subtitle": "مستشار القروض جاهز",
   "results_empty_title": "لا توجد عروض بعد",
   "results_empty_body": "لم نتمكن من العثور على برامج مطابقة لإجاباتك الآن.",
+  "results_no_fit_most_you_can_borrow": "لا يوجد بنك يناسب هذه الأرقام. بدخلك وأقساطك الحالية، أقصى مبلغ يمكنك اقتراضه هو {amount}.",
+  "@results_no_fit_most_you_can_borrow": {
+    "description": "No-match envelope meta.mostYouCanBorrowEGP > 0 (v37.14.0): mortgage banks hidden for their limits",
+    "placeholders": {"amount": {"type": "String"}}
+  },
+  "results_no_fit_installments_take_all": "لا يوجد بنك يناسب هذه الأرقام: أقساطك الحالية تستهلك بالفعل النسبة التي تسمح بها البنوك من دخلك.",
+  "@results_no_fit_installments_take_all": {
+    "description": "No-match envelope meta.mostYouCanBorrowEGP == 0 (v37.14.0)"
+  },
   "offer_partner_bank": "البنك الشريك {letter}",
   "@offer_partner_bank": {
     "placeholders": {
@@ -1239,6 +1248,7 @@
   "settings_section_notification_center": "مركز الإشعارات",
   "settings_notifications_title": "تفعيل الإشعارات",
   "settings_notifications_subtitle": "استقبال الإشعارات",
+  "settings_notifications_blocked": "الإشعارات متوقفة لتطبيق مصرفي في إعدادات هاتفك. فعّلها من هناك ثم حاول مرة أخرى.",
   "settings_section_languages": "اللغات",
   "settings_change_language_title": "تغيير اللغة",
   "settings_language_sheet_title": "تغيير اللغة",
@@ -1348,6 +1358,10 @@
   "disclaimer_indicative_estimate": "تقدير استرشادي وليس عرضًا ملزمًا. الأرقام النهائية تصدر من البنك.",
   "@disclaimer_indicative_estimate": {
     "description": "Backend INDICATIVE_ESTIMATE_NOT_AN_OFFER disclaimer code"
+  },
+  "disclaimer_mortgage_estimate": "هذا تقدير مبدئي وليس موافقة من البنك. رسوم البنك والتأمين غير مشمولة.",
+  "@disclaimer_mortgage_estimate": {
+    "description": "Under a mortgage offer — the client mortgage spec's wording (v37.14.0)"
   },
 
   "id_capture_title_front": "الوجه الأمامي للبطاقة",
@@ -1460,6 +1474,7 @@
   "results_unavailable_no_max_for_answer": "هذا البنك لا يحدد مبلغًا للإجابات التي ذكرتها.",
   "results_unavailable_no_rate_for_answer": "هذا البنك لا يحدد سعر فائدة للدفعة المقدمة ومدة السداد والتأمين التي اخترتها.",
   "results_unavailable_vehicle_not_eligible": "هذا البنك لا يموّل سيارة بسنة الصنع أو بلد المنشأ أو الدفعة المقدمة المذكورة.",
+  "results_unavailable_mortgage_limits_not_met": "أرقامك خارج حدود التمويل العقاري لدى هذا البنك.",
   "results_unavailable_product_retired": "هذا البنك لا يقدم هذا البرنامج حاليًا.",
   "@offer_collateral_ceiling": {
     "description": "On a priced offer card: the ceiling the customer's collateral supports",
@@ -1477,6 +1492,7 @@
   "offer_docs_national_id_on_file": "موجودة في ملفك الشخصي",
   "offer_docs_source_title": "أضف مستندًا",
   "offer_docs_submit": "أرسل طلبي",
+  "offer_contact_consent": "أوافق على أن يتواصل معي مصرفي والبنوك بخصوص هذا الطلب.",
   "offer_docs_pending_hint": "ارفع كل المستندات لإرسال طلبك.",
   "offer_top_matches_note": "{count, plural, =1{أفضل عرض يناسب ما طلبته.} =2{أفضل عرضين لك، بالترتيب الذي اخترته.} other{أفضل {count} عروض لك، بالترتيب الذي اخترته.}}",
   "@offer_top_matches_note": { "placeholders": { "count": { "type": "int" } } },

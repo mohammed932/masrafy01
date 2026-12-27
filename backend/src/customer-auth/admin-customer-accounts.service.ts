@@ -5,6 +5,7 @@ import { PrismaService } from '@/infra/prisma/prisma.service';
 import { AuditEventWriter } from '@/audit/audit-event.writer';
 import { CustomerAccountRepository } from './customer-account.repository';
 import { CustomerRefreshTokenRepository } from './customer-refresh-token.repository';
+import { PushService } from '@/push/push.service';
 
 /** Actor + request metadata for an audited admin mutation. */
 export interface AdminActionContext {
@@ -29,6 +30,7 @@ export class AdminCustomerAccountsService {
     private readonly customers: CustomerAccountRepository,
     private readonly refreshTokens: CustomerRefreshTokenRepository,
     private readonly audit: AuditEventWriter,
+    private readonly push: PushService,
   ) {}
 
   /**
@@ -68,6 +70,8 @@ export class AdminCustomerAccountsService {
       );
     });
 
+    // v37.12.0 — after the commit. Deactivating is silent: the customer is signed out anyway.
+    if (isActive) this.push.notifyAccountReactivated(id);
     return { id, isActive };
   }
 }

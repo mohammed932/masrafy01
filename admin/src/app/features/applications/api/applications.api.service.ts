@@ -16,6 +16,8 @@ export interface AdminApplicationRow {
   category?: string | null;
   /** v37.10.0 — a mortgage lead's answer: owns a unit ('have') or wants one ('need'). */
   mortgageSituation?: string | null;
+  /** v37.14.0 — the campaign the lead came from (`facebook`…, `app` = no campaign); null on older rows. */
+  source?: string | null;
   age: number;
   createdAt: string;
   eligibleProgramsCount: number;
@@ -163,6 +165,10 @@ export interface AdminApplicationDetail {
   /** The offer the applicant actually committed to; null if they never proceeded. */
   userSelectedBankOfferId: string | null;
   userProceededAt: string | null;
+  /** v37.14.0 — the campaign the lead came from; null on older rows. */
+  source: string | null;
+  /** v37.14.0 — when the applicant ticked "Masrafy and the banks may contact me"; null = not recorded. */
+  contactConsentAt: string | null;
   selectedOffer: AdminApplicationOffer | null;
   offers: AdminApplicationOffer[];
 }

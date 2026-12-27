@@ -129,9 +129,18 @@ export const envSchema = z.object({
     .regex(/^\d{6}$|^$/u, 'OTP_DEV_FIXED_CODE must be 6 digits or empty')
     .default(''),
 
-  // Google Sign-In OAuth audiences (iOS + Android client IDs, comma-separated).
+  // Google Sign-In OAuth audiences (Web + Android + iOS client IDs of Firebase project
+  // masrafy-bcec1, comma-separated; the app's token `aud` is the Web client).
   // verifyIdToken({ audience }) accepts the list to support both platforms.
   GOOGLE_OAUTH_CLIENT_IDS: z.string().min(1).default('replace_me.apps.googleusercontent.com'),
+
+  // v37.12.0 — push notifications (Firebase Cloud Messaging, HTTP v1 API). The Firebase
+  // project's service-account key, as a FILE PATH or as the key JSON BASE64-encoded (for a
+  // container, where a file is awkward). Path wins when both are set. Both empty = pushes OFF:
+  // devices still register, every send is skipped and logged as `push_disabled` — a developer
+  // without the key loses nothing else. The project id is read from the key.
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().default(''),
+  FIREBASE_SERVICE_ACCOUNT_BASE64: z.string().default(''),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

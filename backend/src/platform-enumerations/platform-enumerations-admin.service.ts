@@ -54,7 +54,6 @@ import { slugify } from '@/questionnaire/slug.util';
 import {
   lockReasonOutsideFixedSet,
   type QuestionLockReason,
-  type QuestionLockScope,
 } from '@/questionnaire/validation/question-scope';
 import { fixedServedHere } from '@/questionnaire/validation/fixed-questions';
 import { enabledWhenGate } from '@/questionnaire/validation/question-visibility';
@@ -74,6 +73,8 @@ import {
   type EnumerationTypeDefinition,
   type EnumerationTypeDefinitions,
   type IncomeBasesByCategory,
+  type QuestionLockScopeWithReaders,
+  type QuestionReader,
 } from './platform-enumerations.repository';
 import {
   BUILTIN_REFERENCE_COUNTED_TYPES,
@@ -212,6 +213,18 @@ const BULK_PROBLEM_REPORT_CAP = 200;
  * payslip-only (v30.8.0), so its fixed set is the every-program and income-proof parts.
  */
 const CREATE_FLOW_SIDES = { incomeProof: true, incomeSurrogate: false } as const;
+
+/**
+ * One lock on the program-name questions board. A `program` lock carries the bank programmes
+ * behind it, per loan type (`readers`): what the page explains when the admin asks to remove a
+ * question a bank reads (v37.13.0).
+ */
+export interface ProgramNameQuestionLock {
+  code: string;
+  reason: QuestionLockReason;
+  categories?: LoanCategory[];
+  readers?: (QuestionReader & { category: LoanCategory })[];
+}
 
 @Injectable()
 export class PlatformEnumerationsAdminService {
@@ -1744,7 +1757,7 @@ export class PlatformEnumerationsAdminService {
     addedByCategory: Partial<Record<LoanCategory, string[]>>;
     /** Question IDS in the name's own order, per loan type — empty = the pool's order. */
     orderByCategory: Partial<Record<LoanCategory, string[]>>;
-    locks: { code: string; reason: QuestionLockReason; categories?: LoanCategory[] }[];
+    locks: ProgramNameQuestionLock[];
     answeredByCategory: Partial<Record<LoanCategory, Record<string, string>>>;
   }> {
     const [pool, categories] = await Promise.all([
@@ -1755,7 +1768,7 @@ export class PlatformEnumerationsAdminService {
     ]);
     const addedByCategory: Partial<Record<LoanCategory, string[]>> = {};
     const orderByCategory: Partial<Record<LoanCategory, string[]>> = {};
-    const scopeIn = new Map<LoanCategory, QuestionLockScope>();
+    const scopeIn = new Map<LoanCategory, QuestionLockScopeWithReaders>();
     for (const category of categories) {
       addedByCategory[category] = [
         ...(await this.repo.questionAdditions(programNameKey as string, category)),
@@ -1778,10 +1791,15 @@ export class PlatformEnumerationsAdminService {
           !baseIn.includes(c) &&
           lockReasonOutsideFixedSet(q.code, scopeIn.get(c) ?? {}) === 'program',
       );
-      const out: { code: string; reason: QuestionLockReason; categories?: LoanCategory[] }[] = [];
+      const out: ProgramNameQuestionLock[] = [];
       if (baseIn.length > 0) out.push({ code: q.code, reason: 'base', categories: baseIn });
-      if (programIn.length > 0)
-        out.push({ code: q.code, reason: 'program', categories: programIn });
+      if (programIn.length > 0) {
+        // Who reads it, per loan type: what the page shows when the admin asks to remove it.
+        const readers = programIn.flatMap((category) =>
+          (scopeIn.get(category)?.readers.get(q.code) ?? []).map((r) => ({ ...r, category })),
+        );
+        out.push({ code: q.code, reason: 'program', categories: programIn, readers });
+      }
       return out;
     });
     return { addedByCategory, orderByCategory, locks, answeredByCategory: {} };

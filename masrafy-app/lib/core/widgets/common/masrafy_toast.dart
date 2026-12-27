@@ -84,12 +84,41 @@ class MasrafyToast {
     );
   }
 
+  /// A push notification that arrived while the app is open (v37.12.0): the OS shows none
+  /// in the foreground, so the app does — bell icon, and a tap on the card opens what the push
+  /// is about ([onTap]); the ✕ only dismisses.
+  ///
+  /// Called from outside any screen, with the navigator's context: that context sits ABOVE
+  /// the navigator's overlay, so the caller hands the [overlay] in.
+  static void notification(
+    BuildContext context, {
+    required String title,
+    required String message,
+    VoidCallback? onTap,
+    OverlayState? overlay,
+    Duration duration = const Duration(seconds: 6),
+  }) {
+    _show(
+      context,
+      type: ToastificationType.info,
+      title: title,
+      message: message,
+      duration: duration,
+      icon: Icons.notifications_active_outlined,
+      onTap: onTap,
+      overlay: overlay,
+    );
+  }
+
   static void _show(
     BuildContext context, {
     required ToastificationType type,
     required String message,
     required Duration duration,
     String? title,
+    IconData? icon,
+    VoidCallback? onTap,
+    OverlayState? overlay,
   }) {
     // Snapshot the theme now so the toast (rendered in the root overlay, which
     // is NOT a descendant of the screen's theme provider) keeps brand colors.
@@ -98,6 +127,7 @@ class MasrafyToast {
 
     toastification.showCustom(
       context: context,
+      overlayState: overlay,
       alignment: Alignment.topCenter,
       autoCloseDuration: duration,
       animationDuration: const Duration(milliseconds: 340),
@@ -124,7 +154,14 @@ class MasrafyToast {
         type: type,
         title: title,
         message: message,
+        icon: icon,
         onDismiss: () => toastification.dismiss(item),
+        onTap: onTap == null
+            ? null
+            : () {
+                toastification.dismiss(item);
+                onTap();
+              },
       ),
     );
   }
@@ -140,6 +177,8 @@ class _MasrafyToastCard extends StatelessWidget {
     required this.message,
     required this.onDismiss,
     this.title,
+    this.icon,
+    this.onTap,
   });
 
   final MasrafyColorTheme colors;
@@ -148,6 +187,12 @@ class _MasrafyToastCard extends StatelessWidget {
   final String message;
   final String? title;
   final VoidCallback onDismiss;
+
+  /// Overrides the type's icon (the push bell).
+  final IconData? icon;
+
+  /// Makes the whole card tappable (a push opening its screen).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -167,99 +212,100 @@ class _MasrafyToastCard extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: 440.w),
           child: Material(
             color: Colors.transparent,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.bg.container,
-                borderRadius: BorderRadius.circular(16.r),
-                border: Border.all(color: colors.border.secondary),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.bg.solid.withValues(alpha: 0.12),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16.r),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Accent spine.
-                      Container(width: 4.w, color: tone.main),
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                              12.w, 12.h, 8.w, 12.h),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              // Icon chip.
-                              Container(
-                                width: 36.r,
-                                height: 36.r,
-                                decoration: BoxDecoration(
-                                  color: tone.bg,
-                                  borderRadius: BorderRadius.circular(10.r),
-                                ),
-                                child: Icon(
-                                  _iconFor(type),
-                                  color: tone.main,
-                                  size: 20.r,
-                                ),
-                              ),
-                              _Gap(12.w),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    if (hasTitle) ...[
-                                      Text(
-                                        title!,
-                                        style: texts.body
-                                            .semiBold()
-                                            .copyWith(
-                                                color: colors.text.heading),
-                                      ),
-                                      _Gap(2.h),
-                                    ],
-                                    Text(
-                                      message,
-                                      style: (hasTitle
-                                              ? texts.bodySmall.regular()
-                                              : texts.body.medium())
-                                          .copyWith(
-                                        color: hasTitle
-                                            ? colors.text.secondary
-                                            : colors.text.heading,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              _Gap(4.w),
-                              // Dismiss.
-                              InkWell(
-                                onTap: onDismiss,
-                                borderRadius: BorderRadius.circular(20.r),
-                                child: Padding(
-                                  padding: EdgeInsets.all(6.r),
+            child: GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.bg.container,
+                  borderRadius: BorderRadius.circular(16.r),
+                  border: Border.all(color: colors.border.secondary),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.bg.solid.withValues(alpha: 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16.r),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Accent spine.
+                        Container(width: 4.w, color: tone.main),
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(12.w, 12.h, 8.w, 12.h),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                // Icon chip.
+                                Container(
+                                  width: 36.r,
+                                  height: 36.r,
+                                  decoration: BoxDecoration(
+                                    color: tone.bg,
+                                    borderRadius: BorderRadius.circular(10.r),
+                                  ),
                                   child: Icon(
-                                    Icons.close_rounded,
-                                    size: 18.r,
-                                    color: colors.text.tertiary,
+                                    icon ?? _iconFor(type),
+                                    color: tone.main,
+                                    size: 20.r,
                                   ),
                                 ),
-                              ),
-                            ],
+                                _Gap(12.w),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (hasTitle) ...[
+                                        Text(
+                                          title!,
+                                          style: texts.body.semiBold().copyWith(
+                                              color: colors.text.heading),
+                                        ),
+                                        _Gap(2.h),
+                                      ],
+                                      Text(
+                                        message,
+                                        style: (hasTitle
+                                                ? texts.bodySmall.regular()
+                                                : texts.body.medium())
+                                            .copyWith(
+                                          color: hasTitle
+                                              ? colors.text.secondary
+                                              : colors.text.heading,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _Gap(4.w),
+                                // Dismiss.
+                                InkWell(
+                                  onTap: onDismiss,
+                                  borderRadius: BorderRadius.circular(20.r),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(6.r),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 18.r,
+                                      color: colors.text.tertiary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -33,6 +33,11 @@ mixin _$MatchingResultsState {
   /// On a no-match, the check each program failed — see
   /// `ApplyResultEntity.noMatchFailedChecks`.
   List<String> get noMatchFailedChecks => throw _privateConstructorUsedError;
+
+  /// v37.14.0 — no bank fits: the most a mortgage bank hidden for its limits
+  /// would lend these numbers (`0` = the current installments take it all).
+  /// Null unless the server sent it.
+  double? get mostYouCanBorrowEGP => throw _privateConstructorUsedError;
   Failure? get error => throw _privateConstructorUsedError;
 
   /// Create a copy of MatchingResultsState
@@ -55,6 +60,7 @@ abstract class $MatchingResultsStateCopyWith<$Res> {
       String applicationId,
       bool matched,
       List<String> noMatchFailedChecks,
+      double? mostYouCanBorrowEGP,
       Failure? error});
 }
 
@@ -80,6 +86,7 @@ class _$MatchingResultsStateCopyWithImpl<$Res,
     Object? applicationId = null,
     Object? matched = null,
     Object? noMatchFailedChecks = null,
+    Object? mostYouCanBorrowEGP = freezed,
     Object? error = freezed,
   }) {
     return _then(_value.copyWith(
@@ -107,6 +114,10 @@ class _$MatchingResultsStateCopyWithImpl<$Res,
           ? _value.noMatchFailedChecks
           : noMatchFailedChecks // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      mostYouCanBorrowEGP: freezed == mostYouCanBorrowEGP
+          ? _value.mostYouCanBorrowEGP
+          : mostYouCanBorrowEGP // ignore: cast_nullable_to_non_nullable
+              as double?,
       error: freezed == error
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
@@ -130,6 +141,7 @@ abstract class _$$MatchingResultsStateImplCopyWith<$Res>
       String applicationId,
       bool matched,
       List<String> noMatchFailedChecks,
+      double? mostYouCanBorrowEGP,
       Failure? error});
 }
 
@@ -152,6 +164,7 @@ class __$$MatchingResultsStateImplCopyWithImpl<$Res>
     Object? applicationId = null,
     Object? matched = null,
     Object? noMatchFailedChecks = null,
+    Object? mostYouCanBorrowEGP = freezed,
     Object? error = freezed,
   }) {
     return _then(_$MatchingResultsStateImpl(
@@ -179,6 +192,10 @@ class __$$MatchingResultsStateImplCopyWithImpl<$Res>
           ? _value._noMatchFailedChecks
           : noMatchFailedChecks // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      mostYouCanBorrowEGP: freezed == mostYouCanBorrowEGP
+          ? _value.mostYouCanBorrowEGP
+          : mostYouCanBorrowEGP // ignore: cast_nullable_to_non_nullable
+              as double?,
       error: freezed == error
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
@@ -198,6 +215,7 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
       this.applicationId = '',
       this.matched = false,
       final List<String> noMatchFailedChecks = const <String>[],
+      this.mostYouCanBorrowEGP,
       this.error})
       : _offers = offers,
         _unavailablePrograms = unavailablePrograms,
@@ -261,12 +279,17 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
     return EqualUnmodifiableListView(_noMatchFailedChecks);
   }
 
+  /// v37.14.0 — no bank fits: the most a mortgage bank hidden for its limits
+  /// would lend these numbers (`0` = the current installments take it all).
+  /// Null unless the server sent it.
+  @override
+  final double? mostYouCanBorrowEGP;
   @override
   final Failure? error;
 
   @override
   String toString() {
-    return 'MatchingResultsState(status: $status, offers: $offers, unavailablePrograms: $unavailablePrograms, applicationId: $applicationId, matched: $matched, noMatchFailedChecks: $noMatchFailedChecks, error: $error)';
+    return 'MatchingResultsState(status: $status, offers: $offers, unavailablePrograms: $unavailablePrograms, applicationId: $applicationId, matched: $matched, noMatchFailedChecks: $noMatchFailedChecks, mostYouCanBorrowEGP: $mostYouCanBorrowEGP, error: $error)';
   }
 
   @override
@@ -283,6 +306,8 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
             (identical(other.matched, matched) || other.matched == matched) &&
             const DeepCollectionEquality()
                 .equals(other._noMatchFailedChecks, _noMatchFailedChecks) &&
+            (identical(other.mostYouCanBorrowEGP, mostYouCanBorrowEGP) ||
+                other.mostYouCanBorrowEGP == mostYouCanBorrowEGP) &&
             (identical(other.error, error) || other.error == error));
   }
 
@@ -295,6 +320,7 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
       applicationId,
       matched,
       const DeepCollectionEquality().hash(_noMatchFailedChecks),
+      mostYouCanBorrowEGP,
       error);
 
   /// Create a copy of MatchingResultsState
@@ -316,6 +342,7 @@ abstract class _MatchingResultsState extends MatchingResultsState {
       final String applicationId,
       final bool matched,
       final List<String> noMatchFailedChecks,
+      final double? mostYouCanBorrowEGP,
       final Failure? error}) = _$MatchingResultsStateImpl;
   const _MatchingResultsState._() : super._();
 
@@ -341,6 +368,12 @@ abstract class _MatchingResultsState extends MatchingResultsState {
   /// `ApplyResultEntity.noMatchFailedChecks`.
   @override
   List<String> get noMatchFailedChecks;
+
+  /// v37.14.0 — no bank fits: the most a mortgage bank hidden for its limits
+  /// would lend these numbers (`0` = the current installments take it all).
+  /// Null unless the server sent it.
+  @override
+  double? get mostYouCanBorrowEGP;
   @override
   Failure? get error;
 

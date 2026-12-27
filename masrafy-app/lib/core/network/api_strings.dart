@@ -68,6 +68,10 @@ class ApiStrings {
   static const String businessLeadForm = '/api/v1/business-leads/form';
   static const String businessLeads = '/api/v1/business-leads';
 
+  // --- Push notifications (v37.12.0) ---
+  static const String devices = '/api/v1/devices';
+  static const String devicesUnregister = '/api/v1/devices/unregister';
+
   // --- Support ---
   static const String supportContact = '/api/v1/support/contact';
   static const String supportRequests = '/api/v1/support/requests';

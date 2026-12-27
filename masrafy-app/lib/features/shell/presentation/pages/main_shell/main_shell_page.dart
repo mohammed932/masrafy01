@@ -23,6 +23,12 @@ class _MainShellPageState extends State<MainShellPage> {
   void initState() {
     super.initState();
     mainShellTab.value = widget.initialTab;
+    // Every way into the signed-in app lands here (sign-in, sign-up, a restored session), so
+    // this is where the install registers for push and a tapped push opens its screen —
+    // after the first frame, so that screen pushes over a mounted shell (v37.12.0).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      getIt<PushNotificationService>().onSignedIn();
+    });
   }
 
   void _select(MasrafyAppNavTab tab) => mainShellTab.value = tab;

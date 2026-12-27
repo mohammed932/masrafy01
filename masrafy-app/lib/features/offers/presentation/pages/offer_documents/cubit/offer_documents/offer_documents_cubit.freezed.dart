@@ -41,6 +41,10 @@ mixin _$OfferDocumentsState {
   Failure? get error => throw _privateConstructorUsedError;
   int get errorSeq => throw _privateConstructorUsedError;
 
+  /// The customer ticked the contact consent above Send (v37.14.0). Sending
+  /// waits on it as it waits on the required documents.
+  bool get contactConsent => throw _privateConstructorUsedError;
+
   /// Create a copy of OfferDocumentsState
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -62,7 +66,8 @@ abstract class $OfferDocumentsStateCopyWith<$Res> {
       Map<String, PlatformEnumerationEntity> labels,
       Map<String, OfferDocumentStatus> statuses,
       Failure? error,
-      int errorSeq});
+      int errorSeq,
+      bool contactConsent});
 }
 
 /// @nodoc
@@ -88,6 +93,7 @@ class _$OfferDocumentsStateCopyWithImpl<$Res, $Val extends OfferDocumentsState>
     Object? statuses = null,
     Object? error = freezed,
     Object? errorSeq = null,
+    Object? contactConsent = null,
   }) {
     return _then(_value.copyWith(
       applicationId: null == applicationId
@@ -122,6 +128,10 @@ class _$OfferDocumentsStateCopyWithImpl<$Res, $Val extends OfferDocumentsState>
           ? _value.errorSeq
           : errorSeq // ignore: cast_nullable_to_non_nullable
               as int,
+      contactConsent: null == contactConsent
+          ? _value.contactConsent
+          : contactConsent // ignore: cast_nullable_to_non_nullable
+              as bool,
     ) as $Val);
   }
 }
@@ -142,7 +152,8 @@ abstract class _$$OfferDocumentsStateImplCopyWith<$Res>
       Map<String, PlatformEnumerationEntity> labels,
       Map<String, OfferDocumentStatus> statuses,
       Failure? error,
-      int errorSeq});
+      int errorSeq,
+      bool contactConsent});
 }
 
 /// @nodoc
@@ -166,6 +177,7 @@ class __$$OfferDocumentsStateImplCopyWithImpl<$Res>
     Object? statuses = null,
     Object? error = freezed,
     Object? errorSeq = null,
+    Object? contactConsent = null,
   }) {
     return _then(_$OfferDocumentsStateImpl(
       applicationId: null == applicationId
@@ -200,6 +212,10 @@ class __$$OfferDocumentsStateImplCopyWithImpl<$Res>
           ? _value.errorSeq
           : errorSeq // ignore: cast_nullable_to_non_nullable
               as int,
+      contactConsent: null == contactConsent
+          ? _value.contactConsent
+          : contactConsent // ignore: cast_nullable_to_non_nullable
+              as bool,
     ));
   }
 }
@@ -217,7 +233,8 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
       final Map<String, OfferDocumentStatus> statuses =
           const <String, OfferDocumentStatus>{},
       this.error,
-      this.errorSeq = 0})
+      this.errorSeq = 0,
+      this.contactConsent = false})
       : _documentKeys = documentKeys,
         _optionalKeys = optionalKeys,
         _labels = labels,
@@ -292,9 +309,15 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
   @JsonKey()
   final int errorSeq;
 
+  /// The customer ticked the contact consent above Send (v37.14.0). Sending
+  /// waits on it as it waits on the required documents.
+  @override
+  @JsonKey()
+  final bool contactConsent;
+
   @override
   String toString() {
-    return 'OfferDocumentsState(applicationId: $applicationId, documentKeys: $documentKeys, optionalKeys: $optionalKeys, asksNationalId: $asksNationalId, labels: $labels, statuses: $statuses, error: $error, errorSeq: $errorSeq)';
+    return 'OfferDocumentsState(applicationId: $applicationId, documentKeys: $documentKeys, optionalKeys: $optionalKeys, asksNationalId: $asksNationalId, labels: $labels, statuses: $statuses, error: $error, errorSeq: $errorSeq, contactConsent: $contactConsent)';
   }
 
   @override
@@ -314,7 +337,9 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
             const DeepCollectionEquality().equals(other._statuses, _statuses) &&
             (identical(other.error, error) || other.error == error) &&
             (identical(other.errorSeq, errorSeq) ||
-                other.errorSeq == errorSeq));
+                other.errorSeq == errorSeq) &&
+            (identical(other.contactConsent, contactConsent) ||
+                other.contactConsent == contactConsent));
   }
 
   @override
@@ -327,7 +352,8 @@ class _$OfferDocumentsStateImpl extends _OfferDocumentsState {
       const DeepCollectionEquality().hash(_labels),
       const DeepCollectionEquality().hash(_statuses),
       error,
-      errorSeq);
+      errorSeq,
+      contactConsent);
 
   /// Create a copy of OfferDocumentsState
   /// with the given fields replaced by the non-null parameter values.
@@ -348,7 +374,8 @@ abstract class _OfferDocumentsState extends OfferDocumentsState {
       final Map<String, PlatformEnumerationEntity> labels,
       final Map<String, OfferDocumentStatus> statuses,
       final Failure? error,
-      final int errorSeq}) = _$OfferDocumentsStateImpl;
+      final int errorSeq,
+      final bool contactConsent}) = _$OfferDocumentsStateImpl;
   const _OfferDocumentsState._() : super._();
 
   @override
@@ -381,6 +408,11 @@ abstract class _OfferDocumentsState extends OfferDocumentsState {
   Failure? get error;
   @override
   int get errorSeq;
+
+  /// The customer ticked the contact consent above Send (v37.14.0). Sending
+  /// waits on it as it waits on the required documents.
+  @override
+  bool get contactConsent;
 
   /// Create a copy of OfferDocumentsState
   /// with the given fields replaced by the non-null parameter values.

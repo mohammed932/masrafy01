@@ -65,6 +65,14 @@ class FiguresUnavailableReasons {
   /// payment. Separate from every income reason: nothing about the applicant was refused.
   static const String vehicleNotEligible = 'VEHICLE_NOT_ELIGIBLE';
 
+  /// v37.13.0 — a mortgage bank's numbers broke one of the client calculator's
+  /// limits: finance over 80% of the unit's value, this installment over 40% of
+  /// the income, or all installments over 50%. The request is never shrunk to
+  /// fit; the bank is hidden instead, and the customer told the most they can
+  /// borrow (`mostYouCanBorrowEGP`). Its sentence is here for any surface that
+  /// does list it (Principle III).
+  static const String mortgageLimitsNotMet = 'MORTGAGE_LIMITS_NOT_MET';
+
   /// Every code, so a test can assert none is left without a sentence.
   static const List<String> all = [
     noRecognisedIncome,
@@ -80,6 +88,7 @@ class FiguresUnavailableReasons {
     surrogateProductRetired,
     noRateForAnswer,
     vehicleNotEligible,
+    mortgageLimitsNotMet,
   ];
 }
 
@@ -155,6 +164,8 @@ String figuresUnavailableLabel(
       return l10n.results_unavailable_no_rate_for_answer;
     case FiguresUnavailableReasons.vehicleNotEligible:
       return l10n.results_unavailable_vehicle_not_eligible;
+    case FiguresUnavailableReasons.mortgageLimitsNotMet:
+      return l10n.results_unavailable_mortgage_limits_not_met;
     case FiguresUnavailableReasons.productRuleGateFailed:
       // Reachable only when no gate code came with it — a build that predates one of the
       // conditions, or an older application replayed.

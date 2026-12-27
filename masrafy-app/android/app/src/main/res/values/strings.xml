@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Push notifications (v37.12.0). The id must equal FCM_ANDROID_CHANNEL_ID on the backend
+         and is never translated; the name and description show in the phone's settings. -->
+    <string name="push_channel_id" translatable="false">masrafy_default</string>
+    <string name="push_channel_name">Masrafy updates</string>
+    <string name="push_channel_description">Updates on your loan applications</string>
+</resources>

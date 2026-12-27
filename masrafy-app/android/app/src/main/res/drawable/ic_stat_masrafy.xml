@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon for push notifications (v37.12.0): the Masrafy mark (eye + spark) as a
+     white silhouette — Android draws a notification's small icon from its alpha only, so the
+     full-colour launcher icon would show as a white square. Traced from resources/logo.png
+     (1024 grid), framed on the mark. Wired as the FCM default in AndroidManifest.xml. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="680"
+    android:viewportHeight="680">
+    <group
+        android:translateX="-172"
+        android:translateY="-172">
+        <!-- Upper band of the eye, notched by the diamond -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M202,428 C370,240 654,240 822,428 L730,512 L512,313 L292,512 Z" />
+        <!-- Lower band -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M202,596 L292,512 L512,711 L730,512 L822,596 C654,784 370,784 202,596 Z" />
+        <!-- Spark -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M512,395 Q532,490 627,510 Q532,530 512,625 Q492,530 397,510 Q492,490 512,395 Z" />
+    </group>
+</vector>

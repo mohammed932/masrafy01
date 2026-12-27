@@ -44,6 +44,10 @@ class OfferDocumentsState with _$OfferDocumentsState {
     /// code twice in a row still reaches the screen's listener.
     Failure? error,
     @Default(0) int errorSeq,
+
+    /// The customer ticked the contact consent above Send (v37.14.0). Sending
+    /// waits on it as it waits on the required documents.
+    @Default(false) bool contactConsent,
   }) = _OfferDocumentsState;
 
   const OfferDocumentsState._();
@@ -70,6 +74,10 @@ class OfferDocumentsState with _$OfferDocumentsState {
 
   /// Every required document is in and nothing is still in flight.
   bool get canSubmit => uploadedCount == total && !isUploading;
+
+  /// The documents allow sending AND the customer agreed to be contacted —
+  /// what enables Send. Its `true` result tells the offer screen both held.
+  bool get canSend => canSubmit && contactConsent;
 
   /// 0…1 for the progress bar.
   double get progress => total == 0 ? 1 : uploadedCount / total;

@@ -436,7 +436,8 @@ class _DocumentRow extends StatelessWidget {
   }
 }
 
-/// The send CTA, pinned under the list, with how many papers are still to come.
+/// The send CTA, pinned under the list, with how many papers are still to come
+/// and the contact consent it waits on.
 class _SubmitBar extends StatelessWidget {
   const _SubmitBar({required this.state});
 
@@ -483,9 +484,19 @@ class _SubmitBar extends StatelessWidget {
                 ),
               ),
             ),
+            // v37.14.0 — required: the application is a lead the bank and
+            // Masrafy will call about, so Send waits on the tick as it waits
+            // on the documents.
+            MasrafyCheckboxTile(
+              label: l.offer_contact_consent,
+              value: state.contactConsent,
+              showDivider: false,
+              onChanged: context.read<OfferDocumentsCubit>().setContactConsent,
+            ),
+            Gap(6.h),
             MasrafyGradientButton(
               label: l.offer_docs_submit,
-              onPressed: state.canSubmit
+              onPressed: state.canSend
                   ? () => context.router.maybePop<bool>(true)
                   : null,
             ),

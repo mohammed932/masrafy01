@@ -19,6 +19,9 @@ mixin _$SelectOfferState {
   RequestState get status => throw _privateConstructorUsedError;
   Failure? get error => throw _privateConstructorUsedError;
 
+  /// The customer ticked the contact consent (v37.14.0). Sending waits on it.
+  bool get contactConsent => throw _privateConstructorUsedError;
+
   /// Create a copy of SelectOfferState
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,7 +35,7 @@ abstract class $SelectOfferStateCopyWith<$Res> {
           SelectOfferState value, $Res Function(SelectOfferState) then) =
       _$SelectOfferStateCopyWithImpl<$Res, SelectOfferState>;
   @useResult
-  $Res call({RequestState status, Failure? error});
+  $Res call({RequestState status, Failure? error, bool contactConsent});
 }
 
 /// @nodoc
@@ -52,6 +55,7 @@ class _$SelectOfferStateCopyWithImpl<$Res, $Val extends SelectOfferState>
   $Res call({
     Object? status = null,
     Object? error = freezed,
+    Object? contactConsent = null,
   }) {
     return _then(_value.copyWith(
       status: null == status
@@ -62,6 +66,10 @@ class _$SelectOfferStateCopyWithImpl<$Res, $Val extends SelectOfferState>
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
               as Failure?,
+      contactConsent: null == contactConsent
+          ? _value.contactConsent
+          : contactConsent // ignore: cast_nullable_to_non_nullable
+              as bool,
     ) as $Val);
   }
 }
@@ -74,7 +82,7 @@ abstract class _$$SelectOfferStateImplCopyWith<$Res>
       __$$SelectOfferStateImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({RequestState status, Failure? error});
+  $Res call({RequestState status, Failure? error, bool contactConsent});
 }
 
 /// @nodoc
@@ -92,6 +100,7 @@ class __$$SelectOfferStateImplCopyWithImpl<$Res>
   $Res call({
     Object? status = null,
     Object? error = freezed,
+    Object? contactConsent = null,
   }) {
     return _then(_$SelectOfferStateImpl(
       status: null == status
@@ -102,6 +111,10 @@ class __$$SelectOfferStateImplCopyWithImpl<$Res>
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
               as Failure?,
+      contactConsent: null == contactConsent
+          ? _value.contactConsent
+          : contactConsent // ignore: cast_nullable_to_non_nullable
+              as bool,
     ));
   }
 }
@@ -109,7 +122,10 @@ class __$$SelectOfferStateImplCopyWithImpl<$Res>
 /// @nodoc
 
 class _$SelectOfferStateImpl extends _SelectOfferState {
-  const _$SelectOfferStateImpl({this.status = RequestState.initial, this.error})
+  const _$SelectOfferStateImpl(
+      {this.status = RequestState.initial,
+      this.error,
+      this.contactConsent = false})
       : super._();
 
   @override
@@ -118,9 +134,14 @@ class _$SelectOfferStateImpl extends _SelectOfferState {
   @override
   final Failure? error;
 
+  /// The customer ticked the contact consent (v37.14.0). Sending waits on it.
+  @override
+  @JsonKey()
+  final bool contactConsent;
+
   @override
   String toString() {
-    return 'SelectOfferState(status: $status, error: $error)';
+    return 'SelectOfferState(status: $status, error: $error, contactConsent: $contactConsent)';
   }
 
   @override
@@ -129,11 +150,13 @@ class _$SelectOfferStateImpl extends _SelectOfferState {
         (other.runtimeType == runtimeType &&
             other is _$SelectOfferStateImpl &&
             (identical(other.status, status) || other.status == status) &&
-            (identical(other.error, error) || other.error == error));
+            (identical(other.error, error) || other.error == error) &&
+            (identical(other.contactConsent, contactConsent) ||
+                other.contactConsent == contactConsent));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, status, error);
+  int get hashCode => Object.hash(runtimeType, status, error, contactConsent);
 
   /// Create a copy of SelectOfferState
   /// with the given fields replaced by the non-null parameter values.
@@ -148,13 +171,18 @@ class _$SelectOfferStateImpl extends _SelectOfferState {
 abstract class _SelectOfferState extends SelectOfferState {
   const factory _SelectOfferState(
       {final RequestState status,
-      final Failure? error}) = _$SelectOfferStateImpl;
+      final Failure? error,
+      final bool contactConsent}) = _$SelectOfferStateImpl;
   const _SelectOfferState._() : super._();
 
   @override
   RequestState get status;
   @override
   Failure? get error;
+
+  /// The customer ticked the contact consent (v37.14.0). Sending waits on it.
+  @override
+  bool get contactConsent;
 
   /// Create a copy of SelectOfferState
   /// with the given fields replaced by the non-null parameter values.

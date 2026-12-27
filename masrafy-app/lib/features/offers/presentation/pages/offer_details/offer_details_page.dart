@@ -155,12 +155,25 @@ class _OfferDetailsView extends StatelessWidget {
     final carInsuranceYears = offer.feesBreakdown?['carInsuranceYears'];
     final carInsuranceAnnual = feeAmountRaw('carInsuranceAnnualEGP');
 
+    final isMortgage = summary.loanTypeKey == 'mortgage';
+
     final feeRows = <OfferFeeRow>[
-      (
-        label: l.offer_admin_fees,
-        value: feeAmount('adminFeeEGP') ?? l.offer_admin_fees_value,
-        valueColor: colors.warning.text,
-      ),
+      // v37.14.0 — a mortgage quotes no fees (the client's calculator adds
+      // none, and the offer says so under it), so it lists only a fee the
+      // engine actually priced — never the generic admin-fee line, and never
+      // a 0. With none, the whole "Fees & charges" section steps aside.
+      if (!isMortgage)
+        (
+          label: l.offer_admin_fees,
+          value: feeAmount('adminFeeEGP') ?? l.offer_admin_fees_value,
+          valueColor: colors.warning.text,
+        )
+      else if (feeAmount('adminFeeEGP') case final amount?)
+        (
+          label: l.offer_admin_fees,
+          value: amount,
+          valueColor: colors.warning.text,
+        ),
       if (feeAmount('stampDutyEGP') case final amount?)
         (
           label: l.offer_stamp_duty,
@@ -185,7 +198,6 @@ class _OfferDetailsView extends StatelessWidget {
       ],
     ];
 
-    final isMortgage = summary.loanTypeKey == 'mortgage';
     // v37.10.1 — a mortgage states its three limits (and the figures beside
     // them) on one card of its own, the client's calculator result; the ratio
     // tiles below then step aside rather than say the same numbers twice.
@@ -203,7 +215,10 @@ class _OfferDetailsView extends StatelessWidget {
     final moreTiles = <Widget>[
       // The one number on this screen the customer can actually spend: the
       // booked principal minus the fees financed into it.
-      if (offer.cashReceived != null)
+      // On a mortgage with no fees financed in, it is the loan amount again
+      // under an "after fees" caption — said once, in "Your request", instead.
+      if (offer.cashReceived != null &&
+          !(isMortgage && offer.cashReceived == approvedAmount))
         OfferStatTile(
           label: l.offer_cash_received,
           value: grouped.format(offer.cashReceived),
@@ -318,13 +333,15 @@ class _OfferDetailsView extends StatelessWidget {
             ),
           ),
         ],
-        Gap(24.h),
-        rise(
-          _Section(
-            title: l.offer_fees_title,
-            child: OfferFeesCard(rows: feeRows),
+        if (feeRows.isNotEmpty) ...[
+          Gap(24.h),
+          rise(
+            _Section(
+              title: l.offer_fees_title,
+              child: OfferFeesCard(rows: feeRows),
+            ),
           ),
-        ),
+        ],
         if (offer.requiredDocuments.isNotEmpty ||
             offer.optionalDocuments.isNotEmpty) ...[
           Gap(24.h),
@@ -334,11 +351,12 @@ class _OfferDetailsView extends StatelessWidget {
           )),
         ],
         // v37.10.0 — the client's mortgage calculator says it under every
-        // result: these figures are an estimate, and the bank decides.
+        // result: these figures are an estimate, and the bank decides. Worded
+        // as the spec words it (v37.14.0): no fees or insurance are in them.
         if (isMortgage) ...[
           Gap(16.h),
           Text(
-            l.disclaimer_indicative_estimate,
+            l.disclaimer_mortgage_estimate,
             textAlign: TextAlign.center,
             style: MasrafyTextTheme.of(context).caption.copyWith(
                   color: colors.text.secondary,
@@ -392,26 +410,52 @@ class _OfferDetailsView extends StatelessWidget {
                   MasrafyToast.error(ctx, l.offer_proceed_error);
                 }
               },
-              builder: (ctx, state) => Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  MasrafyFresh.screenEdge,
-                  8.h,
-                  MasrafyFresh.screenEdge,
-                  12.h,
-                ),
-                child: SafeArea(
-                  top: false,
-                  maintainBottomViewPadding: true,
-                  child: MasrafyStaggerIn(
-                    index: 4,
-                    child: MasrafyGradientButton(
-                      label: l.offer_apply,
-                      isLoading: state.isLoading,
-                      onPressed: state.isLoading ? null : () => _apply(ctx),
+              builder: (ctx, state) {
+                // v37.14.0 — the contact consent sits above the button that
+                // SENDS the application. With papers to upload that is the
+                // documents screen's Send, which asks for it there; without,
+                // it is this Apply, which waits on the tick.
+                final asksConsent = !_needsUpload;
+                final canTap = !state.isLoading &&
+                    (!asksConsent || state.contactConsent);
+                return Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    MasrafyFresh.screenEdge,
+                    asksConsent ? 0 : 8.h,
+                    MasrafyFresh.screenEdge,
+                    12.h,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    maintainBottomViewPadding: true,
+                    child: MasrafyStaggerIn(
+                      index: 4,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (asksConsent) ...[
+                            MasrafyCheckboxTile(
+                              label: l.offer_contact_consent,
+                              value: state.contactConsent,
+                              showDivider: false,
+                              onChanged: ctx
+                                  .read<SelectOfferCubit>()
+                                  .setContactConsent,
+                            ),
+                            Gap(6.h),
+                          ],
+                          MasrafyGradientButton(
+                            label: l.offer_apply,
+                            isLoading: state.isLoading,
+                            onPressed: canTap ? () => _apply(ctx) : null,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           );
 
@@ -551,9 +595,7 @@ class _OfferDetailsView extends StatelessWidget {
   /// optional ones may be skipped. Backing out of that screen sends nothing;
   /// an offer that lists no other paper goes straight on.
   Future<void> _collectDocumentsThenSelect(BuildContext context) async {
-    final needsUpload = [...offer.requiredDocuments, ...offer.optionalDocuments]
-        .any((key) => !kProfileHeldDocumentKeys.contains(key));
-    if (needsUpload) {
+    if (_needsUpload) {
       final done = await context.router.push<bool>(
         OfferDocumentsRoute(
           applicationId: offer.applicationId,
@@ -568,11 +610,20 @@ class _OfferDetailsView extends StatelessWidget {
         ),
       );
       if (done != true || !context.mounted) return;
+      // Its Send is enabled only with the contact consent ticked, so `true`
+      // means the customer agreed there.
+      context.read<SelectOfferCubit>().setContactConsent(true);
     }
     context
         .read<SelectOfferCubit>()
         .select(offer.applicationId, offer.bankOfferId);
   }
+
+  /// The offer lists a paper beyond the National ID (which lives on the
+  /// profile), so the documents screen comes before the application is sent.
+  bool get _needsUpload =>
+      [...offer.requiredDocuments, ...offer.optionalDocuments]
+          .any((key) => !kProfileHeldDocumentKeys.contains(key));
 
   /// 9.5 → "9.5", 10.0 → "10".
   static String _trimRate(double rate) => rate == rate.truncateToDouble()

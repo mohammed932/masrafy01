@@ -616,6 +616,12 @@
       <trans-unit id="customers.action.deactivate.title" datatype="html"><source>Deactivate this customer?</source><target>تعطيل هذا العميل؟</target></trans-unit>
       <trans-unit id="customers.action.activated" datatype="html"><source>Customer reactivated.</source><target>تم إعادة تنشيط العميل.</target></trans-unit>
       <trans-unit id="customers.action.deactivated" datatype="html"><source>Customer deactivated.</source><target>تم تعطيل العميل.</target></trans-unit>
+      <!-- v37.12.0 — test push notification -->
+      <trans-unit id="customers.action.testPush" datatype="html"><source>Send test notification</source><target>إرسال إشعار تجريبي</target></trans-unit>
+      <trans-unit id="customers.testPush.disabled" datatype="html"><source>Push notifications are not set up on the server yet.</source><target>الإشعارات غير مفعّلة على الخادم بعد.</target></trans-unit>
+      <trans-unit id="customers.testPush.noDevices" datatype="html"><source>This customer has no phone with notifications on. They need to sign in to the app and allow notifications.</source><target>لا يوجد لدى هذا العميل هاتف مفعّل عليه الإشعارات. يجب أن يسجّل الدخول إلى التطبيق ويسمح بالإشعارات.</target></trans-unit>
+      <trans-unit id="customers.testPush.sent" datatype="html"><source>Test notification sent to <x id="sent"/> of <x id="devices"/> phones.</source><target>تم إرسال الإشعار التجريبي إلى <x id="sent"/> من <x id="devices"/> هواتف.</target></trans-unit>
+      <trans-unit id="customers.testPush.failed" datatype="html"><source>The notification could not be delivered to this customer's phones.</source><target>تعذّر توصيل الإشعار إلى هواتف هذا العميل.</target></trans-unit>
       <!-- Application detail — applicant identity card -->
       <trans-unit id="applications.applicant.title" datatype="html"><source>Applicant</source><target>مقدّم الطلب</target></trans-unit>
       <trans-unit id="applications.applicant.unnamed" datatype="html"><source>Unnamed applicant</source><target>مقدّم طلب بدون اسم</target></trans-unit>
@@ -4946,6 +4952,10 @@ RAV4</target></trans-unit>
       <trans-unit id="lookups.value.no_score_range" datatype="html"><source>No score given</source><target>لم يتم إدخال تقييم</target></trans-unit>
       <trans-unit id="srvp.empty" datatype="html"><source>The app asks nothing on this loan type.</source><target>لا يطرح التطبيق أي سؤال في نوع التمويل هذا.</target></trans-unit>
       <trans-unit id="srvp.count_one" datatype="html"><source>1 question</source><target>سؤال واحد</target></trans-unit>
+      <trans-unit id="srvp.why_product" datatype="html"><source> The no-payslip product sold under this program asks it. Change it on that product's page. </source><target> يسأله منتج بدون كشف راتب يُباع تحت هذا البرنامج. عدّله من صفحة ذلك المنتج. </target></trans-unit>
+      <trans-unit id="srvp.why_engine" datatype="html"><source> The loan engine reads this answer on every quote (the money and the debts), so every program asks it. It can't be removed from one program. </source><target> محرك القروض يقرأ هذه الإجابة في كل عرض (المبالغ والالتزامات)، لذلك تسأله كل البرامج. لا يمكن حذفه من برنامج واحد. </target></trans-unit>
+      <trans-unit id="srvp.why_gate" datatype="html"><source> The app asks these questions only after an answer to this one. Remove them first: </source><target> يسأل التطبيق هذه الأسئلة فقط بعد الإجابة على هذا السؤال. احذفها أولًا: </target></trans-unit>
+      <trans-unit id="srvp.why_title" datatype="html"><source>“<x id="QUESTION" equiv-text="row.label"/>” can't be removed here</source><target>لا يمكن حذف «<x id="QUESTION" equiv-text="row.label"/>» هنا</target></trans-unit>
       <trans-unit id="srvp.move_other_screen" datatype="html"><source>“<x id="QUESTION" equiv-text="row.label"/>” can't move past “<x id="OTHER" equiv-text="target.label"/>”: the app asks them on different screens.</source><target>لا يمكن نقل «<x id="QUESTION" equiv-text="row.label"/>» بعد «<x id="OTHER" equiv-text="target.label"/>»: التطبيق يعرضهما في شاشتين مختلفتين.</target></trans-unit>
       <trans-unit id="srvp.count_many" datatype="html"><source><x id="N" equiv-text="n"/> questions</source><target><x id="N" equiv-text="n"/> أسئلة</target></trans-unit>
       <trans-unit id="srvp.gate_not" datatype="html"><source>Asked unless “<x id="SOURCE" equiv-text="asked"/>” is <x id="ANSWERS" equiv-text="answers"/></source><target>يُطرح إلا إذا كانت إجابة «<x id="SOURCE" equiv-text="asked"/>» هي <x id="ANSWERS" equiv-text="answers"/></target></trans-unit>
@@ -6284,6 +6294,13 @@ RAV4</target></trans-unit>
       <trans-unit id="bizleads.status.change_aria" datatype="html"><source>Status of <x id="NAME" equiv-text="this.nameOf(row)"/>: <x id="STATUS" equiv-text="this.statusLabel(row.status)"/></source><target>حالة <x id="NAME" equiv-text="this.nameOf(row)"/>: <x id="STATUS" equiv-text="this.statusLabel(row.status)"/></target></trans-unit>
       <trans-unit id="bizleads.sizes.aria" datatype="html"><source>Filter business leads by company size</source><target>تصفية طلبات الشركات حسب حجم الشركة</target></trans-unit>
       <trans-unit id="sidebar.business_leads" datatype="html"><source>Business leads</source><target>طلبات الشركات</target></trans-unit>
+      <trans-unit id="apps.source.app" datatype="html"><source>App (no campaign)</source><target>التطبيق (بدون حملة)</target></trans-unit>
+      <trans-unit id="apps.source.lead" datatype="html"><source>Came from</source><target>جاء من</target></trans-unit>
+      <trans-unit id="apps.source.aria" datatype="html"><source>Filter leads by the campaign they came from</source><target>تصفية الطلبات حسب الحملة التي جاءت منها</target></trans-unit>
+      <trans-unit id="app.detail.meta.consent" datatype="html"><source>May contact</source><target>موافقة على التواصل</target></trans-unit>
+      <trans-unit id="app.detail.meta.consent.yes" datatype="html"><source> Agreed · <x id="INTERPOLATION"/> </source><target> وافق · <x id="INTERPOLATION"/> </target></trans-unit>
+      <trans-unit id="app.detail.meta.consent.none" datatype="html"><source>Not recorded</source><target>غير مسجّلة</target></trans-unit>
+      <trans-unit id="srvp.why_program_short" datatype="html"><source> The banks here need this answer to make their offers. </source><target> البنوك هنا تحتاج هذه الإجابة لتحسب عروضها. </target></trans-unit>
     </body>
   </file>
 </xliff>

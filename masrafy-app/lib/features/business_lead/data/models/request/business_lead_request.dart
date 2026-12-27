@@ -11,6 +11,7 @@ class BusinessLeadRequest {
     required this.phone,
     required this.contactName,
     required this.language,
+    required this.source,
   });
 
   final String activityKey;
@@ -23,11 +24,16 @@ class BusinessLeadRequest {
   /// `ar` | `en` — the language the form was filled in.
   final String language;
 
+  /// v37.14.0 — the campaign the customer came from (`utm_source` of the link
+  /// that opened the app, else `app`; `CampaignSourceService`).
+  final String source;
+
   Map<String, dynamic> toJson() => {
         'activityKey': activityKey,
         'revenueKey': revenueKey,
         'phone': phone,
         if (contactName.trim().isNotEmpty) 'contactName': contactName.trim(),
         'language': language,
+        'source': source,
       };
 }

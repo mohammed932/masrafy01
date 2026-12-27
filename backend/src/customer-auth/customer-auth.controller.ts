@@ -91,6 +91,7 @@ export class CustomerAuthController {
     const customerId = this.requireCustomer(req);
     await this.svc.logout({
       refreshToken: body.refreshToken,
+      pushToken: body.pushToken,
       customerId,
       ctx: this.buildContext(req),
     });

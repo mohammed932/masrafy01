@@ -1,6 +1,8 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 
+import 'package:app/core/di/injection.dart';
+import 'package:app/core/features/push/push_notification_service.dart';
 import 'package:app/core/router/main_tab_navigator.dart';
 import 'package:app/core/widgets/common/masrafy_app_bottom_nav.dart';
 import 'package:app/l10n/generated/app_localizations.dart';

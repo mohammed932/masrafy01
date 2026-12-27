@@ -134,6 +134,7 @@ enum AuditEventType {
   BUSINESS_LEAD_CREATED
   BUSINESS_LEAD_STATUS_CHANGED
   BUSINESS_LEAD_DELETED
+  CUSTOMER_TEST_PUSH_SENT
   // --- RETIRED: no writer remains. Kept because `audit_event` rows are
   // append-only (Principle VI) and a Postgres enum value cannot be dropped in
   // place without recreating the type. Do not emit these.
@@ -347,7 +348,7 @@ model BankProgram {
   /// The sibling of `incomeAssumption.amounts`, and read the same way: it does not describe
   /// the tables, it selects whose apply. A stated grid on the program still wins slot by
   /// slot, so "took the product's plans and typed my own rate" is expressible.
-  plansSource String? @db.VarChar(16)
+  plansSource  String? @db.VarChar(16)
   /// v37.8.0 — whose DEBT-BURDEN caps this program holds: `'catalog'` = a mirror of the
   /// program catalog's (the surrogate product's `dbrDefaults` when the name sells one, else
   /// the program name's own), `'own'` / NULL = this bank's override.
@@ -357,12 +358,12 @@ model BankProgram {
   /// the catalog figures rewrites them on every program marked `'catalog'`. So the engine, the
   /// snapshot mapper and every reader of `eligibility` stay unchanged. NULL on every program
   /// written before v37.8.0, which keeps each one on the figures it already quotes.
-  dbrSource String? @db.VarChar(8)
+  dbrSource    String? @db.VarChar(8)
   /// v37.1.0 — a car program finances `new` cars, `used` cars or `any`; null off a car program.
   carCondition String? @db.VarChar(8)
   /// v36.4.0 — the bank's CASES: `[{ id, allOf: [{ factKey, key }], effects, refuse? }]`,
   /// first match wins (`program-cases.ts`). NULL = none.
-  cases       Json?
+  cases        Json?
 
   /// Feature 013 — program-level ELIGIBILITY CONDITIONS on the applicant's answers. NULL or
   /// `[]` = none. `[{ id, anyOf: [{ factKey, key }], reasonCode }]`: every condition must
@@ -495,6 +496,15 @@ model Application {
   userSelectedBankOfferId String?   @db.VarChar(30)
   userProceededAt         DateTime? @db.Timestamptz(6)
 
+  // v37.14.0 — the client mortgage spec's lead record (`masrafy-mortgage-spec.md` §6).
+  /// Where the customer came from: the campaign of the link that opened the app (`utm_source`,
+  /// lowercased), else `app`. NULL = sent by an app build that predates the field. Marketing
+  /// filters and counts by it.
+  source                  String?   @db.VarChar(40)
+  /// When the customer ticked "I agree that Masrafy and the banks may contact me" — required by
+  /// the app before it sends (select-offer). NULL = never ticked (an older app build).
+  contactConsentAt        DateTime? @db.Timestamptz(6)
+
   bankOffers            BankOffer[]           @relation("ApplicationBankOffers")
   userSelectedBankOffer BankOffer?            @relation("ApplicationUserSelectedOffer", fields: [userSelectedBankOfferId], references: [id], onDelete: SetNull)
   documents             Document[]            @relation("ApplicationDocuments")
@@ -507,6 +517,7 @@ model Application {
   @@index([leadStatus], name: "idx_application_lead_status")
   @@index([applicantUserId, createdAt(sort: Desc)], name: "idx_application_customer_created")
   @@index([userProceededAt(sort: Desc)], name: "idx_application_user_proceeded_at")
+  @@index([source], name: "idx_application_source")
   @@map("application")
 }
 
@@ -663,31 +674,31 @@ model BankOffer {
   /// `null` when the program states no vehicle table, and on every offer written before this
   /// column. Absent is NOT zero: a zero ceiling would say the bank finances this car for no
   /// time at all.
-  vehicleMaxTenorMonths Int?
+  vehicleMaxTenorMonths  Int?
   /// v37.10.0 — the share of the asset's price the program financed against (the unit's value on
   /// a mortgage, the car's price otherwise), when a financed share applied. Frozen so a surface
   /// can say "at most 80% of the unit's value" after the program changes (Principle I / A6).
   /// `null` when none applied, and on every offer written before the column.
-  ltvCeilingPercent     Decimal?  @db.Decimal(7, 4)
+  ltvCeilingPercent      Decimal?  @db.Decimal(7, 4)
   /// v37.10.0 — this loan's instalment as a percentage of the income the quote ran on: the
   /// "this instalment" half of the pair `dbrPercent` is the "all instalments" half of.
-  installmentPercent    Decimal?  @db.Decimal(6, 2)
+  installmentPercent     Decimal?  @db.Decimal(6, 2)
   /// v37.10.0 — the program's cap on that share (`eligibility.installmentCapPercent`), when it
   /// states one. `null` = no such cap, and on every offer written before the column.
-  installmentCapPercent Decimal?  @db.Decimal(7, 4)
+  installmentCapPercent  Decimal?  @db.Decimal(7, 4)
   /// v37.10.1 — the price of what the program finances, as the applicant stated it: the unit's
   /// value on a mortgage, the car's price otherwise. Frozen so a mortgage offer can say what share
   /// of the unit it finances (offer ÷ this) beside the bank's limit on that share. `null` when no
   /// price was stated, and on every offer written before the column.
-  assetPriceEGP          Decimal? @db.Decimal(13, 2)
+  assetPriceEGP          Decimal?  @db.Decimal(13, 2)
   /// v37.10.1 — the monthly income `dbrPercent` and `installmentPercent` were measured on, and
   /// the monthly instalments the applicant already pays that `dbrPercent` counted. Frozen so the
   /// offer can say what income is left each month (income − existing − this instalment) without
   /// re-deriving it from rounded percentages. `null` on every offer written before the columns.
-  recognisedIncomeEGP    Decimal? @db.Decimal(13, 2)
-  existingObligationsEGP Decimal? @db.Decimal(13, 2)
-  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
-  erasedAt              DateTime? @db.Timestamptz(6)
+  recognisedIncomeEGP    Decimal?  @db.Decimal(13, 2)
+  existingObligationsEGP Decimal?  @db.Decimal(13, 2)
+  createdAt              DateTime  @default(now()) @db.Timestamptz(6)
+  erasedAt               DateTime? @db.Timestamptz(6)
 
   application            Application        @relation("ApplicationBankOffers", fields: [applicationId], references: [id], onDelete: Cascade)
   selectedByApplications Application[]      @relation("ApplicationUserSelectedOffer")
@@ -792,16 +803,16 @@ model Document {
 // -----------------------------------------------------------------------------
 
 model PlatformEnumeration {
-  id                  String    @id @default(cuid()) @db.VarChar(30)
-  type                String    @db.VarChar(48)
-  key                 String    @db.VarChar(64)
-  labelAr             String    @db.VarChar(160)
-  labelEn             String    @db.VarChar(160)
-  active              Boolean   @default(true)
-  deprecatedAt        DateTime? @db.Timestamptz(6)
-  systemOnly          Boolean   @default(false)
-  parentKey           String?   @db.VarChar(64)
-  sortOrder           Int       @default(0)
+  id                  String        @id @default(cuid()) @db.VarChar(30)
+  type                String        @db.VarChar(48)
+  key                 String        @db.VarChar(64)
+  labelAr             String        @db.VarChar(160)
+  labelEn             String        @db.VarChar(160)
+  active              Boolean       @default(true)
+  deprecatedAt        DateTime?     @db.Timestamptz(6)
+  systemOnly          Boolean       @default(false)
+  parentKey           String?       @db.VarChar(64)
+  sortOrder           Int           @default(0)
   /// The score RANGE an `i_score_class` row covers, inclusive at both ends (v30.4.0) — the
   /// bureau's own classes, 300–399 Defaulted … 751–850 Excellent. NULL on every other type,
   /// and the admin service refuses a range on any other type.
@@ -810,7 +821,7 @@ model PlatformEnumeration {
   /// The share of the income an `i_score_class` counts, as a percentage (`0`, `50`, `100`,
   /// `120`) — the SHARED I-Score table every program reads when neither it nor its product
   /// states one. `0` means the class counts no income, so the program offers nothing.
-  incomePercent       Decimal?  @db.Decimal(7, 4)
+  incomePercent       Decimal?      @db.Decimal(7, 4)
   /// TWO types read this column, and they mean two different things by it.
   ///
   /// On a `program_name` — the `surrogate_product` row this catalog name takes its
@@ -848,7 +859,7 @@ model PlatformEnumeration {
   /// link that also kept a copy is not a link, it is a fork with nothing to reveal
   /// it. `programNameIncomeRules()` resolves the pointer; the save path refuses to
   /// create the both-present state and the migration RAISEs on it.
-  surrogateProductKey String?   @db.VarChar(64)
+  surrogateProductKey String?       @db.VarChar(64)
   /// `surrogate_fact` only — the question whose ANSWER is this fact.
   ///
   /// The fact registry used to be a code constant
@@ -870,7 +881,7 @@ model PlatformEnumeration {
   /// Only SINGLE_SELECT and NUMERIC questions may be bound (service-enforced): the
   /// first gives a key table, the second gives bands, and nothing else is a figure a
   /// bank can look an income up against.
-  boundQuestionId     String?   @db.VarChar(30)
+  boundQuestionId     String?       @db.VarChar(30)
   /// `surrogate_product` and `program_name` — how a bank works a monthly income out
   /// for this product when there is no payslip to read. Same canonical shape
   /// `bank_program.incomeAssumption` carries: `{ strategy, keyTable?, bands?,
@@ -938,7 +949,7 @@ model PlatformEnumeration {
   /// one answer each bank caps its own maximum by (`loanLimits.maxLoanByFact`). Stored so a
   /// product an operator creates can be one; the two seeded ones are also recognised by
   /// their blueprint key (`isCapOnlyProductKey`), so a fresh install needs no backfill.
-  capOnly             Boolean   @default(false)
+  capOnly             Boolean       @default(false)
   /// `surrogate_product` only (v36.5.0) — the loan type the product is FOR, picked when it is
   /// made. A label, never a restriction: any loan type may still sell it (constitution
   /// v16/v35). It decides what the product page shows (a car product's Bank defaults) and
@@ -1127,11 +1138,11 @@ model PlatformEnumeration {
   /// wrong when written — there has never been a reader of it on any activation
   /// path. Stated here because the wrong version of this comment is exactly the
   /// kind of thing the next person builds an enforcement on.
-  valueSources        Json      @default("{}")
-  createdAt           DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt           DateTime  @updatedAt @db.Timestamptz(6)
-  createdBy           String?   @db.VarChar(30)
-  updatedBy           String?   @db.VarChar(30)
+  valueSources        Json          @default("{}")
+  createdAt           DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(6)
+  createdBy           String?       @db.VarChar(30)
+  updatedBy           String?       @db.VarChar(30)
 
   loanCategories    PlatformEnumerationLoanCategory[] @relation("PlatformEnumerationLoanCategories")
   boundQuestion     Question?                         @relation("QuestionSurrogateFactBindings", fields: [boundQuestionId], references: [id], onDelete: SetNull)
@@ -1502,6 +1513,7 @@ model CustomerAccount {
   idDocuments       Document[]             @relation("DocumentCustomerOwner")
   supportRequests   SupportRequest[]       @relation("SupportRequestCustomer")
   businessLeads     BusinessLead[]         @relation("BusinessLeadCustomer")
+  devices           CustomerDevice[]
   providers         CustomerProvider[]
   passwordResets    PasswordResetToken[]
   questionnaires    QuestionnaireAnswer[]
@@ -1733,6 +1745,39 @@ model BusinessLead {
   @@index([activityKey], name: "idx_business_lead_activity")
   @@index([customerId], name: "idx_business_lead_customer")
   @@map("business_lead")
+}
+
+// -----------------------------------------------------------------------------
+// CustomerDevice (v37.12.0) — push notifications (Firebase Cloud Messaging).
+// -----------------------------------------------------------------------------
+
+enum DevicePlatform {
+  android
+  ios
+}
+
+/// One install of the app that can receive the customer's push notifications: the Firebase
+/// Cloud Messaging registration token Firebase gave it, and the language to write to it in.
+/// A token belongs to one install, so it is unique: the same phone signed into another account
+/// MOVES its row there (the register is an upsert on the token). A token Firebase reports dead
+/// on a send is deleted then; sign-out and the app's "Enable notifications" switch delete it too.
+model CustomerDevice {
+  id         String         @id @default(cuid()) @db.VarChar(30)
+  customerId String         @db.VarChar(30)
+  token      String         @unique @db.VarChar(1024)
+  platform   DevicePlatform
+  /// `ar` | `en` — the app's language when it last registered; a push is written in it.
+  locale     String         @db.VarChar(8)
+  appVersion String?        @db.VarChar(32)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(6)
+  /// The last time the app registered the token — every sign-in and app start refreshes it.
+  lastSeenAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  customer CustomerAccount @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId], name: "idx_customer_device_customer")
+  @@map("customer_device")
 }
 
 // -----------------------------------------------------------------------------

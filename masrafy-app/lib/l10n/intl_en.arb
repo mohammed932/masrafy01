@@ -745,6 +745,9 @@
   "results_subtitle": "Your loan advisor is ready",
   "results_empty_title": "No offers yet",
   "results_empty_body": "We couldn't find matching programs for your answers right now.",
+  "results_no_fit_most_you_can_borrow": "No bank fits these numbers. With your income and current installments, the most you can borrow is {amount}.",
+  "@results_no_fit_most_you_can_borrow": {"placeholders": {"amount": {"type": "String"}}},
+  "results_no_fit_installments_take_all": "No bank fits these numbers: your current installments already take the share of income banks allow.",
   "offer_partner_bank": "Partner bank {letter}",
   "@offer_partner_bank": {
     "placeholders": {
@@ -897,6 +900,7 @@
   "settings_section_notification_center": "Notification center",
   "settings_notifications_title": "Enable Notifications",
   "settings_notifications_subtitle": "Get Notifications",
+  "settings_notifications_blocked": "Notifications are turned off for Masrafy in your phone's settings. Turn them on there, then try again.",
   "settings_section_languages": "Languages",
   "settings_change_language_title": "Change Language",
   "settings_language_sheet_title": "Change Language",
@@ -956,6 +960,7 @@
   "reason_surrogate_fact_missing": "This program needs a detail we haven't asked you for yet, so no figures can be shown.",
   "reason_surrogate_no_matching_row": "This bank's table doesn't cover your answer, so no figures can be shown.",
   "disclaimer_indicative_estimate": "Indicative estimate — not a binding offer. Final figures come from the bank.",
+  "disclaimer_mortgage_estimate": "This is a preliminary estimate, not a bank approval. Bank fees and insurance are not included.",
 
   "id_capture_title_front": "Front side of your ID",
   "id_capture_title_back": "Back side of your ID",
@@ -1031,6 +1036,7 @@
   "results_unavailable_no_max_for_answer": "This bank sets no limit for the answers you gave.",
   "results_unavailable_no_rate_for_answer": "This bank sets no rate for the down payment, term and insurance you chose.",
   "results_unavailable_vehicle_not_eligible": "This bank does not finance a car of this model year, origin, or at this down payment.",
+  "results_unavailable_mortgage_limits_not_met": "Your numbers are outside this bank's mortgage limits.",
   "results_unavailable_product_retired": "This bank is not offering this program right now.",
   "offer_docs_title": "Upload your documents",
   "offer_docs_subtitle": "The bank needs these papers to review your application.",
@@ -1044,6 +1050,7 @@
   "offer_docs_national_id_on_file": "On file from your profile",
   "offer_docs_source_title": "Add a document",
   "offer_docs_submit": "Send my application",
+  "offer_contact_consent": "I agree that Masrafy and the banks may contact me about this request.",
   "offer_docs_pending_hint": "Upload every document to send your application.",
   "offer_top_matches_note": "{count, plural, =1{Your best match for what you asked.} other{Your best {count} matches, in the order you asked for.}}",
   "@offer_top_matches_note": { "placeholders": { "count": { "type": "int" } } },

@@ -6,12 +6,16 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule, provideNzIconsPatch } from 'ng-zorro-antd/icon';
 import { NzModalService } from 'ng-zorro-antd/modal';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import { StopOutline, CheckCircleOutline } from '@ant-design/icons-angular/icons';
+import { StopOutline, CheckCircleOutline, BellOutline } from '@ant-design/icons-angular/icons';
 import { StatusPillComponent, SkeletonRowsComponent, type StatusTone } from '@shared/ui';
 import { CanDirective } from '@shared/can.directive';
 import { ErrorCodeService } from '@core/errors/error-code.service';
 import type { ErrorCode, ErrorEnvelope } from '@core/auth/auth.types';
-import { CustomersApiService, type CustomerDetail } from './customers.api.service';
+import {
+  CustomersApiService,
+  type CustomerDetail,
+  type TestPushResult,
+} from './customers.api.service';
 
 /** Data handed to the drawer when the list page opens it. */
 export interface CustomerDetailDrawerData {
@@ -37,7 +41,7 @@ export interface CustomerDetailDrawerData {
     SkeletonRowsComponent,
     CanDirective,
   ],
-  providers: [provideNzIconsPatch([StopOutline, CheckCircleOutline])],
+  providers: [provideNzIconsPatch([StopOutline, CheckCircleOutline, BellOutline])],
   template: `
     @if (loading()) {
       <app-skeleton-rows
@@ -175,6 +179,13 @@ export interface CustomerDetailDrawerData {
               }
             }
           </section>
+
+          <div class="actions" *can="['super_admin', 'sales_manager']">
+            <button nz-button nzType="default" [nzLoading]="pushing()" (click)="sendTestPush()">
+              <span nz-icon nzType="bell" nzTheme="outline"></span>
+              <span i18n="@@customers.action.testPush">Send test notification</span>
+            </button>
+          </div>
 
           <div class="actions" *can="['super_admin']">
             @if (d.isActive) {
@@ -379,6 +390,11 @@ export interface CustomerDetailDrawerData {
         inline-size: 100%;
         justify-content: center;
       }
+      /* Two action rows read as one footer: one rule above the first. */
+      .actions + .actions {
+        padding-block-start: var(--space-2);
+        border-block-start: 0;
+      }
     `,
   ],
 })
@@ -391,6 +407,7 @@ export class CustomerDetailDrawerComponent implements OnInit {
 
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
+  protected readonly pushing = signal(false);
   protected readonly detail = signal<CustomerDetail | null>(null);
 
   async ngOnInit(): Promise<void> {
@@ -435,6 +452,44 @@ export class CustomerDetailDrawerComponent implements OnInit {
       this.message.error(this.toMessage(err), { nzDuration: 6000 });
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** v37.12.0 — proves pushes reach this customer's phones; says what happened. */
+  async sendTestPush(): Promise<void> {
+    if (this.pushing()) return;
+    this.pushing.set(true);
+    try {
+      this.reportTestPush(await this.api.testPush(this.data.customerId));
+    } catch (err) {
+      this.message.error(this.toMessage(err), { nzDuration: 6000 });
+    } finally {
+      this.pushing.set(false);
+    }
+  }
+
+  private reportTestPush(r: TestPushResult): void {
+    const opts = { nzDuration: 6000 };
+    if (!r.enabled) {
+      this.message.warning(
+        $localize`:@@customers.testPush.disabled:Push notifications are not set up on the server yet.`,
+        opts,
+      );
+    } else if (r.devices === 0) {
+      this.message.info(
+        $localize`:@@customers.testPush.noDevices:This customer has no phone with notifications on. They need to sign in to the app and allow notifications.`,
+        opts,
+      );
+    } else if (r.sent > 0) {
+      this.message.success(
+        $localize`:@@customers.testPush.sent:Test notification sent to ${r.sent}:sent: of ${r.devices}:devices: phones.`,
+        opts,
+      );
+    } else {
+      this.message.error(
+        $localize`:@@customers.testPush.failed:The notification could not be delivered to this customer's phones.`,
+        opts,
+      );
     }
   }
 

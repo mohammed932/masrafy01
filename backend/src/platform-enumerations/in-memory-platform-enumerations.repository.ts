@@ -2,13 +2,13 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { LoanCategory } from '@prisma/client';
 import type { CatalogIncomeRules } from '@/matching/pipeline/income-rule-inherit';
 import type { IScoreTiers } from '@/matching/pipeline/iscore';
-import type { QuestionLockScope } from '@/questionnaire/validation/question-scope';
 import {
   EnumerationMember,
   EnumerationType,
   PlatformEnumerationsRepository,
   type EnumerationTypeDefinition,
   type EnumerationTypeDefinitions,
+  type QuestionLockScopeWithReaders,
   type SurrogateFactBinding,
 } from './platform-enumerations.repository';
 
@@ -127,8 +127,8 @@ export class InMemoryPlatformEnumerationsRepository
   }
 
   /** No registry, no programmes: only the engine's own inputs and the fixed set lock. */
-  async questionLockScopeFor(): Promise<QuestionLockScope> {
-    return { incomeProof: true, incomeSurrogate: false };
+  async questionLockScopeFor(): Promise<QuestionLockScopeWithReaders> {
+    return { incomeProof: true, incomeSurrogate: false, readers: new Map() };
   }
 
   async platformQuestionCodes(): Promise<readonly string[]> {

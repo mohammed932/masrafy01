@@ -211,6 +211,7 @@ IconData _iconFor(String reason, String? gateReasonCode) {
     FiguresUnavailableReasons.noRateForAnswer => Icons.percent_rounded,
     FiguresUnavailableReasons.vehicleNotEligible =>
       Icons.directions_car_outlined,
+    FiguresUnavailableReasons.mortgageLimitsNotMet => Icons.home_work_outlined,
     _ => Icons.info_outline_rounded,
   };
 }

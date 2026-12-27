@@ -24,6 +24,11 @@ class MatchingResultsState with _$MatchingResultsState {
     /// On a no-match, the check each program failed — see
     /// `ApplyResultEntity.noMatchFailedChecks`.
     @Default(<String>[]) List<String> noMatchFailedChecks,
+
+    /// v37.14.0 — no bank fits: the most a mortgage bank hidden for its limits
+    /// would lend these numbers (`0` = the current installments take it all).
+    /// Null unless the server sent it.
+    double? mostYouCanBorrowEGP,
     Failure? error,
   }) = _MatchingResultsState;
 
@@ -74,6 +79,11 @@ class MatchingResultsState with _$MatchingResultsState {
   bool get noRateForAnswers =>
       noMatchFailedChecks.isNotEmpty &&
       noMatchFailedChecks.every((c) => c == 'interest_rate');
+
+  /// No offer, and the server says how much these numbers COULD borrow: the
+  /// mortgage banks were hidden for their limits (v37.14.0). The figure is the
+  /// thing to act on, so it is said before any per-bank reason.
+  bool get noBankFits => isEmpty && mostYouCanBorrowEGP != null;
 
   /// A gate rather than a transient failure — the profile must be finished.
   /// Documents (photo/National ID) are NOT gated on the matching call anymore

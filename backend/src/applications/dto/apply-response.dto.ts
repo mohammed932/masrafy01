@@ -100,6 +100,13 @@ export interface ApplyNoMatchResponse {
      * table", "no income could be worked out") are what the applicant can act on (FR-022).
      */
     unavailablePrograms: UnavailableProgramDto[];
+    /**
+     * v37.14.0 — every mortgage bank was hidden for the client calculator's limits: the most
+     * any of them would lend this customer (decimal string, EGP; "0.00" when the current
+     * installments already take the whole allowance). Absent when no program was hidden for
+     * its mortgage limits. The app says "the most you can borrow is X".
+     */
+    mostYouCanBorrowEGP?: string;
   };
 }
 

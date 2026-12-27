@@ -3410,6 +3410,18 @@ abstract class AppLocalizations {
   /// **'لم نتمكن من العثور على برامج مطابقة لإجاباتك الآن.'**
   String get results_empty_body;
 
+  /// No-match envelope meta.mostYouCanBorrowEGP > 0 (v37.14.0): mortgage banks hidden for their limits
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد بنك يناسب هذه الأرقام. بدخلك وأقساطك الحالية، أقصى مبلغ يمكنك اقتراضه هو {amount}.'**
+  String results_no_fit_most_you_can_borrow(String amount);
+
+  /// No-match envelope meta.mostYouCanBorrowEGP == 0 (v37.14.0)
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد بنك يناسب هذه الأرقام: أقساطك الحالية تستهلك بالفعل النسبة التي تسمح بها البنوك من دخلك.'**
+  String get results_no_fit_installments_take_all;
+
   /// No description provided for @offer_partner_bank.
   ///
   /// In ar, this message translates to:
@@ -4010,6 +4022,12 @@ abstract class AppLocalizations {
   /// **'استقبال الإشعارات'**
   String get settings_notifications_subtitle;
 
+  /// No description provided for @settings_notifications_blocked.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات متوقفة لتطبيق مصرفي في إعدادات هاتفك. فعّلها من هناك ثم حاول مرة أخرى.'**
+  String get settings_notifications_blocked;
+
   /// No description provided for @settings_section_languages.
   ///
   /// In ar, this message translates to:
@@ -4363,6 +4381,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تقدير استرشادي وليس عرضًا ملزمًا. الأرقام النهائية تصدر من البنك.'**
   String get disclaimer_indicative_estimate;
+
+  /// Under a mortgage offer — the client mortgage spec's wording (v37.14.0)
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا تقدير مبدئي وليس موافقة من البنك. رسوم البنك والتأمين غير مشمولة.'**
+  String get disclaimer_mortgage_estimate;
 
   /// No description provided for @id_capture_title_front.
   ///
@@ -4754,6 +4778,12 @@ abstract class AppLocalizations {
   /// **'هذا البنك لا يموّل سيارة بسنة الصنع أو بلد المنشأ أو الدفعة المقدمة المذكورة.'**
   String get results_unavailable_vehicle_not_eligible;
 
+  /// No description provided for @results_unavailable_mortgage_limits_not_met.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرقامك خارج حدود التمويل العقاري لدى هذا البنك.'**
+  String get results_unavailable_mortgage_limits_not_met;
+
   /// No description provided for @results_unavailable_product_retired.
   ///
   /// In ar, this message translates to:
@@ -4819,6 +4849,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أرسل طلبي'**
   String get offer_docs_submit;
+
+  /// No description provided for @offer_contact_consent.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوافق على أن يتواصل معي مصرفي والبنوك بخصوص هذا الطلب.'**
+  String get offer_contact_consent;
 
   /// No description provided for @offer_docs_pending_hint.
   ///

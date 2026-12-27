@@ -90,6 +90,28 @@ class _MatchResultsView extends StatelessWidget {
                                 .submit(args.request!),
                           );
                         }
+                        if (state.noBankFits) {
+                          // v37.14.0 — every mortgage bank's limits broke on
+                          // these numbers, and the server worked out the
+                          // most they could borrow. Said as the amount to
+                          // ask for instead; whole pounds, rounded down so
+                          // the figure never overshoots the limit.
+                          final most = state.mostYouCanBorrowEGP!;
+                          return MasrafyNoItemsState(
+                            icon: Icons.home_work_outlined,
+                            title: l.results_empty_title,
+                            body: most <= 0
+                                ? l.results_no_fit_installments_take_all
+                                : l.results_no_fit_most_you_can_borrow(
+                                    l.results_amount_egp(
+                                      NumberFormat.decimalPattern()
+                                          .format(most.floor()),
+                                    ),
+                                  ),
+                            actionLabel: l.results_edit_answers,
+                            onAction: () => ctx.router.maybePop(),
+                          );
+                        }
                         if (state.isEmpty && state.noRateForAnswers) {
                           // Said, not left as "no offers": the answers are
                           // outside every bank's rate table, which the

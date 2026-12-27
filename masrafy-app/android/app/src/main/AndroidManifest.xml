@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Push notifications (v37.12.0): Android 13+ asks the user; the app asks after sign-in. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The framed National-ID capture needs a camera, but the rest of the app
          works without one — declare it optional so Play does not filter out
          camera-less devices. -->
@@ -32,6 +34,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Push notifications (v37.12.0) — how Android draws a Firebase push while the app is
+             in the background or closed: the mark as the status-bar icon, tinted azure, on the
+             channel MainActivity creates. The channel id is FCM_ANDROID_CHANNEL_ID on the server. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_masrafy" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="@string/push_channel_id" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

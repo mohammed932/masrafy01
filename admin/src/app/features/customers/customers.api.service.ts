@@ -91,4 +91,31 @@ export class CustomersApiService {
     );
     return result.data;
   }
+
+  /**
+   * v37.12.0 — push a test notification to every phone the customer is signed in on
+   * (super_admin, sales_manager). Answers what happened, per device.
+   */
+  async testPush(id: string): Promise<TestPushResult> {
+    const result = await firstValueFrom(
+      this.http.post<SuccessEnvelope<TestPushResult>>(
+        `${this.base}/${id}/test-push`,
+        {},
+        { withCredentials: true },
+      ),
+    );
+    return result.data;
+  }
+}
+
+/** What a test push did (see AdminPushController). */
+export interface TestPushResult {
+  /** False when the server has no Firebase key: nothing was sent. */
+  enabled: boolean;
+  /** Phones the customer is signed in on with notifications on. */
+  devices: number;
+  sent: number;
+  failed: number;
+  /** Phones whose app was uninstalled or signed out — removed by this send. */
+  removed: number;
 }
