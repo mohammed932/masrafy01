@@ -107,6 +107,11 @@ export interface ApplyNoMatchResponse {
      * its mortgage limits. The app says "the most you can borrow is X".
      */
     mostYouCanBorrowEGP?: string;
+    /**
+     * v37.14.1 — with `mostYouCanBorrowEGP`: what set it. `unit_value` = the share of the unit's
+     * value a bank finances is the lower ceiling; `income` = the installment allowances are.
+     */
+    mostYouCanBorrowLimitedBy?: 'unit_value' | 'income';
   };
 }
 

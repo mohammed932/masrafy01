@@ -1,7 +1,9 @@
 part of 'offer_documents_cubit.dart';
 
-/// Where one required document stands on this visit.
-enum OfferDocumentStatus { missing, uploading, uploaded }
+/// Where one required document stands on this visit. `failed`: its last
+/// upload did not go through (shown on the row, so it is not mistaken for one
+/// never tried); tapping it tries again.
+enum OfferDocumentStatus { missing, uploading, uploaded, failed }
 
 /// The National ID keys a bank program may list. They are collected on the
 /// customer's PROFILE (front + back, the select-offer gate) rather than per

@@ -20,6 +20,7 @@ class ApplyResultModel {
     this.noMatchPrimaryReason,
     this.noMatchFailedChecks = const [],
     this.mostYouCanBorrowEGP,
+    this.mostLimitedByUnitValue = false,
   });
 
   final bool matched;
@@ -40,6 +41,10 @@ class ApplyResultModel {
   /// bank hidden for its limits would lend these numbers. Absent unless one was
   /// hidden for them; `0` when the current installments already take it all.
   final double? mostYouCanBorrowEGP;
+
+  /// v37.14.1 — `meta.mostYouCanBorrowLimitedBy == 'unit_value'`: the figure
+  /// is the share of the unit's value a bank finances, not the income's.
+  final bool mostLimitedByUnitValue;
 
   factory ApplyResultModel.fromJson(Map<String, dynamic> json) {
     final success = json['success'] == true;
@@ -85,6 +90,7 @@ class ApplyResultModel {
       mostYouCanBorrowEGP: meta['mostYouCanBorrowEGP'] is String
           ? double.tryParse(meta['mostYouCanBorrowEGP'] as String)
           : null,
+      mostLimitedByUnitValue: meta['mostYouCanBorrowLimitedBy'] == 'unit_value',
       noMatchFailedChecks: [
         for (final d in (rawDetails is List ? rawDetails : const [])
             .whereType<Map<String, dynamic>>())
@@ -107,6 +113,7 @@ class ApplyResultModel {
         noMatchPrimaryReason: noMatchPrimaryReason,
         noMatchFailedChecks: noMatchFailedChecks,
         mostYouCanBorrowEGP: mostYouCanBorrowEGP,
+        mostLimitedByUnitValue: mostLimitedByUnitValue,
       );
 }
 

@@ -167,6 +167,7 @@ class _DocumentsList extends StatelessWidget {
                 OfferDocumentStatus.missing => l.offer_docs_take_photo,
                 OfferDocumentStatus.uploading => l.offer_docs_uploading,
                 OfferDocumentStatus.uploaded => l.offer_docs_uploaded,
+                OfferDocumentStatus.failed => l.offer_docs_failed,
               },
               status: state.statusOf(key),
               onTap: state.statusOf(key) == OfferDocumentStatus.uploading
@@ -312,6 +313,7 @@ class _DocumentRow extends StatelessWidget {
     final text = MasrafyTextTheme.of(context);
     final done = status == OfferDocumentStatus.uploaded;
     final busy = status == OfferDocumentStatus.uploading;
+    final failed = status == OfferDocumentStatus.failed;
 
     final row = AnimatedContainer(
       duration: MasrafyFresh.medium,
@@ -321,7 +323,11 @@ class _DocumentRow extends StatelessWidget {
         colors,
         radius: 20.r,
         color: done ? colors.success.bg : colors.bg.container,
-        borderColor: done ? colors.success.border : colors.border.main,
+        borderColor: done
+            ? colors.success.border
+            : failed
+                ? colors.error.border
+                : colors.border.main,
       ),
       child: Row(
         children: [
@@ -331,7 +337,11 @@ class _DocumentRow extends StatelessWidget {
             height: 44.r,
             decoration: BoxDecoration(
               color: MasrafyFresh.tint(
-                done ? colors.success.main : colors.primary.main,
+                done
+                    ? colors.success.main
+                    : failed
+                        ? colors.error.main
+                        : colors.primary.main,
                 alpha: done ? 0.16 : 0.12,
               ),
               borderRadius: BorderRadius.circular(MasrafyFresh.radiusIcon),
@@ -357,10 +367,18 @@ class _DocumentRow extends StatelessWidget {
                       ),
                     )
                   : Icon(
-                      done ? Icons.check_rounded : Icons.description_outlined,
-                      key: ValueKey(done),
+                      done
+                          ? Icons.check_rounded
+                          : failed
+                              ? Icons.error_outline_rounded
+                              : Icons.description_outlined,
+                      key: ValueKey(status),
                       size: 22.r,
-                      color: done ? colors.success.text : colors.primary.text,
+                      color: done
+                          ? colors.success.text
+                          : failed
+                              ? colors.error.text
+                              : colors.primary.text,
                     ),
             ),
           ),
@@ -391,9 +409,12 @@ class _DocumentRow extends StatelessWidget {
                     key: ValueKey(subtitle),
                     style: text.bodySmall.copyWith(
                       fontSize: 13.sp,
-                      fontWeight: done ? FontWeight.w600 : null,
-                      color:
-                          done ? colors.success.text : colors.text.secondary,
+                      fontWeight: done || failed ? FontWeight.w600 : null,
+                      color: done
+                          ? colors.success.text
+                          : failed
+                              ? colors.error.text
+                              : colors.text.secondary,
                     ),
                   ),
                 ),

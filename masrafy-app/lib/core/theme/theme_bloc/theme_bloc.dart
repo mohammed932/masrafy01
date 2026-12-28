@@ -36,12 +36,13 @@ class ThemeBloc extends Bloc<ThemeBlocEvent, ThemeBlocState> {
 
   ColorThemes _readSavedMode() {
     final raw = _prefs.getString(StorageKeys.masrafyColorTheme.name);
-    // Default to light: the current Figma screens (onboarding / login / home)
-    // are designed light-first. Users can still switch to dark.
-    if (raw == null) return ColorThemes.light;
+    // Nothing chosen yet: follow the phone (v37.14.1 — the app used to stay
+    // light whatever the phone said, and offered no way to change it). The
+    // choice is Settings & Security → Appearance.
+    if (raw == null) return ColorThemes.system;
     return ColorThemes.values.firstWhere(
       (e) => e.name == raw,
-      orElse: () => ColorThemes.light,
+      orElse: () => ColorThemes.system,
     );
   }
 }

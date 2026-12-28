@@ -30,6 +30,7 @@ import { groupsFor } from './product-groups';
 import { applyCompanyTypeAdjustment, resolveAssumedIncome } from './income-resolver';
 import { shouldConsultIncomeRule } from './quote';
 import type { IncomeResolution } from '../types';
+import type { MortgageMostLimit } from './mortgage-calculator';
 
 /** The eligibility codes that hide a program (see the header for what is left out, and why). */
 export const ENFORCED_ELIGIBILITY_CHECKS = [
@@ -125,6 +126,13 @@ export function failedMatchRules(
   return failed;
 }
 
+/** The amount question's number rules — what its field accepts. */
+export interface AnswerGrid {
+  minValue: Decimal | null;
+  maxValue: Decimal | null;
+  step: Decimal | null;
+}
+
 /**
  * WHAT A CUSTOMER NO BANK FITS IS TOLD (v37.14.0, operator's call 2026-12-27): the client's
  * mortgage calculator shows "the most you can borrow" beside a result that does not pass, and
@@ -132,18 +140,43 @@ export function failedMatchRules(
  * the most any hidden mortgage program would lend them — the spec's `most`, carried on
  * `MORTGAGE_LIMITS_NOT_MET` as `maxAffordableAmountEGP` — and can ask for that instead.
  *
+ * v37.14.1 — told as an amount they CAN ask: rounded down onto the amount question's `grid`
+ * (its step counted up from its minimum, as `validateNumeric` and the app's field count it).
+ * The spec's 1,376,513.82 under a 1,000 step was told as "1,376,513", which the field then
+ * refused ("values go up in 1,000s"); it is now told as 1,376,000. Rounded DOWN, so the figure
+ * still passes every limit. Below the minimum there is no grid point under it: told as is.
+ *
  * `null` when no program was hidden for its mortgage limits. Zero is an answer: the current
  * installments already take the whole allowance.
  */
 export function mostYouCanBorrow(
-  refusals: readonly { reason: string; maxAffordableAmountEGP?: Decimal | undefined }[],
-): Decimal | null {
-  let most: Decimal | null = null;
+  refusals: readonly {
+    reason: string;
+    maxAffordableAmountEGP?: Decimal | undefined;
+    mostLimitedBy?: MortgageMostLimit | undefined;
+  }[],
+  grid?: AnswerGrid | null,
+): { amountEGP: Decimal; limitedBy: MortgageMostLimit } | null {
+  let most: { amountEGP: Decimal; limitedBy: MortgageMostLimit } | null = null;
   for (const refusal of refusals) {
     if (refusal.reason !== 'MORTGAGE_LIMITS_NOT_MET') continue;
     const amount = refusal.maxAffordableAmountEGP;
     if (amount === undefined || !amount.isFinite()) continue;
-    if (most === null || amount.greaterThan(most)) most = amount;
+    if (most === null || amount.greaterThan(most.amountEGP)) {
+      // v37.14.1 — and WHY it is that figure, from the same program, so the customer is told
+      // "banks finance only part of the unit's value" rather than blaming their income.
+      most = { amountEGP: amount, limitedBy: refusal.mostLimitedBy ?? 'income' };
+    }
   }
-  return most;
+  return most === null ? null : { ...most, amountEGP: ontoAnswerGrid(most.amountEGP, grid) };
+}
+
+/** [amount] rounded down onto [grid]; unchanged without a usable step or below the minimum. */
+function ontoAnswerGrid(amount: Decimal, grid: AnswerGrid | null | undefined): Decimal {
+  const step = grid?.step ?? null;
+  if (step === null || !step.greaterThan(0)) return amount;
+  const base = grid?.minValue ?? new Decimal(0);
+  const capped = grid?.maxValue != null ? Decimal.min(amount, grid.maxValue) : amount;
+  if (capped.lessThan(base)) return capped;
+  return base.plus(capped.minus(base).div(step).floor().mul(step));
 }

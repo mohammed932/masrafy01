@@ -3398,6 +3398,18 @@ abstract class AppLocalizations {
   /// **'مستشار القروض جاهز'**
   String get results_subtitle;
 
+  /// Results header when no bank made an offer (replaces 'Your top matches are ready', which read wrong over 'No offers yet')
+  ///
+  /// In ar, this message translates to:
+  /// **'لنعدّل طلبك'**
+  String get results_title_none;
+
+  /// Results header subtitle when no bank made an offer
+  ///
+  /// In ar, this message translates to:
+  /// **'غيّر إحدى إجاباتك لتظهر العروض'**
+  String get results_subtitle_none;
+
   /// No description provided for @results_empty_title.
   ///
   /// In ar, this message translates to:
@@ -3409,6 +3421,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لم نتمكن من العثور على برامج مطابقة لإجاباتك الآن.'**
   String get results_empty_body;
+
+  /// No-match: the most is set by the share of the unit's value banks finance (v37.14.1)
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد بنك يناسب هذه الأرقام. البنوك تموّل جزءًا فقط من قيمة الوحدة، لذا أقصى مبلغ يمكنك اقتراضه هو {amount}.'**
+  String results_no_fit_most_by_unit_value(String amount);
 
   /// No-match envelope meta.mostYouCanBorrowEGP > 0 (v37.14.0): mortgage banks hidden for their limits
   ///
@@ -4039,6 +4057,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تغيير اللغة'**
   String get settings_change_language_title;
+
+  /// No description provided for @settings_section_appearance.
+  ///
+  /// In ar, this message translates to:
+  /// **'المظهر'**
+  String get settings_section_appearance;
+
+  /// No description provided for @settings_theme_title.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح أو داكن'**
+  String get settings_theme_title;
+
+  /// No description provided for @settings_theme_system.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثل هاتفي'**
+  String get settings_theme_system;
+
+  /// No description provided for @settings_theme_light.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح'**
+  String get settings_theme_light;
+
+  /// No description provided for @settings_theme_dark.
+  ///
+  /// In ar, this message translates to:
+  /// **'داكن'**
+  String get settings_theme_dark;
 
   /// No description provided for @settings_language_sheet_title.
   ///
@@ -4831,6 +4879,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تم الرفع — اضغط للاستبدال'**
   String get offer_docs_uploaded;
+
+  /// No description provided for @offer_docs_failed.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يُرفع — اضغط للمحاولة مرة أخرى'**
+  String get offer_docs_failed;
 
   /// No description provided for @offer_docs_national_id_on_file.
   ///

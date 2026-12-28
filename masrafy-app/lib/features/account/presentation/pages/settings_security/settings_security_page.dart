@@ -142,6 +142,21 @@ class _SettingsSecurityView extends StatelessWidget {
                               ),
                             ],
                           ),
+                          Gap(25.h),
+                          SettingsSection(
+                            label: l.settings_section_appearance,
+                            children: [
+                              BlocBuilder<ThemeBloc, ThemeBlocState>(
+                                builder: (context, theme) => SettingsTile(
+                                  icon: Icons.dark_mode_outlined,
+                                  iconColor: colors.warning.main,
+                                  title: l.settings_theme_title,
+                                  subtitle: _themeLabel(l, theme.mode),
+                                  onTap: () => _pickTheme(context, theme.mode),
+                                ),
+                              ),
+                            ],
+                          ),
                           Gap(24.h),
                         ],
                       );
@@ -172,6 +187,36 @@ class _SettingsSecurityView extends StatelessWidget {
     );
     if (selected != null) {
       await localeCubit.change(selected);
+    }
+  }
+
+  String _themeLabel(AppLocalizations l, ColorThemes mode) => switch (mode) {
+        ColorThemes.system => l.settings_theme_system,
+        ColorThemes.light => l.settings_theme_light,
+        ColorThemes.dark => l.settings_theme_dark,
+      };
+
+  /// Light, dark, or the phone's own setting — the app-wide [ThemeBloc]
+  /// switches at once and keeps the choice (v37.14.1).
+  Future<void> _pickTheme(BuildContext context, ColorThemes current) async {
+    final l = AppLocalizations.of(context);
+    final themeBloc = context.read<ThemeBloc>();
+    final selected = await showMasrafySingleSelectSheet<ColorThemes>(
+      context: context,
+      title: l.settings_theme_title,
+      initialValue: current,
+      options: [
+        // The default first, then the two fixed looks.
+        for (final mode in const [
+          ColorThemes.system,
+          ColorThemes.light,
+          ColorThemes.dark,
+        ])
+          MasrafySelectOption(value: mode, label: _themeLabel(l, mode)),
+      ],
+    );
+    if (selected != null) {
+      themeBloc.add(ThemeBlocEvent.changeColorTheme(mode: selected));
     }
   }
 }

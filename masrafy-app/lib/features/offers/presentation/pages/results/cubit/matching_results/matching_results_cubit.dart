@@ -61,6 +61,7 @@ class MatchingResultsCubit extends Cubit<MatchingResultsState> {
           matched: entity.matched,
           noMatchFailedChecks: entity.noMatchFailedChecks,
           mostYouCanBorrowEGP: entity.mostYouCanBorrowEGP,
+          mostLimitedByUnitValue: entity.mostLimitedByUnitValue,
           error: null,
         ));
       },

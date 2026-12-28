@@ -37,6 +37,13 @@ class _MatchResultsView extends StatelessWidget {
     final colors = MasrafyColorTheme.of(context);
     final l = AppLocalizations.of(context);
     final topInset = MediaQuery.of(context).viewPadding.top;
+    // No offer to show: "Your top matches are ready" read wrong above
+    // "No offers yet", so the header says what to do instead. Static
+    // summaries (no request) always carry offers and have no cubit.
+    final noMatches = args.request != null &&
+        context.select<MatchingResultsCubit, bool>((c) => c.state.isEmpty);
+    final title = noMatches ? l.results_title_none : l.results_title;
+    final subtitle = noMatches ? l.results_subtitle_none : l.results_subtitle;
 
     return Scaffold(
       backgroundColor: colors.bg.layout,
@@ -48,14 +55,14 @@ class _MatchResultsView extends StatelessWidget {
           SliverPersistentHeader(
             pinned: true,
             delegate: MasrafySliverGradientHeaderDelegate(
-              title: l.results_title,
-              subtitle: l.results_subtitle,
+              title: title,
+              subtitle: subtitle,
               onBack: () => context.router.maybePop(),
               bottom: const MasrafySegmentedProgress(total: 5, current: 4),
               expandedHeight: MasrafyGradientHeader.expandedHeightFor(
                 context,
-                title: l.results_title,
-                subtitle: l.results_subtitle,
+                title: title,
+                subtitle: subtitle,
                 hasBack: true,
                 bottomExtent: 18.h + 4.h, // Gap(18) + progress bar height
               ),
@@ -102,7 +109,11 @@ class _MatchResultsView extends StatelessWidget {
                             title: l.results_empty_title,
                             body: most <= 0
                                 ? l.results_no_fit_installments_take_all
-                                : l.results_no_fit_most_you_can_borrow(
+                                : (state.mostLimitedByUnitValue
+                                    // The unit's value set the figure, not
+                                    // the income: say that (v37.14.1).
+                                    ? l.results_no_fit_most_by_unit_value
+                                    : l.results_no_fit_most_you_can_borrow)(
                                     l.results_amount_egp(
                                       NumberFormat.decimalPattern()
                                           .format(most.floor()),

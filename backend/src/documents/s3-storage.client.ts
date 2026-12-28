@@ -50,6 +50,16 @@ export class S3StorageClient implements OnModuleInit {
       // presigned uploads that any HTTP client can PUT to.
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
+      // A dropped TCP connect to the bucket used to hang a call with no limit (the SDK's
+      // default handler has none), so a confirm-upload sat past the app's 30s read timeout
+      // and the customer's document reverted to "not uploaded" although its bytes had landed
+      // (v37.14.1; measured 2026-12-28: about half the connects to the DO Spaces host drop
+      // from a Cairo line, and one that lands takes ≈0.1s). Bounded instead — a stalled
+      // connect fails in 3s, a stalled answer in 6s — and the SDK's standard retry
+      // (TimeoutError / ECONNRESET are transient) tries again, four attempts in all, inside
+      // the app's wait.
+      requestHandler: { connectionTimeout: 3_000, requestTimeout: 6_000 },
+      maxAttempts: 4,
     };
     if (endpoint) s3Config.endpoint = endpoint;
     this.client = new S3Client(s3Config);

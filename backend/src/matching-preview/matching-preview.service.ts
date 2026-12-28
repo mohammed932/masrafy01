@@ -16,6 +16,7 @@ import {
   mostYouCanBorrow,
   resolveGateIncome,
 } from '@/matching/pipeline/match-gate';
+import type { MortgageMostLimit } from '@/matching/pipeline/mortgage-calculator';
 import { depositRowsFor, type DepositRow } from './deposit-rows';
 import { carInsuranceDisclosureOf } from '@/matching/pipeline/fees';
 import {
@@ -155,6 +156,8 @@ interface HiddenProgram {
   failedLimits?: string[];
   /** `MORTGAGE_LIMITS_NOT_MET`: the most this program would lend (the spec's `most`). */
   maxAffordableAmountEGP?: string;
+  /** `MORTGAGE_LIMITS_NOT_MET`: what set that figure — `unit_value` or `income` (v37.14.1). */
+  mostLimitedBy?: MortgageMostLimit;
 }
 
 interface MoneyInputs {
@@ -475,6 +478,9 @@ export class MatchingPreviewService {
           priced.unavailable.maxAffordableAmountEGP
             ? { maxAffordableAmountEGP: priced.unavailable.maxAffordableAmountEGP.toFixed(2) }
             : {}),
+          ...(priced.unavailable.mostLimitedBy
+            ? { mostLimitedBy: priced.unavailable.mostLimitedBy }
+            : {}),
         });
         continue;
       }
@@ -554,16 +560,19 @@ export class MatchingPreviewService {
     );
 
     // No bank shown: the most a hidden mortgage program would lend (`mostYouCanBorrow`, the
-    // same function apply tells the customer with). Absent whenever something is shown.
+    // same function apply tells the customer with), on the amount question's grid (v37.14.1).
+    // Absent whenever something is shown.
     const most =
-      matches.length === 0
+      matches.length === 0 && hidden.some((h) => h.reason === 'MORTGAGE_LIMITS_NOT_MET')
         ? mostYouCanBorrow(
             hidden.map((h) => ({
               reason: h.reason,
+              mostLimitedBy: h.mostLimitedBy,
               ...(h.maxAffordableAmountEGP !== undefined
                 ? { maxAffordableAmountEGP: new Decimal(h.maxAffordableAmountEGP) }
                 : {}),
             })),
+            await this.questionnaire.numericRules(MONEY_FIELD_BINDINGS.requested_amount),
           )
         : null;
 
@@ -571,7 +580,12 @@ export class MatchingPreviewService {
       category,
       matches: [...ranked, ...unquoted],
       suggestions: [],
-      ...(most !== null ? { mostYouCanBorrowEGP: most.toFixed(2) } : {}),
+      ...(most !== null
+        ? {
+            mostYouCanBorrowEGP: most.amountEGP.toFixed(2),
+            mostYouCanBorrowLimitedBy: most.limitedBy,
+          }
+        : {}),
       ...(includeHidden ? { hidden } : {}),
     };
   }

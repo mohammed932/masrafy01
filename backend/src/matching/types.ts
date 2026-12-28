@@ -26,7 +26,7 @@ import type { MaxLoanByFactConfig } from './pipeline/max-loan-by-fact';
 import type { FactGridConfig } from './pipeline/fact-grid';
 import type { MaxLoanAdjustment } from './pipeline/max-loan-adjustments';
 import type { RateBasis } from './pipeline/rate-basis';
-import type { MortgageLimit } from './pipeline/mortgage-calculator';
+import type { MortgageLimit, MortgageMostLimit } from './pipeline/mortgage-calculator';
 import type { AdditionalIncomeConfig } from './pipeline/additional-income';
 import type { IScoreTiers, IScoreTiersSource } from './pipeline/iscore';
 import type { AnswerEffect } from './pipeline/answer-effects';
@@ -1481,6 +1481,11 @@ export interface QuoteUnavailable {
   missingFactKeys?: string[];
   /** Populated when `reason` is `MORTGAGE_LIMITS_NOT_MET`: which of the three limits broke. */
   failedLimits?: MortgageLimit[];
+  /**
+   * With `MORTGAGE_LIMITS_NOT_MET` (v37.14.1): what set `maxAffordableAmountEGP` — the share of
+   * the unit's value a bank finances (`unit_value`) or the income allowance (`income`).
+   */
+  mostLimitedBy?: MortgageMostLimit;
 }
 
 export type QuoteOutcome =

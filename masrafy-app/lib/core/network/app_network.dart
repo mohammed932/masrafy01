@@ -165,8 +165,11 @@ class AppNetwork implements BaseNetwork {
   }
 }
 
-/// Shorter than the API's 15s: a connect that has not landed in 8s on this
-/// route is a dropped one, and a fast fail buys a retry instead of a spinner.
-const Duration _uploadConnectTimeout = Duration(seconds: 8);
-const int _uploadMaxAttempts = 3;
+/// Shorter than the API's 15s: a connect that lands does so in well under a
+/// second (≈0.1s measured), so one still pending after 5s is a dropped one, and
+/// a fast fail buys a retry instead of a spinner. Measured 2026-12-28 from a
+/// Cairo line: about half the connects to the bucket host drop, hence four
+/// attempts — three left one upload in eight failing there (v37.14.1).
+const Duration _uploadConnectTimeout = Duration(seconds: 5);
+const int _uploadMaxAttempts = 4;
 const Duration _uploadRetryBackoff = Duration(milliseconds: 800);

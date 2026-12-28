@@ -1055,8 +1055,21 @@
   "profile_search_hint": "بحث",
   "results_title": "أفضل العروض المطابقة جاهزة",
   "results_subtitle": "مستشار القروض جاهز",
+  "results_title_none": "لنعدّل طلبك",
+  "@results_title_none": {
+    "description": "Results header when no bank made an offer (replaces 'Your top matches are ready', which read wrong over 'No offers yet')"
+  },
+  "results_subtitle_none": "غيّر إحدى إجاباتك لتظهر العروض",
+  "@results_subtitle_none": {
+    "description": "Results header subtitle when no bank made an offer"
+  },
   "results_empty_title": "لا توجد عروض بعد",
   "results_empty_body": "لم نتمكن من العثور على برامج مطابقة لإجاباتك الآن.",
+  "results_no_fit_most_by_unit_value": "لا يوجد بنك يناسب هذه الأرقام. البنوك تموّل جزءًا فقط من قيمة الوحدة، لذا أقصى مبلغ يمكنك اقتراضه هو {amount}.",
+  "@results_no_fit_most_by_unit_value": {
+    "description": "No-match: the most is set by the share of the unit's value banks finance (v37.14.1)",
+    "placeholders": {"amount": {"type": "String"}}
+  },
   "results_no_fit_most_you_can_borrow": "لا يوجد بنك يناسب هذه الأرقام. بدخلك وأقساطك الحالية، أقصى مبلغ يمكنك اقتراضه هو {amount}.",
   "@results_no_fit_most_you_can_borrow": {
     "description": "No-match envelope meta.mostYouCanBorrowEGP > 0 (v37.14.0): mortgage banks hidden for their limits",
@@ -1251,6 +1264,11 @@
   "settings_notifications_blocked": "الإشعارات متوقفة لتطبيق مصرفي في إعدادات هاتفك. فعّلها من هناك ثم حاول مرة أخرى.",
   "settings_section_languages": "اللغات",
   "settings_change_language_title": "تغيير اللغة",
+  "settings_section_appearance": "المظهر",
+  "settings_theme_title": "فاتح أو داكن",
+  "settings_theme_system": "مثل هاتفي",
+  "settings_theme_light": "فاتح",
+  "settings_theme_dark": "داكن",
   "settings_language_sheet_title": "تغيير اللغة",
   "settings_language_english": "الإنجليزية",
   "settings_language_arabic": "العربية",
@@ -1489,6 +1507,7 @@
   "offer_docs_tap_to_upload": "اضغط لالتقاط صورة أو اختيار واحدة",
   "offer_docs_uploading": "جارٍ الرفع…",
   "offer_docs_uploaded": "تم الرفع — اضغط للاستبدال",
+  "offer_docs_failed": "لم يُرفع — اضغط للمحاولة مرة أخرى",
   "offer_docs_national_id_on_file": "موجودة في ملفك الشخصي",
   "offer_docs_source_title": "أضف مستندًا",
   "offer_docs_submit": "أرسل طلبي",

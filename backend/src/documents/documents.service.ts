@@ -153,6 +153,9 @@ export class DocumentsService {
     if (doc.uploadedByCustomerId !== input.customer.id) {
       throw new DocumentOwnershipMismatchException();
     }
+    // Confirming twice answers the same (v37.14.1): the app retries a confirm whose answer it
+    // never got, and the first may well have landed.
+    if (doc.status === 'uploaded') return { documentId: doc.id, status: 'uploaded' };
     if (doc.status !== 'pending_upload') {
       throw new DocumentNotPendingException({ documentId: doc.id, status: doc.status });
     }

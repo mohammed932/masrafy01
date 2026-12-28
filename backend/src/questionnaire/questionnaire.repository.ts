@@ -139,6 +139,20 @@ export class QuestionnaireRepository {
     return this.prisma.question.findMany({ orderBy: { displayOrder: 'asc' } });
   }
 
+  /** A live question's number rules — what its field accepts. `null` when it is not live. */
+  async numericRules(code: string): Promise<{
+    minValue: Prisma.Decimal | null;
+    maxValue: Prisma.Decimal | null;
+    step: Prisma.Decimal | null;
+  } | null> {
+    const q = await this.prisma.question.findUnique({
+      where: { code },
+      select: { isActive: true, numericMinValue: true, numericMaxValue: true, numericStep: true },
+    });
+    if (!q || !q.isActive) return null;
+    return { minValue: q.numericMinValue, maxValue: q.numericMaxValue, step: q.numericStep };
+  }
+
   questionCodes(): Promise<{ code: string }[]> {
     return this.prisma.question.findMany({ select: { code: true } });
   }

@@ -100,8 +100,14 @@ class OfferDocumentsCubit extends Cubit<OfferDocumentsState> {
     );
     res.fold(
       (failure) {
-        // A failed REPLACE leaves the first upload standing.
-        _setStatus(key, before);
+        // A failed REPLACE leaves the first upload standing; a failed first
+        // upload says so on its row instead of looking untouched.
+        _setStatus(
+          key,
+          before == OfferDocumentStatus.uploaded
+              ? OfferDocumentStatus.uploaded
+              : OfferDocumentStatus.failed,
+        );
         _fail(failure);
       },
       (_) => _setStatus(key, OfferDocumentStatus.uploaded),

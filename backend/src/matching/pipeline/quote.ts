@@ -1258,7 +1258,12 @@ export function quoteProgram(raw: QuoteInput): QuoteOutcome {
     if (failedLimits.length > 0) {
       return {
         ok: false,
-        unavailable: { reason: 'MORTGAGE_LIMITS_NOT_MET', failedLimits, ...unavailableContext },
+        unavailable: {
+          reason: 'MORTGAGE_LIMITS_NOT_MET',
+          failedLimits,
+          mostLimitedBy: mortgage.mostLimitedBy,
+          ...unavailableContext,
+        },
       };
     }
     // Within the share to the spec's tolerance: priced on min(amount, cap), which is the

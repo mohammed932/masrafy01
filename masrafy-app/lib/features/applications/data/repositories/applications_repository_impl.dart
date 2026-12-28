@@ -34,8 +34,8 @@ class ApplicationsRepositoryImpl extends ApplicationsRepository {
   @override
   Future<Either<Failure, String>> uploadDocument(
     UploadApplicationDocumentRequest request,
-  ) {
-    return ApiHandler.callApi(() async {
+  ) async {
+    final sent = await ApiHandler.callApi(() async {
       final ticket = await remoteDataSource.requestDocumentUploadUrl(
         request.applicationId,
         ApplicationDocUploadUrlRequest(
@@ -50,11 +50,33 @@ class ApplicationsRepositoryImpl extends ApplicationsRepository {
         request.bytes,
         contentType: request.contentType,
       );
-      await remoteDataSource.confirmDocumentUpload(
-        request.applicationId,
-        ticket.documentId,
-      );
       return ticket.documentId;
     });
+    return sent.fold(
+      (failure) async => Left(failure),
+      (documentId) => _confirm(request.applicationId, documentId),
+    );
+  }
+
+  /// The bytes are in the bucket; only the server's "it landed" is left. A
+  /// confirm whose answer never came (a dropped connection, the server slow on
+  /// storage) is asked once more rather than failing a document that is
+  /// already uploaded — the server answers a repeat the same (v37.14.1).
+  Future<Either<Failure, String>> _confirm(
+    String applicationId,
+    String documentId,
+  ) async {
+    for (var attempt = 1;; attempt++) {
+      final result = await ApiHandler.callApi(
+        () => remoteDataSource.confirmDocumentUpload(applicationId, documentId),
+      );
+      final retry = attempt < _confirmAttempts &&
+          result.fold((f) => f is NetworkFailure, (_) => false);
+      if (!retry) return result.map((_) => documentId);
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
   }
 }
+
+/// A confirm is asked at most this many times.
+const int _confirmAttempts = 2;

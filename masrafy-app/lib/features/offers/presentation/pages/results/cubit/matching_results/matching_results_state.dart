@@ -29,6 +29,11 @@ class MatchingResultsState with _$MatchingResultsState {
     /// would lend these numbers (`0` = the current installments take it all).
     /// Null unless the server sent it.
     double? mostYouCanBorrowEGP,
+
+    /// v37.14.1 — that figure is the share of the unit's value a bank
+    /// finances, not what the income carries: said so instead of blaming the
+    /// applicant's income and installments.
+    @Default(false) bool mostLimitedByUnitValue,
     Failure? error,
   }) = _MatchingResultsState;
 

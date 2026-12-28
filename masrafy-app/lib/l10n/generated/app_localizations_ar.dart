@@ -1783,11 +1783,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get results_subtitle => 'مستشار القروض جاهز';
 
   @override
+  String get results_title_none => 'لنعدّل طلبك';
+
+  @override
+  String get results_subtitle_none => 'غيّر إحدى إجاباتك لتظهر العروض';
+
+  @override
   String get results_empty_title => 'لا توجد عروض بعد';
 
   @override
   String get results_empty_body =>
       'لم نتمكن من العثور على برامج مطابقة لإجاباتك الآن.';
+
+  @override
+  String results_no_fit_most_by_unit_value(String amount) {
+    return 'لا يوجد بنك يناسب هذه الأرقام. البنوك تموّل جزءًا فقط من قيمة الوحدة، لذا أقصى مبلغ يمكنك اقتراضه هو $amount.';
+  }
 
   @override
   String results_no_fit_most_you_can_borrow(String amount) {
@@ -2148,6 +2159,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settings_change_language_title => 'تغيير اللغة';
+
+  @override
+  String get settings_section_appearance => 'المظهر';
+
+  @override
+  String get settings_theme_title => 'فاتح أو داكن';
+
+  @override
+  String get settings_theme_system => 'مثل هاتفي';
+
+  @override
+  String get settings_theme_light => 'فاتح';
+
+  @override
+  String get settings_theme_dark => 'داكن';
 
   @override
   String get settings_language_sheet_title => 'تغيير اللغة';
@@ -2615,6 +2641,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get offer_docs_uploaded => 'تم الرفع — اضغط للاستبدال';
+
+  @override
+  String get offer_docs_failed => 'لم يُرفع — اضغط للمحاولة مرة أخرى';
 
   @override
   String get offer_docs_national_id_on_file => 'موجودة في ملفك الشخصي';

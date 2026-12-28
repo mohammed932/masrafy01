@@ -36,6 +36,12 @@ const TOLERANCE = new Decimal('1e-9');
 /** One of the spec's three limits, named for the admin's "why hidden" line. */
 export type MortgageLimit = 'financed_share' | 'installment_cap' | 'debt_burden';
 
+/**
+ * What sets `most` (v37.14.1): the unit-value ceiling (`value × ltv`) when it is the lower of
+ * the two, else the income allowance — so the customer is told the right reason.
+ */
+export type MortgageMostLimit = 'unit_value' | 'income';
+
 export interface MortgageCalculationInput {
   /** The unit's value. `undefined` when it was not answered: the share is then not checked. */
   unitValueEGP: Decimal | undefined;
@@ -76,6 +82,8 @@ export interface MortgageCalculation {
   leftEGP: Decimal;
   /** The most this income carries at this rate and term, under the cap. */
   mostEGP: Decimal;
+  /** Which of the two ceilings `mostEGP` is. */
+  mostLimitedBy: MortgageMostLimit;
   /** The limits the numbers break, in the spec's order. Empty = pass. */
   failed: MortgageLimit[];
 }
@@ -89,7 +97,8 @@ export function mortgageCalculation(
     input.unitValueEGP !== undefined && input.unitValueEGP.isFinite() && input.unitValueEGP.gt(0)
       ? input.unitValueEGP
       : null;
-  const capEGP = value !== null && limits.ltvPercent !== null ? value.mul(limits.ltvPercent).div(100) : null;
+  const capEGP =
+    value !== null && limits.ltvPercent !== null ? value.mul(limits.ltvPercent).div(100) : null;
   const financedEGP = capEGP !== null ? Decimal.min(input.amountEGP, capEGP) : input.amountEGP;
 
   const installmentEGP = monthlyInstallmentRaw(
@@ -120,6 +129,8 @@ export function mortgageCalculation(
     ? maxPrincipalRaw(room, input.annualRatePercent, input.tenorMonths, input.rateBasis)
     : zero;
   const mostEGP = capEGP !== null ? Decimal.min(capEGP, carried) : carried;
+  const mostLimitedBy: MortgageMostLimit =
+    capEGP !== null && capEGP.lessThan(carried) ? 'unit_value' : 'income';
 
   const within = (ratio: Decimal | null, percent: Decimal | undefined | null): boolean =>
     ratio === null || percent === null || percent === undefined
@@ -144,6 +155,7 @@ export function mortgageCalculation(
     after,
     leftEGP,
     mostEGP,
+    mostLimitedBy,
     failed,
   };
 }

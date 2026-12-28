@@ -1824,11 +1824,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get results_subtitle => 'Your loan advisor is ready';
 
   @override
+  String get results_title_none => 'Let\'s adjust your request';
+
+  @override
+  String get results_subtitle_none => 'Change an answer to see offers';
+
+  @override
   String get results_empty_title => 'No offers yet';
 
   @override
   String get results_empty_body =>
       'We couldn\'t find matching programs for your answers right now.';
+
+  @override
+  String results_no_fit_most_by_unit_value(String amount) {
+    return 'No bank fits these numbers. Banks finance only part of the unit\'s value, so the most you can borrow is $amount.';
+  }
 
   @override
   String results_no_fit_most_you_can_borrow(String amount) {
@@ -2189,6 +2200,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings_change_language_title => 'Change Language';
+
+  @override
+  String get settings_section_appearance => 'Appearance';
+
+  @override
+  String get settings_theme_title => 'Light or dark';
+
+  @override
+  String get settings_theme_system => 'Same as my phone';
+
+  @override
+  String get settings_theme_light => 'Light';
+
+  @override
+  String get settings_theme_dark => 'Dark';
 
   @override
   String get settings_language_sheet_title => 'Change Language';
@@ -2671,6 +2697,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offer_docs_uploaded => 'Uploaded — tap to replace';
+
+  @override
+  String get offer_docs_failed => 'Didn\'t upload — tap to try again';
 
   @override
   String get offer_docs_national_id_on_file => 'On file from your profile';

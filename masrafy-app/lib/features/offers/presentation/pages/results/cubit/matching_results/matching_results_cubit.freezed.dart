@@ -38,6 +38,7 @@ mixin _$MatchingResultsState {
   /// would lend these numbers (`0` = the current installments take it all).
   /// Null unless the server sent it.
   double? get mostYouCanBorrowEGP => throw _privateConstructorUsedError;
+  bool get mostLimitedByUnitValue => throw _privateConstructorUsedError;
   Failure? get error => throw _privateConstructorUsedError;
 
   /// Create a copy of MatchingResultsState
@@ -61,6 +62,7 @@ abstract class $MatchingResultsStateCopyWith<$Res> {
       bool matched,
       List<String> noMatchFailedChecks,
       double? mostYouCanBorrowEGP,
+      bool mostLimitedByUnitValue,
       Failure? error});
 }
 
@@ -87,6 +89,7 @@ class _$MatchingResultsStateCopyWithImpl<$Res,
     Object? matched = null,
     Object? noMatchFailedChecks = null,
     Object? mostYouCanBorrowEGP = freezed,
+    Object? mostLimitedByUnitValue = null,
     Object? error = freezed,
   }) {
     return _then(_value.copyWith(
@@ -118,6 +121,10 @@ class _$MatchingResultsStateCopyWithImpl<$Res,
           ? _value.mostYouCanBorrowEGP
           : mostYouCanBorrowEGP // ignore: cast_nullable_to_non_nullable
               as double?,
+      mostLimitedByUnitValue: null == mostLimitedByUnitValue
+          ? _value.mostLimitedByUnitValue
+          : mostLimitedByUnitValue // ignore: cast_nullable_to_non_nullable
+              as bool,
       error: freezed == error
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
@@ -142,6 +149,7 @@ abstract class _$$MatchingResultsStateImplCopyWith<$Res>
       bool matched,
       List<String> noMatchFailedChecks,
       double? mostYouCanBorrowEGP,
+      bool mostLimitedByUnitValue,
       Failure? error});
 }
 
@@ -165,6 +173,7 @@ class __$$MatchingResultsStateImplCopyWithImpl<$Res>
     Object? matched = null,
     Object? noMatchFailedChecks = null,
     Object? mostYouCanBorrowEGP = freezed,
+    Object? mostLimitedByUnitValue = null,
     Object? error = freezed,
   }) {
     return _then(_$MatchingResultsStateImpl(
@@ -196,6 +205,10 @@ class __$$MatchingResultsStateImplCopyWithImpl<$Res>
           ? _value.mostYouCanBorrowEGP
           : mostYouCanBorrowEGP // ignore: cast_nullable_to_non_nullable
               as double?,
+      mostLimitedByUnitValue: null == mostLimitedByUnitValue
+          ? _value.mostLimitedByUnitValue
+          : mostLimitedByUnitValue // ignore: cast_nullable_to_non_nullable
+              as bool,
       error: freezed == error
           ? _value.error
           : error // ignore: cast_nullable_to_non_nullable
@@ -216,6 +229,7 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
       this.matched = false,
       final List<String> noMatchFailedChecks = const <String>[],
       this.mostYouCanBorrowEGP,
+      this.mostLimitedByUnitValue = false,
       this.error})
       : _offers = offers,
         _unavailablePrograms = unavailablePrograms,
@@ -285,11 +299,14 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
   @override
   final double? mostYouCanBorrowEGP;
   @override
+  @JsonKey()
+  final bool mostLimitedByUnitValue;
+  @override
   final Failure? error;
 
   @override
   String toString() {
-    return 'MatchingResultsState(status: $status, offers: $offers, unavailablePrograms: $unavailablePrograms, applicationId: $applicationId, matched: $matched, noMatchFailedChecks: $noMatchFailedChecks, mostYouCanBorrowEGP: $mostYouCanBorrowEGP, error: $error)';
+    return 'MatchingResultsState(status: $status, offers: $offers, unavailablePrograms: $unavailablePrograms, applicationId: $applicationId, matched: $matched, noMatchFailedChecks: $noMatchFailedChecks, mostYouCanBorrowEGP: $mostYouCanBorrowEGP, mostLimitedByUnitValue: $mostLimitedByUnitValue, error: $error)';
   }
 
   @override
@@ -308,6 +325,8 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
                 .equals(other._noMatchFailedChecks, _noMatchFailedChecks) &&
             (identical(other.mostYouCanBorrowEGP, mostYouCanBorrowEGP) ||
                 other.mostYouCanBorrowEGP == mostYouCanBorrowEGP) &&
+            (identical(other.mostLimitedByUnitValue, mostLimitedByUnitValue) ||
+                other.mostLimitedByUnitValue == mostLimitedByUnitValue) &&
             (identical(other.error, error) || other.error == error));
   }
 
@@ -321,6 +340,7 @@ class _$MatchingResultsStateImpl extends _MatchingResultsState {
       matched,
       const DeepCollectionEquality().hash(_noMatchFailedChecks),
       mostYouCanBorrowEGP,
+      mostLimitedByUnitValue,
       error);
 
   /// Create a copy of MatchingResultsState
@@ -343,6 +363,7 @@ abstract class _MatchingResultsState extends MatchingResultsState {
       final bool matched,
       final List<String> noMatchFailedChecks,
       final double? mostYouCanBorrowEGP,
+      final bool mostLimitedByUnitValue,
       final Failure? error}) = _$MatchingResultsStateImpl;
   const _MatchingResultsState._() : super._();
 
@@ -374,6 +395,8 @@ abstract class _MatchingResultsState extends MatchingResultsState {
   /// Null unless the server sent it.
   @override
   double? get mostYouCanBorrowEGP;
+  @override
+  bool get mostLimitedByUnitValue;
   @override
   Failure? get error;
 

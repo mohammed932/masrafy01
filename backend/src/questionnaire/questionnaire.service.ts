@@ -960,6 +960,11 @@ export class QuestionnaireService {
     return (await this.repo.activeVersion())?.id ?? null;
   }
 
+  /** A live question's number rules — what its field accepts (`mostYouCanBorrow`'s grid). */
+  numericRules(code: string): ReturnType<QuestionnaireRepository['numericRules']> {
+    return this.repo.numericRules(code);
+  }
+
   /**
    * Reorder the flat pool. `ids` is the whole new sequence and every ACTIVE
    * question must appear in it exactly once: a partial list would leave the

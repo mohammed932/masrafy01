@@ -9,6 +9,7 @@
  */
 
 import { hidesProgram, mostYouCanBorrow } from '@/matching/pipeline/match-gate';
+import type { MortgageMostLimit } from '@/matching/pipeline/mortgage-calculator';
 import { Injectable } from '@nestjs/common';
 // Constitution Principle X (Repository Pattern Mandatory): this service no
 // longer imports the `Prisma` namespace at runtime. Isolation-level options
@@ -50,6 +51,7 @@ import { DomainException } from '@/common/errors/domain.exceptions';
 import { ERROR_CODES } from '@/common/errors/error-codes';
 import {
   DEBT_TYPES_QUESTION_CODE,
+  MONEY_FIELD_BINDINGS,
   resolveObligations,
   type ObligationsResolution,
 } from '@/matching/pipeline/money-field-bindings';
@@ -502,6 +504,19 @@ export class ApplicationsService {
       ];
     });
 
+    // v37.14.0 — no bank fits: the most a hidden mortgage program would lend this customer
+    // (`mostYouCanBorrow`, the function preview tells them with), on the amount question's
+    // grid so it is a figure the field accepts (v37.14.1). Persisted below, like the hidden
+    // list, so an idempotent replay answers the same figure.
+    const mostRefusals = result.results.flatMap((r) => (r.unavailable ? [r.unavailable] : []));
+    const most =
+      result.offers.length > 0 || !mostRefusals.some((r) => r.reason === 'MORTGAGE_LIMITS_NOT_MET')
+        ? null
+        : mostYouCanBorrow(
+            mostRefusals,
+            await this.questionnaire.numericRules(MONEY_FIELD_BINDINGS.requested_amount),
+          );
+
     const summaryJson: JsonValueInput = {
       programsCheckedCount: result.programsChecked,
       eligibleProgramsCount: result.eligibleCount,
@@ -523,16 +538,13 @@ export class ApplicationsService {
             ? { failedLimits: [...r.unavailable.failedLimits] }
             : {}),
         })) as unknown as JsonValueInput,
-      // v37.14.0 — no bank fits: the most a hidden mortgage program would lend this customer
-      // (`mostYouCanBorrow`, the function preview tells them with). Persisted, like the list
-      // above, so an idempotent replay answers the same figure.
-      ...(() => {
-        if (result.offers.length > 0) return {};
-        const most = mostYouCanBorrow(
-          result.results.flatMap((r) => (r.unavailable ? [r.unavailable] : [])),
-        );
-        return most === null ? {} : { mostYouCanBorrowEGP: most.toFixed(2) };
-      })(),
+      // v37.14.0 — no bank fits (worked out above), and what set the figure (v37.14.1).
+      ...(most !== null
+        ? {
+            mostYouCanBorrowEGP: most.amountEGP.toFixed(2),
+            mostYouCanBorrowLimitedBy: most.limitedBy,
+          }
+        : {}),
     };
 
     const noMatchJson: JsonValueInput | undefined =
@@ -662,10 +674,25 @@ export class ApplicationsService {
     return Array.isArray(list) ? (list as UnavailableProgramDto[]) : [];
   }
 
-  /** The persisted "most you can borrow" (v37.14.0), or nothing — older rows carry none. */
-  private readMostYouCanBorrow(summary: unknown): { mostYouCanBorrowEGP?: string } {
-    const most = (summary as { mostYouCanBorrowEGP?: unknown } | null)?.mostYouCanBorrowEGP;
-    return typeof most === 'string' ? { mostYouCanBorrowEGP: most } : {};
+  /**
+   * The persisted "most you can borrow" (v37.14.0) and what set it (v37.14.1), or nothing —
+   * older rows carry none (and a row with the figure but no reason is told as income-bound).
+   */
+  private readMostYouCanBorrow(summary: unknown): {
+    mostYouCanBorrowEGP?: string;
+    mostYouCanBorrowLimitedBy?: MortgageMostLimit;
+  } {
+    const s = summary as {
+      mostYouCanBorrowEGP?: unknown;
+      mostYouCanBorrowLimitedBy?: unknown;
+    } | null;
+    const most = s?.mostYouCanBorrowEGP;
+    if (typeof most !== 'string') return {};
+    return {
+      mostYouCanBorrowEGP: most,
+      mostYouCanBorrowLimitedBy:
+        s?.mostYouCanBorrowLimitedBy === 'unit_value' ? 'unit_value' : 'income',
+    };
   }
 
   private toResponse(

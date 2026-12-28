@@ -89,8 +89,8 @@
     {
       "id": "mobileApiBaseUrl",
       "type": "promptString",
-      "description": "Backend URL the app calls (Android/physical device: http://<`ipconfig getifaddr en0`>:3000)",
-      "default": "http://localhost:3000"
+      "description": "Backend URL the app calls. Leave empty = auto (iOS simulator: localhost, Android emulator: 10.0.2.2, phone: this Mac's LAN IP), all on :3000",
+      "default": ""
     }
   ]
 }

@@ -17,6 +17,7 @@ class ApplyResultEntity extends Equatable {
     this.noMatchPrimaryReason,
     this.noMatchFailedChecks = const [],
     this.mostYouCanBorrowEGP,
+    this.mostLimitedByUnitValue = false,
   });
 
   final bool matched;
@@ -40,6 +41,11 @@ class ApplyResultEntity extends Equatable {
   /// current installments already take the whole allowance.
   final double? mostYouCanBorrowEGP;
 
+  /// v37.14.1 — [mostYouCanBorrowEGP] is the share of the unit's value a bank
+  /// finances (`meta.mostYouCanBorrowLimitedBy == 'unit_value'`), not what the
+  /// income carries.
+  final bool mostLimitedByUnitValue;
+
   @override
   List<Object?> get props => [
         matched,
@@ -50,6 +56,7 @@ class ApplyResultEntity extends Equatable {
         noMatchPrimaryReason,
         noMatchFailedChecks,
         mostYouCanBorrowEGP,
+        mostLimitedByUnitValue,
       ];
 }
 
