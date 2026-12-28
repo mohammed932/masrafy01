@@ -127,6 +127,8 @@ npm start                           # http://localhost:5173
 
 Guide: [docs/push-notifications.md](docs/push-notifications.md). It covers local and production setup (service-account key), the iOS APNs steps, adding a new push type, testing, troubleshooting, and the Google sign-in clients on the same Firebase project (`masrafy-bcec1`). Read it before touching `backend/src/push/`, `backend/src/infra/fcm/`, `masrafy-app/lib/core/features/push/`, the Firebase config files, or `GOOGLE_OAUTH_CLIENT_IDS`. When a push is added, changed or removed, update its section 1 table in the same change.
 
+**Firebase account:** always use `mohamed.mokhtar14893@gmail.com` for Firebase (project `masrafy-bcec1`). Pass it on every CLI command: `firebase <command> --project masrafy-bcec1 --account mohamed.mokhtar14893@gmail.com`. Other logged-in accounts get `403 PERMISSION_DENIED`.
+
 ## Constitution Principles — Daily Rules
 
 Tags map to constitution sections. Cite principle # to block PRs.
