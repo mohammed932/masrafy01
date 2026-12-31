@@ -1,13 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:gap/gap.dart';
 import 'package:app/core/theme/colors/masrafy_color_theme.dart';
 import 'package:app/core/theme/typography/masrafy_text_theme.dart';
-import 'package:app/core/utils/masrafy_assets.dart';
 import 'package:app/core/widgets/bottom_sheets/masrafy_bottom_sheet_base.dart';
 import 'package:app/core/widgets/buttons/masrafy_primary_button.dart';
 import 'package:app/core/widgets/buttons/masrafy_secondary_button.dart';
+
+/// What a date-picker sheet's body shows: the day grid, or the year and month
+/// pickers its header label opens (so a birthday decades back is two taps
+/// away, not hundreds of arrow presses).
+enum MasrafyCalendarView { days, years, months }
 
 /// Abstract base for every Masrafy date-picker sheet's `State` class.
 ///
@@ -18,19 +23,29 @@ import 'package:app/core/widgets/buttons/masrafy_secondary_button.dart';
 ///   • [buildCalendarFooter] — optional widget rendered between the grid and
 ///     the Cancel/Save actions (e.g. a "Today" link row).
 ///
+/// Optional: [firstSelectableDate] / [lastSelectableDate] bound the arrows and
+/// the year list; [onMonthJumped] hears a jump made from the year / month
+/// pickers.
+///
 /// The [showDayOfWeekHeaders] getter controls whether [MasrafyDayOfWeekHeaders]
 /// is inserted above the picker body.
 abstract class MasrafyDatePickerBase<W extends StatefulWidget> extends State<W> {
   late DateTime _displayedMonth;
+  MasrafyCalendarView _view = MasrafyCalendarView.days;
 
   DateTime get displayedMonth => _displayedMonth;
 
+  /// Shows [month] (clamped to the selectable range) in the day grid, and
+  /// returns to the day grid from the year / month pickers.
   @protected
   void setDisplayedMonth(DateTime month) {
     if (!mounted) return;
-    final next = DateTime(month.year, month.month);
-    if (next == _displayedMonth) return;
-    setState(() => _displayedMonth = next);
+    final next = _clampMonth(DateTime(month.year, month.month));
+    if (next == _displayedMonth && _view == MasrafyCalendarView.days) return;
+    setState(() {
+      _displayedMonth = next;
+      _view = MasrafyCalendarView.days;
+    });
   }
 
   // ── Hooks ─────────────────────────────────────────────────────────────
@@ -43,9 +58,66 @@ abstract class MasrafyDatePickerBase<W extends StatefulWidget> extends State<W> 
   String get cancelLabel => 'Cancel';
   String get saveLabel => 'Save';
 
+  /// Earliest / latest day the sheet lets the user pick. They stop the arrows
+  /// at the range's ends and bound the year list. `null` = unbounded.
+  DateTime? get firstSelectableDate => null;
+  DateTime? get lastSelectableDate => null;
+
+  /// Called after the user jumps to [month] from the year or month picker.
+  /// The single-date sheet moves its selection there; the default does nothing.
+  @protected
+  void onMonthJumped(DateTime month) {}
+
   /// Optional footer rendered between the calendar grid and the Cancel/Save
   /// actions — e.g. a "Today" link row with a top border.
   Widget? buildCalendarFooter(BuildContext context) => null;
+
+  // ── Range ─────────────────────────────────────────────────────────────
+
+  DateTime? get _firstMonth {
+    final d = firstSelectableDate;
+    return d == null ? null : DateTime(d.year, d.month);
+  }
+
+  DateTime? get _lastMonth {
+    final d = lastSelectableDate;
+    return d == null ? null : DateTime(d.year, d.month);
+  }
+
+  DateTime _clampMonth(DateTime month) =>
+      masrafyClampMonth(month, _firstMonth, _lastMonth);
+
+  int get _firstYear =>
+      firstSelectableDate?.year ?? DateTime.now().year - 100;
+  int get _lastYear => lastSelectableDate?.year ?? DateTime.now().year + 50;
+
+  // ── Year / month pickers ──────────────────────────────────────────────
+
+  void _onHeaderTap() {
+    setState(() {
+      _view = _view == MasrafyCalendarView.days
+          ? MasrafyCalendarView.years
+          : MasrafyCalendarView.days;
+    });
+  }
+
+  void _onYearPicked(int year) {
+    final target = _clampMonth(DateTime(year, _displayedMonth.month));
+    setState(() {
+      _displayedMonth = target;
+      _view = MasrafyCalendarView.months;
+    });
+    onMonthJumped(target);
+  }
+
+  void _onMonthPicked(int month) {
+    final target = _clampMonth(DateTime(_displayedMonth.year, month));
+    setState(() {
+      _displayedMonth = target;
+      _view = MasrafyCalendarView.days;
+    });
+    onMonthJumped(target);
+  }
 
   // ── Lifecycle ─────────────────────────────────────────────────────────
 
@@ -53,7 +125,7 @@ abstract class MasrafyDatePickerBase<W extends StatefulWidget> extends State<W> 
   void initState() {
     super.initState();
     final initial = initialDisplayedMonth();
-    _displayedMonth = DateTime(initial.year, initial.month);
+    _displayedMonth = _clampMonth(DateTime(initial.year, initial.month));
   }
 
   @override
@@ -72,17 +144,52 @@ abstract class MasrafyDatePickerBase<W extends StatefulWidget> extends State<W> 
           MasrafyMonthNavRow(
             displayedMonth: _displayedMonth,
             onMonthChanged: setDisplayedMonth,
+            firstMonth: _firstMonth,
+            lastMonth: _lastMonth,
+            view: _view,
+            onLabelTap: _onHeaderTap,
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 8.h),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            // The day grid always lays out (hidden under the year / month
+            // picker) so the sheet keeps its height when the picker opens.
+            child: Stack(
               children: [
-                if (showDayOfWeekHeaders) ...[
-                  const MasrafyDayOfWeekHeaders(),
-                  Gap(4.h),
-                ],
-                buildPickerBody(context),
+                Visibility(
+                  visible: _view == MasrafyCalendarView.days,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showDayOfWeekHeaders) ...[
+                        const MasrafyDayOfWeekHeaders(),
+                        Gap(4.h),
+                      ],
+                      buildPickerBody(context),
+                    ],
+                  ),
+                ),
+                if (_view == MasrafyCalendarView.years)
+                  Positioned.fill(
+                    child: MasrafyYearGrid(
+                      firstYear: _firstYear,
+                      lastYear: _lastYear,
+                      selectedYear: _displayedMonth.year,
+                      onYearTap: _onYearPicked,
+                    ),
+                  ),
+                if (_view == MasrafyCalendarView.months)
+                  Positioned.fill(
+                    child: MasrafyMonthGrid(
+                      year: _displayedMonth.year,
+                      selectedMonth: _displayedMonth.month,
+                      firstMonth: _firstMonth,
+                      lastMonth: _lastMonth,
+                      onMonthTap: _onMonthPicked,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -125,24 +232,52 @@ class MasrafyDatePickerScaffold extends StatelessWidget {
 
 /// Header row with 4 navigation buttons: prev-year (<<), prev-month (<),
 /// next-month (>), next-year (>>), and the centred month+year label.
-/// Matches Figma node 3173-66117 exactly.
+///
+/// [firstMonth] / [lastMonth] stop the arrows at the selectable range (a year
+/// jump past an end lands on that end). With [onLabelTap] the label is a
+/// button that opens the year picker; while [view] is not
+/// [MasrafyCalendarView.days] the arrows hide and the label shows a close caret.
 class MasrafyMonthNavRow extends StatelessWidget {
   const MasrafyMonthNavRow({
     super.key,
     required this.displayedMonth,
     required this.onMonthChanged,
+    this.firstMonth,
+    this.lastMonth,
+    this.view = MasrafyCalendarView.days,
+    this.onLabelTap,
   });
 
   final DateTime displayedMonth;
   final ValueChanged<DateTime> onMonthChanged;
+  final DateTime? firstMonth;
+  final DateTime? lastMonth;
+  final MasrafyCalendarView view;
+  final VoidCallback? onLabelTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = MasrafyColorTheme.of(context);
-    final texts = MasrafyTextTheme.of(context);
-    final iconTint = ColorFilter.mode(colors.text.secondary, BlendMode.srcIn);
     final y = displayedMonth.year;
     final m = displayedMonth.month;
+    final current = DateTime(y, m);
+    final showArrows = view == MasrafyCalendarView.days;
+    // chevron_*_rounded mirror themselves in RTL; the double arrows do not.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+
+    VoidCallback? goTo(DateTime target) {
+      final clamped = masrafyClampMonth(target, firstMonth, lastMonth);
+      if (clamped == current) return null;
+      return () => onMonthChanged(clamped);
+    }
+
+    Widget arrows(List<Widget> buttons) => Visibility(
+          visible: showArrows,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+        );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -151,59 +286,47 @@ class MasrafyMonthNavRow extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 9.h),
+        padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
         child: Row(
           children: [
             // << < (prev year, prev month)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _NavButton(
-                  asset: MasrafyAssets.kCalNavDoubleLeft,
-                  width: 10.r,
-                  height: 11.r,
-                  colorFilter: iconTint,
-                  onTap: () => onMonthChanged(DateTime(y - 1, m)),
-                ),
-                _NavButton(
-                  asset: MasrafyAssets.kCalNavLeft,
-                  width: 7.r,
-                  height: 12.r,
-                  colorFilter: iconTint,
-                  onTap: () => onMonthChanged(DateTime(y, m - 1)),
-                ),
-              ],
-            ),
-            // Month + year label
+            arrows([
+              _NavButton(
+                icon: rtl
+                    ? Icons.keyboard_double_arrow_right_rounded
+                    : Icons.keyboard_double_arrow_left_rounded,
+                onTap: goTo(DateTime(y - 1, m)),
+              ),
+              _NavButton(
+                icon: Icons.chevron_left_rounded,
+                onTap: goTo(DateTime(y, m - 1)),
+              ),
+            ]),
+            // Month + year label (opens the year picker)
             Expanded(
-              child: Text(
-                '${masrafyMonthName(m)} $y',
-                textAlign: TextAlign.center,
-                style: texts.bodySmall
-                    .semiBold()
-                    .copyWith(color: colors.text.primary),
+              child: Center(
+                child: _HeaderLabel(
+                  label: view == MasrafyCalendarView.months
+                      ? '$y'
+                      : '${masrafyMonthName(m)} $y',
+                  open: !showArrows,
+                  onTap: onLabelTap,
+                ),
               ),
             ),
             // > >> (next month, next year)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _NavButton(
-                  asset: MasrafyAssets.kCalNavRight,
-                  width: 7.r,
-                  height: 12.r,
-                  colorFilter: iconTint,
-                  onTap: () => onMonthChanged(DateTime(y, m + 1)),
-                ),
-                _NavButton(
-                  asset: MasrafyAssets.kCalNavDoubleRight,
-                  width: 10.r,
-                  height: 11.r,
-                  colorFilter: iconTint,
-                  onTap: () => onMonthChanged(DateTime(y + 1, m)),
-                ),
-              ],
-            ),
+            arrows([
+              _NavButton(
+                icon: Icons.chevron_right_rounded,
+                onTap: goTo(DateTime(y, m + 1)),
+              ),
+              _NavButton(
+                icon: rtl
+                    ? Icons.keyboard_double_arrow_left_rounded
+                    : Icons.keyboard_double_arrow_right_rounded,
+                onTap: goTo(DateTime(y + 1, m)),
+              ),
+            ]),
           ],
         ),
       ),
@@ -211,33 +334,266 @@ class MasrafyMonthNavRow extends StatelessWidget {
   }
 }
 
-class _NavButton extends StatelessWidget {
-  const _NavButton({
-    required this.asset,
-    required this.width,
-    required this.height,
-    required this.colorFilter,
+class _HeaderLabel extends StatelessWidget {
+  const _HeaderLabel({
+    required this.label,
+    required this.open,
     required this.onTap,
   });
 
-  final String asset;
-  final double width;
-  final double height;
-  final ColorFilter colorFilter;
+  final String label;
+  final bool open;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    final texts = MasrafyTextTheme.of(context);
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: texts.bodySmall.semiBold().copyWith(color: colors.text.primary),
+    );
+    if (onTap == null) return text;
+
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+          decoration: BoxDecoration(
+            color: open ? colors.primary.bg : Colors.transparent,
+            borderRadius: BorderRadius.circular(8.r),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: text),
+              Gap(4.w),
+              Icon(
+                open
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: 18.r,
+                color: colors.text.secondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+
+  /// `null` when the move would leave the selectable range — drawn dimmed.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MasrafyColorTheme.of(context);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: EdgeInsets.all(9.r),
+          child: Icon(
+            icon,
+            size: 20.r,
+            color: onTap == null ? colors.text.disabled : colors.text.secondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Year / month pickers ──────────────────────────────────────────────────────
+
+/// The years [firstYear]…[lastYear], four to a row, opened by tapping the
+/// sheet's month label. Opens scrolled so [selectedYear] sits mid-view.
+class MasrafyYearGrid extends StatefulWidget {
+  const MasrafyYearGrid({
+    super.key,
+    required this.firstYear,
+    required this.lastYear,
+    required this.selectedYear,
+    required this.onYearTap,
+  });
+
+  final int firstYear;
+  final int lastYear;
+  final int selectedYear;
+  final ValueChanged<int> onYearTap;
+
+  @override
+  State<MasrafyYearGrid> createState() => _MasrafyYearGridState();
+}
+
+class _MasrafyYearGridState extends State<MasrafyYearGrid> {
+  static const _columns = 4;
+  ScrollController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  double _initialOffset(double viewport, double rowExtent, int count) {
+    final rows = (count / _columns).ceil();
+    final index = (widget.selectedYear - widget.firstYear).clamp(0, count - 1);
+    final row = index ~/ _columns;
+    final maxOffset = math.max(0.0, rows * rowExtent - viewport);
+    final centred = row * rowExtent - (viewport - rowExtent) / 2;
+    return centred.clamp(0.0, maxOffset);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = math.max(0, widget.lastYear - widget.firstYear + 1);
+    final rowExtent = 48.r;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _controller ??= ScrollController(
+          initialScrollOffset:
+              _initialOffset(constraints.maxHeight, rowExtent, count),
+        );
+        return GridView.builder(
+          controller: _controller,
+          padding: EdgeInsets.zero,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: _columns,
+            mainAxisExtent: rowExtent,
+          ),
+          itemCount: count,
+          itemBuilder: (context, i) {
+            final year = widget.firstYear + i;
+            return _PickerCell(
+              label: '$year',
+              selected: year == widget.selectedYear,
+              enabled: true,
+              onTap: () => widget.onYearTap(year),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The twelve months of [year], three to a row, shown after a year is picked.
+/// A month wholly outside [firstMonth]…[lastMonth] is disabled.
+class MasrafyMonthGrid extends StatelessWidget {
+  const MasrafyMonthGrid({
+    super.key,
+    required this.year,
+    required this.selectedMonth,
+    required this.onMonthTap,
+    this.firstMonth,
+    this.lastMonth,
+  });
+
+  final int year;
+  final int selectedMonth;
+  final ValueChanged<int> onMonthTap;
+  final DateTime? firstMonth;
+  final DateTime? lastMonth;
+
+  bool _enabled(int month) {
+    final m = DateTime(year, month);
+    if (firstMonth != null && m.isBefore(firstMonth!)) return false;
+    if (lastMonth != null && m.isAfter(lastMonth!)) return false;
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (int row = 0; row < 4; row++)
+          Expanded(
+            child: Row(
+              children: [
+                for (int col = 0; col < 3; col++)
+                  Expanded(
+                    child: _PickerCell(
+                      label: masrafyMonthName(row * 3 + col + 1).substring(0, 3),
+                      selected: row * 3 + col + 1 == selectedMonth,
+                      enabled: _enabled(row * 3 + col + 1),
+                      onTap: () => onMonthTap(row * 3 + col + 1),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PickerCell extends StatelessWidget {
+  const _PickerCell({
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: EdgeInsets.all(10.r),
-        child: SvgPicture.asset(
-          asset,
-          width: width,
-          height: height,
-          colorFilter: colorFilter,
+    final colors = MasrafyColorTheme.of(context);
+    final texts = MasrafyTextTheme.of(context);
+    final Color textColor;
+    if (!enabled) {
+      textColor = colors.text.disabled;
+    } else if (selected) {
+      textColor = Colors.white;
+    } else {
+      textColor = colors.text.primary;
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4.r),
+          // Same 36-tall pill as a day cell, however tall the row is.
+          child: Center(
+            child: Container(
+              height: 36.r,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? colors.primary.main : Colors.transparent,
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+              child: Text(
+                label,
+                style: texts.body.copyWith(color: textColor),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -505,6 +861,14 @@ class MasrafyDatePickerActions extends StatelessWidget {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+/// [month] (first of its month) pulled inside [first]…[last]; either may be
+/// `null` for an open end.
+DateTime masrafyClampMonth(DateTime month, DateTime? first, DateTime? last) {
+  if (first != null && month.isBefore(first)) return first;
+  if (last != null && month.isAfter(last)) return last;
+  return month;
+}
 
 /// Returns the English month name for `1..12`.
 String masrafyMonthName(int month) {

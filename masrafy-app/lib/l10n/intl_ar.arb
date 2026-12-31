@@ -200,7 +200,7 @@
   "@auth_forgot_password_action_reset": {
     "description": "Forgot-password — reset password button"
   },
-  "auth_forgot_password_validation_password_min": "8 أحرف على الأقل",
+  "auth_forgot_password_validation_password_min": "12 حرفًا على الأقل",
   "@auth_forgot_password_validation_password_min": {
     "description": "Password validation — minimum length"
   },
@@ -280,7 +280,7 @@
   "@auth_phone_signup_validation_email_invalid": {
     "description": "Validation — email format invalid"
   },
-  "auth_phone_signup_validation_password_min": "8 أحرف على الأقل",
+  "auth_phone_signup_validation_password_min": "12 حرفًا على الأقل",
   "@auth_phone_signup_validation_password_min": {
     "description": "Password validation — minimum length"
   },

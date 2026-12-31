@@ -9,7 +9,7 @@ class Validators {
   static final _phoneNumberRegex = RegExp(r'^\d{5,20}$');
   static final _fullNameRegex = RegExp(r"^[\p{L}][\p{L}\s''\-]*$", unicode: true);
   static final _strongPasswordRegex = RegExp(
-    r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,128}$',
+    r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{12,128}$',
   );
 
   static String? email(String? value) {
@@ -70,11 +70,11 @@ class Validators {
     return null;
   }
 
-  /// Strong password: 8–128 chars, at least one uppercase, one lowercase,
+  /// Strong password: 12–128 chars (the backend refuses shorter: `@Length(12, 128)`), at least one uppercase, one lowercase,
   /// one digit, one special (non-alphanumeric, non-whitespace).
   static String? strongPassword(String? value) {
     if (value == null || value.isEmpty) return 'Password is required';
-    if (value.length < 8) return 'At least 8 characters';
+    if (value.length < 12) return 'At least 12 characters';
     if (value.length > 128) return 'At most 128 characters';
     if (!_strongPasswordRegex.hasMatch(value)) {
       return 'Must include uppercase, lowercase, digit, and special character';
@@ -108,7 +108,7 @@ class Validators {
 
   // --- Per-criterion helpers for MasrafyPasswordStrengthIndicator (FR-048) ---
 
-  static bool hasMinLength(String value) => value.length >= 8;
+  static bool hasMinLength(String value) => value.length >= 12;
   static bool hasUppercase(String value) => value.contains(RegExp(r'[A-Z]'));
   static bool hasLowercase(String value) => value.contains(RegExp(r'[a-z]'));
   static bool hasDigit(String value) => value.contains(RegExp(r'\d'));

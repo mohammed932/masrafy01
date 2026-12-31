@@ -401,7 +401,7 @@ abstract class AppLocalizations {
   /// Password validation — minimum length
   ///
   /// In ar, this message translates to:
-  /// **'8 أحرف على الأقل'**
+  /// **'12 حرفًا على الأقل'**
   String get auth_forgot_password_validation_password_min;
 
   /// Password validation — at least one letter
@@ -521,7 +521,7 @@ abstract class AppLocalizations {
   /// Password validation — minimum length
   ///
   /// In ar, this message translates to:
-  /// **'8 أحرف على الأقل'**
+  /// **'12 حرفًا على الأقل'**
   String get auth_phone_signup_validation_password_min;
 
   /// Password validation — at least one letter

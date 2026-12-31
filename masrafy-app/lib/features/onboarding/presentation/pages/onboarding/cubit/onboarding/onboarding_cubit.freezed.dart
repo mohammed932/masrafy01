@@ -19,6 +19,9 @@ mixin _$OnboardingState {
   int get pageIndex => throw _privateConstructorUsedError;
   int get totalPages => throw _privateConstructorUsedError;
   bool get completed => throw _privateConstructorUsedError;
+  RequestState get googleStatus => throw _privateConstructorUsedError;
+  Failure? get error => throw _privateConstructorUsedError;
+  CustomerSessionEntity? get session => throw _privateConstructorUsedError;
 
   /// Create a copy of OnboardingState
   /// with the given fields replaced by the non-null parameter values.
@@ -33,7 +36,13 @@ abstract class $OnboardingStateCopyWith<$Res> {
           OnboardingState value, $Res Function(OnboardingState) then) =
       _$OnboardingStateCopyWithImpl<$Res, OnboardingState>;
   @useResult
-  $Res call({int pageIndex, int totalPages, bool completed});
+  $Res call(
+      {int pageIndex,
+      int totalPages,
+      bool completed,
+      RequestState googleStatus,
+      Failure? error,
+      CustomerSessionEntity? session});
 }
 
 /// @nodoc
@@ -54,6 +63,9 @@ class _$OnboardingStateCopyWithImpl<$Res, $Val extends OnboardingState>
     Object? pageIndex = null,
     Object? totalPages = null,
     Object? completed = null,
+    Object? googleStatus = null,
+    Object? error = freezed,
+    Object? session = freezed,
   }) {
     return _then(_value.copyWith(
       pageIndex: null == pageIndex
@@ -68,6 +80,18 @@ class _$OnboardingStateCopyWithImpl<$Res, $Val extends OnboardingState>
           ? _value.completed
           : completed // ignore: cast_nullable_to_non_nullable
               as bool,
+      googleStatus: null == googleStatus
+          ? _value.googleStatus
+          : googleStatus // ignore: cast_nullable_to_non_nullable
+              as RequestState,
+      error: freezed == error
+          ? _value.error
+          : error // ignore: cast_nullable_to_non_nullable
+              as Failure?,
+      session: freezed == session
+          ? _value.session
+          : session // ignore: cast_nullable_to_non_nullable
+              as CustomerSessionEntity?,
     ) as $Val);
   }
 }
@@ -80,7 +104,13 @@ abstract class _$$OnboardingStateImplCopyWith<$Res>
       __$$OnboardingStateImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({int pageIndex, int totalPages, bool completed});
+  $Res call(
+      {int pageIndex,
+      int totalPages,
+      bool completed,
+      RequestState googleStatus,
+      Failure? error,
+      CustomerSessionEntity? session});
 }
 
 /// @nodoc
@@ -99,6 +129,9 @@ class __$$OnboardingStateImplCopyWithImpl<$Res>
     Object? pageIndex = null,
     Object? totalPages = null,
     Object? completed = null,
+    Object? googleStatus = null,
+    Object? error = freezed,
+    Object? session = freezed,
   }) {
     return _then(_$OnboardingStateImpl(
       pageIndex: null == pageIndex
@@ -113,6 +146,18 @@ class __$$OnboardingStateImplCopyWithImpl<$Res>
           ? _value.completed
           : completed // ignore: cast_nullable_to_non_nullable
               as bool,
+      googleStatus: null == googleStatus
+          ? _value.googleStatus
+          : googleStatus // ignore: cast_nullable_to_non_nullable
+              as RequestState,
+      error: freezed == error
+          ? _value.error
+          : error // ignore: cast_nullable_to_non_nullable
+              as Failure?,
+      session: freezed == session
+          ? _value.session
+          : session // ignore: cast_nullable_to_non_nullable
+              as CustomerSessionEntity?,
     ));
   }
 }
@@ -121,7 +166,12 @@ class __$$OnboardingStateImplCopyWithImpl<$Res>
 
 class _$OnboardingStateImpl extends _OnboardingState {
   const _$OnboardingStateImpl(
-      {this.pageIndex = 0, this.totalPages = 3, this.completed = false})
+      {this.pageIndex = 0,
+      this.totalPages = 3,
+      this.completed = false,
+      this.googleStatus = RequestState.initial,
+      this.error,
+      this.session})
       : super._();
 
   @override
@@ -133,10 +183,17 @@ class _$OnboardingStateImpl extends _OnboardingState {
   @override
   @JsonKey()
   final bool completed;
+  @override
+  @JsonKey()
+  final RequestState googleStatus;
+  @override
+  final Failure? error;
+  @override
+  final CustomerSessionEntity? session;
 
   @override
   String toString() {
-    return 'OnboardingState(pageIndex: $pageIndex, totalPages: $totalPages, completed: $completed)';
+    return 'OnboardingState(pageIndex: $pageIndex, totalPages: $totalPages, completed: $completed, googleStatus: $googleStatus, error: $error, session: $session)';
   }
 
   @override
@@ -149,12 +206,16 @@ class _$OnboardingStateImpl extends _OnboardingState {
             (identical(other.totalPages, totalPages) ||
                 other.totalPages == totalPages) &&
             (identical(other.completed, completed) ||
-                other.completed == completed));
+                other.completed == completed) &&
+            (identical(other.googleStatus, googleStatus) ||
+                other.googleStatus == googleStatus) &&
+            (identical(other.error, error) || other.error == error) &&
+            (identical(other.session, session) || other.session == session));
   }
 
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, pageIndex, totalPages, completed);
+  int get hashCode => Object.hash(runtimeType, pageIndex, totalPages,
+      completed, googleStatus, error, session);
 
   /// Create a copy of OnboardingState
   /// with the given fields replaced by the non-null parameter values.
@@ -170,7 +231,10 @@ abstract class _OnboardingState extends OnboardingState {
   const factory _OnboardingState(
       {final int pageIndex,
       final int totalPages,
-      final bool completed}) = _$OnboardingStateImpl;
+      final bool completed,
+      final RequestState googleStatus,
+      final Failure? error,
+      final CustomerSessionEntity? session}) = _$OnboardingStateImpl;
   const _OnboardingState._() : super._();
 
   @override
@@ -179,6 +243,12 @@ abstract class _OnboardingState extends OnboardingState {
   int get totalPages;
   @override
   bool get completed;
+  @override
+  RequestState get googleStatus;
+  @override
+  Failure? get error;
+  @override
+  CustomerSessionEntity? get session;
 
   /// Create a copy of OnboardingState
   /// with the given fields replaced by the non-null parameter values.

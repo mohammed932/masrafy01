@@ -17,7 +17,7 @@ class MasrafyPasswordStrengthIndicator extends StatelessWidget {
     final text = MasrafyTextTheme.of(context);
 
     final criteria = [
-      (label: 'At least 8 characters', met: Validators.hasMinLength(password)),
+      (label: 'At least 12 characters', met: Validators.hasMinLength(password)),
       (label: 'Uppercase letter (A–Z)', met: Validators.hasUppercase(password)),
       (label: 'Lowercase letter (a–z)', met: Validators.hasLowercase(password)),
       (label: 'Number (0–9)', met: Validators.hasDigit(password)),

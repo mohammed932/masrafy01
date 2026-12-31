@@ -67,25 +67,7 @@ class _LoginViewState extends State<_LoginView> {
         listenWhen: (p, c) => p.status != c.status,
         listener: (ctx, state) {
           if (state.isSuccess) {
-            final customer = state.session!.customer;
-            // Post-login onboarding gate, checked in this order:
-            //   1. mobile not verified (number never entered, or entered and
-            //      the OTP abandoned) → phone → OTP flow
-            //   2. mobile verified but profile data missing (birthday, names,
-            //      password for PHONE) → Complete-Profile
-            //   3. both satisfied → Home
-            // Order matters even though `profileComplete` already implies a
-            // verified mobile: it keeps the two gates independent, so a future
-            // completeness field cannot swallow the mobile check.
-            if (customer.mobileVerifiedAt == null) {
-              ctx.router.replaceAll([
-                PhoneVerificationRoute(pendingMobile: customer.pendingMobile),
-              ]);
-            } else if (!customer.profileComplete) {
-              ctx.router.replaceAll([CompleteProfileRoute()]);
-            } else {
-              ctx.router.replaceAll([MainShellRoute()]);
-            }
+            ctx.router.replaceAll([postSignInRoute(state.session!.customer)]);
           } else if (state.isFailure) {
             MasrafyToast.error(ctx, _errorMessage(l, state.error!));
           }

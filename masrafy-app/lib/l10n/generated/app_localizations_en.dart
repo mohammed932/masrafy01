@@ -184,7 +184,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auth_forgot_password_action_reset => 'Reset password';
 
   @override
-  String get auth_forgot_password_validation_password_min => 'min 8 chars';
+  String get auth_forgot_password_validation_password_min => 'min 12 chars';
 
   @override
   String get auth_forgot_password_validation_password_letter => 'need a letter';
@@ -245,7 +245,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auth_phone_signup_validation_email_invalid => 'invalid';
 
   @override
-  String get auth_phone_signup_validation_password_min => 'min 8 chars';
+  String get auth_phone_signup_validation_password_min => 'min 12 chars';
 
   @override
   String get auth_phone_signup_validation_password_letter => 'need a letter';

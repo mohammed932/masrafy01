@@ -22,12 +22,6 @@ class MasrafyAssets {
   static const String kArrowSmallUp = 'resources/icons/arrow_small_up.svg';
   static const String kBankTwotone = 'resources/icons/common/bank_twotone.svg';
   static const String kCalendarTwoTone = 'resources/icons/calendar_twotone.svg';
-  static const String kCalNavDoubleLeft =
-      'resources/icons/common/cal_nav_double_left.svg';
-  static const String kCalNavDoubleRight =
-      'resources/icons/common/cal_nav_double_right.svg';
-  static const String kCalNavLeft = 'resources/icons/common/cal_nav_left.svg';
-  static const String kCalNavRight = 'resources/icons/common/cal_nav_right.svg';
   static const String kCheck = 'resources/icons/common/check.svg';
   static const String kChevronDown =
       'resources/icons/set_study/chevron_down.svg';

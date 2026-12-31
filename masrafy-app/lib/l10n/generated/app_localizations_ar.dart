@@ -179,7 +179,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get auth_forgot_password_action_reset => 'إعادة تعيين كلمة المرور';
 
   @override
-  String get auth_forgot_password_validation_password_min => '8 أحرف على الأقل';
+  String get auth_forgot_password_validation_password_min =>
+      '12 حرفًا على الأقل';
 
   @override
   String get auth_forgot_password_validation_password_letter =>
@@ -242,7 +243,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'بريد إلكتروني غير صالح';
 
   @override
-  String get auth_phone_signup_validation_password_min => '8 أحرف على الأقل';
+  String get auth_phone_signup_validation_password_min => '12 حرفًا على الأقل';
 
   @override
   String get auth_phone_signup_validation_password_letter =>

@@ -261,7 +261,13 @@ Future<void> configureDependencies({BaseEnvironment? environment}) async {
       getIt<AuthUseCase>(),
     ),
   );
-  getIt.registerFactory(() => OnboardingCubit(getIt<SharedPrefsService>()));
+  getIt.registerFactory(
+    () => OnboardingCubit(
+      getIt<SharedPrefsService>(),
+      getIt<CustomerAuthUseCase>(),
+      getIt<GoogleSignInService>(),
+    ),
+  );
 
   // home — the four loan-category cards and nothing else. The catalog picker
   // that used to sit beside them moved into the loan-setup wizard, which asks

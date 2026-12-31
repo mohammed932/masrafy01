@@ -25,7 +25,7 @@ class MasrafyPasswordStrengthBar extends StatelessWidget {
   }
 
   String get _hint {
-    if (!Validators.hasMinLength(password)) return 'Too short — use 8+ characters';
+    if (!Validators.hasMinLength(password)) return 'Too short — use 12+ characters';
     if (!(Validators.hasUppercase(password) && Validators.hasLowercase(password))) {
       return 'Mix uppercase and lowercase letters';
     }

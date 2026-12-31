@@ -2,9 +2,11 @@ part of 'onboarding.imports.dart';
 
 /// First-launch onboarding carousel (Figma `71:256` / `71:188` / `71:221`).
 /// Swipeable slides over a fixed stepper + action area: slides 1-2 show
-/// Next / Skip, the final slide shows Sign in + social providers. Skip or
-/// Sign in marks onboarding complete and routes to Login. Single route-level
-/// widget (Principle XXXVI); private leaf helpers live below.
+/// Next / Skip, the final slide shows Sign in + Google. Skip or Sign in marks
+/// onboarding complete and routes to Login; Google signs in right here, as the
+/// sign-in screen's button does, and routes through the same post-sign-in gate.
+/// Single route-level widget (Principle XXXVI); private leaf helpers live
+/// below.
 @RoutePage()
 class OnboardingPage extends StatelessWidget {
   const OnboardingPage({super.key});
@@ -48,8 +50,17 @@ class _OnboardingViewState extends State<_OnboardingView> {
     return Scaffold(
       backgroundColor: colors.bg.layout,
       body: BlocConsumer<OnboardingCubit, OnboardingState>(
-        listenWhen: (p, c) => !p.completed && c.completed,
-        listener: (ctx, state) => ctx.router.replaceAll([const LoginRoute()]),
+        listenWhen: (p, c) =>
+            (!p.completed && c.completed) || p.googleStatus != c.googleStatus,
+        listener: (ctx, state) {
+          if (state.isGoogleSuccess) {
+            ctx.router.replaceAll([postSignInRoute(state.session!.customer)]);
+          } else if (state.isGoogleFailure) {
+            MasrafyToast.error(ctx, _googleErrorMessage(l, state.error!));
+          } else if (state.completed) {
+            ctx.router.replaceAll([const LoginRoute()]);
+          }
+        },
         builder: (ctx, state) {
           final cubit = ctx.read<OnboardingCubit>();
           return SafeArea(
@@ -86,9 +97,11 @@ class _OnboardingViewState extends State<_OnboardingView> {
                   padding: EdgeInsetsDirectional.fromSTEB(24.w, 0, 24.w, 20.h),
                   child: state.isLastPage
                       ? _FinalActions(
-                          onSignIn: cubit.finish,
-                          onSocial: () =>
-                              MasrafyToast.info(ctx, l.common_coming_soon),
+                          googleBusy: state.isGoogleBusy,
+                          onSignIn: state.isGoogleBusy ? null : cubit.finish,
+                          onGoogle: state.isGoogleBusy
+                              ? null
+                              : cubit.signInWithGoogle,
                         )
                       : _PagerActions(
                           onNext: _next,
@@ -101,6 +114,20 @@ class _OnboardingViewState extends State<_OnboardingView> {
         },
       ),
     );
+  }
+}
+
+/// Toast text for a failed Google sign-in — the same wording the sign-in
+/// screen shows for these codes.
+String _googleErrorMessage(AppLocalizations l, Failure f) {
+  switch (f.code) {
+    case 'SOCIAL_SIGN_IN_FAILED':
+    case 'SOCIAL_TOKEN_INVALID':
+      return l.auth_social_token_invalid;
+    case 'NETWORK_UNREACHABLE':
+      return l.error_network;
+    default:
+      return l.error_generic;
   }
 }
 
@@ -127,11 +154,17 @@ class _PagerActions extends StatelessWidget {
   }
 }
 
-/// Final slide action area: gradient Sign in + social providers.
+/// Final slide action area: gradient Sign in + Google. While Google signs in,
+/// its button spins and both are held.
 class _FinalActions extends StatelessWidget {
-  const _FinalActions({required this.onSignIn, required this.onSocial});
-  final VoidCallback onSignIn;
-  final VoidCallback onSocial;
+  const _FinalActions({
+    required this.googleBusy,
+    required this.onSignIn,
+    required this.onGoogle,
+  });
+  final bool googleBusy;
+  final VoidCallback? onSignIn;
+  final VoidCallback? onGoogle;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +180,8 @@ class _FinalActions extends StatelessWidget {
         MasrafySocialButton(
           iconAsset: MasrafyAssets.kSocialGoogle,
           label: l.onboarding_google,
-          onTap: onSocial,
+          isLoading: googleBusy,
+          onTap: onGoogle,
         ),
       ],
     );
